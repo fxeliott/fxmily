@@ -75,8 +75,8 @@ export async function loadSessionAvatar(userId: string): Promise<SessionAvatar |
 }
 
 /**
- * Identity + avatar for the nav-shell user chip (sidebar desktop + drawer
- * mobile), resolvable for ANY authenticated user — member OR admin. Unlike the
+ * Identity + avatar for the nav-shell user chip (desktop column + the Menu of the
+ * phone), resolvable for ANY authenticated user — member OR admin. Unlike the
  * leaderboard's `getMyLeaderboardRank` (member-only, and null until the first
  * board snapshot exists), this is a plain user-row lookup, so the member's own
  * face shows in the chrome immediately and admins get their photo too.

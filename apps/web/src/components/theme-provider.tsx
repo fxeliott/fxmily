@@ -11,8 +11,9 @@ import type { ComponentProps } from 'react';
  *   - `attribute="class"` → next-themes écrit `.dark` / `.light` sur <html> ;
  *     cohérent avec `@custom-variant dark (.dark)` et le bloc `.light`.
  *   - `defaultTheme="dark"` → l'identité DS-v3 (deep blue-black) reste le défaut.
- *   - `enableSystem={false}` → 2 états déterministes (le membre choisit), pas de
- *     bascule surprise selon l'OS ; le toggle reste un simple lune/soleil.
+ *   - `enableSystem` → un troisième choix, « Auto » (l'apparence de l'appareil),
+ *     que seul le membre pose (A16, `ThemeSegments`). Le défaut reste sombre :
+ *     sans choix de sa part, aucune bascule surprise selon l'OS.
  *   - `disableTransitionOnChange` → pas de flash de transition globale au switch.
  *
  * Le script bloquant pré-hydratation injecté par next-themes pose la classe
@@ -24,7 +25,7 @@ export function ThemeProvider({ children, ...props }: ComponentProps<typeof Next
     <NextThemesProvider
       attribute="class"
       defaultTheme="dark"
-      enableSystem={false}
+      enableSystem
       disableTransitionOnChange
       {...props}
     >

@@ -88,39 +88,126 @@ export function buildExportZipFilename(jobId: string): string {
 }
 
 /**
- * Deep-walk the export snapshot and collect every value that is a well-formed
- * storage key (`parseStorageKey` accepts `avatars|trades|proofs|annotations|
- * training|training_annotations`). Filtering by the parser — not by field name —
- * makes this robust to future media fields AND immune to false positives (a
- * reflection free-text can never match the strict `prefix/id/nanoid.ext` shape).
- * De-duplicated; `seen` guards against cyclic references (there are none in the
- * plain snapshot, but the walk stays total).
+ * S2-1 / K10-1 — the member's media come ONLY from the media columns named here,
+ * never from a string found elsewhere in the snapshot. The former deep walk took
+ * every well-formed storage key as the member's file, and nothing compared the
+ * file's owner to the member: a free-text answer (or a note) equal to ANOTHER
+ * member's key pulled that member's file into this archive. `field` is the
+ * `Model.field` of `schema.prisma`; `export-archive.test.ts` fails when a `*Key`
+ * column of the schema is in neither this list nor `NOT_MEDIA_KEY_FIELDS`, so a
+ * new media column cannot be forgotten silently.
  */
-export function collectMediaKeys(snapshot: UserDataExport): string[] {
-  const keys = new Set<string>();
-  const seen = new Set<object>();
-  const walk = (val: unknown): void => {
-    if (val === null || val === undefined) return;
-    if (typeof val === 'string') {
-      try {
-        parseStorageKey(val);
-        keys.add(val);
-      } catch {
-        // Not a storage key — ignore.
-      }
-      return;
-    }
-    if (typeof val !== 'object') return;
-    if (seen.has(val as object)) return;
-    seen.add(val as object);
-    if (Array.isArray(val)) {
-      for (const item of val) walk(item);
-      return;
-    }
-    for (const v of Object.values(val as Record<string, unknown>)) walk(v);
+interface MediaKeySource {
+  readonly field: string;
+  readonly read: (snapshot: UserDataExport) => ReadonlyArray<string | null | undefined>;
+}
+
+/** A section missing from a partial snapshot reads as empty: the collection stays total. */
+function rows<T>(section: readonly T[] | null | undefined): readonly T[] {
+  return section ?? [];
+}
+
+const MEDIA_KEY_SOURCES: readonly MediaKeySource[] = [
+  { field: 'User.avatarKey', read: (s) => [s.user?.avatarKey] },
+  {
+    field: 'Trade.screenshotEntryKey',
+    read: (s) => rows(s.trades).map((t) => t.screenshotEntryKey),
+  },
+  { field: 'Trade.screenshotExitKey', read: (s) => rows(s.trades).map((t) => t.screenshotExitKey) },
+  { field: 'TradeMedia.fileKey', read: (s) => rows(s.tradeMedia).map((m) => m.fileKey) },
+  {
+    field: 'TradeAnnotation.mediaKey',
+    read: (s) => rows(s.tradeAnnotations).map((a) => a.mediaKey),
+  },
+  {
+    field: 'TrainingTrade.entryScreenshotKey',
+    read: (s) => rows(s.trainingTrades).map((t) => t.entryScreenshotKey),
+  },
+  {
+    field: 'TrainingAnnotation.mediaKey',
+    read: (s) => rows(s.trainingAnnotations).map((a) => a.mediaKey),
+  },
+  {
+    field: 'Mt5AccountProof.fileKey',
+    read: (s) => rows(s.mt5AccountProofs).map((p) => p.fileKey),
+  },
+];
+
+/** The `Model.field` of every media column the archive reads. */
+export const MEDIA_KEY_FIELDS: readonly string[] = MEDIA_KEY_SOURCES.map((source) => source.field);
+
+/**
+ * Every other `*Key` column of the schema, by field name: how many columns carry
+ * that name, and why none of them is a member file. Keyed by name rather than by
+ * `Model.field`, so this module never names a model it does not read (a learning
+ * table is swept by name by its own isolation test). A new `*Key` column still
+ * fails `export-archive.test.ts`: an unknown name is unclassified, a known name
+ * changes its column count.
+ */
+export const NOT_MEDIA_KEY_FIELDS: Readonly<Record<string, { columns: number; reason: string }>> = {
+  p256dhKey: { columns: 1, reason: 'Web Push encryption key of a browser.' },
+  authKey: { columns: 1, reason: 'Web Push authentication secret of a browser.' },
+  questionKey: { columns: 2, reason: 'Slug of an interview question or of a course question.' },
+  instrumentKey: { columns: 2, reason: 'Slug of a tracking instrument.' },
+  occurrenceKey: { columns: 1, reason: 'Canonical slot of a tracking occurrence.' },
+  resultKey: {
+    columns: 1,
+    reason: 'The export archive itself (`data-exports/`), never re-archived.',
+  },
+  unitKey: { columns: 2, reason: 'Slug of a learning unit.' },
+  eventKey: { columns: 1, reason: 'UUID of a learning event.' },
+  traceKey: { columns: 1, reason: 'Identifier of a learning trace, unique per member.' },
+  attemptKey: { columns: 1, reason: 'Identifier of a quiz attempt, unique per member.' },
+  exAnteKey: { columns: 1, reason: 'Identifier of an ex-ante record, unique per member.' },
+  contentKey: { columns: 1, reason: 'Key of a course content entry within its family.' },
+};
+
+/**
+ * True iff `key` is a well-formed storage key of the exported member: its path
+ * segment is the member's id (`avatars/`, `trades/`, `training/`, `proofs/`) or
+ * one of the member's trades (`annotations/`, `training_annotations/`: the
+ * corrections the member received).
+ */
+function belongsToMember(
+  key: string,
+  userId: string,
+  owned: { tradeIds: ReadonlySet<string>; trainingTradeIds: ReadonlySet<string> },
+): boolean {
+  let parsed: ReturnType<typeof parseStorageKey>;
+  try {
+    parsed = parseStorageKey(key);
+  } catch {
+    return false;
+  }
+  if (parsed.kind === 'annotation') return owned.tradeIds.has(parsed.tradeId);
+  if (parsed.kind === 'training_annotation') {
+    return owned.trainingTradeIds.has(parsed.trainingTradeId);
+  }
+  return parsed.userId === userId;
+}
+
+export interface MediaCollection {
+  /** De-duplicated storage keys, each one proven to belong to the member. */
+  keys: string[];
+  /** Non-empty media-field values refused: not a storage key, or another owner's. */
+  rejected: number;
+}
+
+export function collectMediaKeys(snapshot: UserDataExport, userId: string): MediaCollection {
+  const owned = {
+    tradeIds: new Set(rows(snapshot.trades).map((trade) => trade.id)),
+    trainingTradeIds: new Set(rows(snapshot.trainingTrades).map((trade) => trade.id)),
   };
-  walk(snapshot);
-  return [...keys];
+  const keys = new Set<string>();
+  let rejected = 0;
+  for (const source of MEDIA_KEY_SOURCES) {
+    for (const value of source.read(snapshot)) {
+      if (!value) continue; // No file in this field (e.g. a trade logged with a link only).
+      if (belongsToMember(value, userId, owned)) keys.add(value);
+      else rejected += 1;
+    }
+  }
+  return { keys: [...keys], rejected };
 }
 
 /**
@@ -324,6 +411,8 @@ export interface RunDataExportResult {
   byteSize?: number;
   mediaAppended?: number;
   mediaSkipped?: number;
+  /** Media-field values refused by `collectMediaKeys` (never read). */
+  mediaRejected?: number;
 }
 
 /**
@@ -354,7 +443,15 @@ export async function runDataExportJob(jobId: string): Promise<RunDataExportResu
     await db.dataExportJob.update({ where: { id: jobId }, data: { status: 'processing' } });
 
     const snapshot = await buildUserDataExport(job.userId);
-    const mediaKeys = collectMediaKeys(snapshot);
+    const { keys: mediaKeys, rejected: mediaRejected } = collectMediaKeys(snapshot, job.userId);
+    if (mediaRejected > 0) {
+      // A media field held a key this member does not own (forged or corrupt
+      // row): never read, counted in the audit below, surfaced here.
+      reportWarning('account.data.export_job', 'media_key_rejected', {
+        jobId,
+        count: mediaRejected,
+      });
+    }
     const target = exportZipPath(jobId);
     const { appended, skipped } = await writeExportZip(target, snapshot, mediaKeys);
     const stat = await fs.stat(target);
@@ -376,12 +473,19 @@ export async function runDataExportJob(jobId: string): Promise<RunDataExportResu
         byteSize: stat.size,
         mediaAppended: appended,
         mediaSkipped: skipped,
+        mediaRejected,
         ...summariseExport(snapshot),
       },
     });
     // Retention — this fresh archive supersedes any older ready one (bounded disk).
     await pruneSupersededExports(job.userId, jobId);
-    return { ok: true, byteSize: stat.size, mediaAppended: appended, mediaSkipped: skipped };
+    return {
+      ok: true,
+      byteSize: stat.size,
+      mediaAppended: appended,
+      mediaSkipped: skipped,
+      mediaRejected,
+    };
   } catch (err) {
     // Reclaim any zip the failed build already flushed BEFORE marking the job
     // `failed`. `writeExportZip` opens the file (and streams the full-PII

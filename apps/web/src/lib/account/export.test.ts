@@ -49,6 +49,19 @@ const mentalMicroObjectiveFindMany = vi.fn();
 const memberOffDayFindMany = vi.fn();
 // Leaderboard — nightly ranking snapshots.
 const leaderboardSnapshotFindMany = vi.fn();
+// Pedagogy v3 (phase 05): the seven learning tables.
+const learningTraceFindMany = vi.fn();
+const learningEventFindMany = vi.fn();
+const learningQuizAttemptFindMany = vi.fn();
+const formationFreeAnswerFindMany = vi.fn();
+const formationDeliveryFindMany = vi.fn();
+const formationPreferenceFindUnique = vi.fn();
+const formationGainFindMany = vi.fn();
+const trainingExAnteFindMany = vi.fn();
+// The warning is observed, and one test can make the notion-state
+// computation fail ; everywhere else the real computation runs.
+const reportWarningMock = vi.fn();
+const etatsEchec = { actif: false };
 
 vi.mock('@/lib/db', () => ({
   db: {
@@ -93,17 +106,46 @@ vi.mock('@/lib/db', () => ({
     mentalMicroObjective: { findMany: mentalMicroObjectiveFindMany },
     memberOffDay: { findMany: memberOffDayFindMany },
     leaderboardSnapshot: { findMany: leaderboardSnapshotFindMany },
+    learningTrace: { findMany: learningTraceFindMany },
+    learningEvent: { findMany: learningEventFindMany },
+    learningQuizAttempt: { findMany: learningQuizAttemptFindMany },
+    formationFreeAnswer: { findMany: formationFreeAnswerFindMany },
+    formationDelivery: { findMany: formationDeliveryFindMany },
+    formationPreference: { findUnique: formationPreferenceFindUnique },
+    trainingExAnte: { findMany: trainingExAnteFindMany },
+    formationGain: { findMany: formationGainFindMany },
   },
 }));
+vi.mock('@/lib/observability', () => ({ reportWarning: reportWarningMock }));
+vi.mock('@/lib/pedagogie/etats', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('@/lib/pedagogie/etats')>();
+  return {
+    ...reel,
+    etatNotion: (...a: Parameters<typeof reel.etatNotion>) => {
+      if (etatsEchec.actif) throw new TypeError('echec fictif');
+      return reel.etatNotion(...a);
+    },
+  };
+});
 
 const {
   EXPORT_SCHEMA_VERSION,
   EXPORTED_USER_RELATIONS,
   EXCLUDED_USER_RELATIONS,
+  CHAMPS_PEDAGOGIE,
+  PAQUET_PRINCIPAL,
+  PAQUET_DEDUIT,
+  PORTEE_DEDUIT,
+  OMISSION_ETATS,
+  OMISSION_ETATS_CALCUL,
+  OMISSION_VIDEOS,
+  OMISSION_POINTS,
   buildExportFilename,
   buildUserDataExport,
   summariseExport,
 } = await import('./export');
+const { PaquetSchema } = await import('@/lib/pedagogie/accompagnement/contract-v1');
+const { secondesVues } = await import('@/lib/pedagogie/lecture-traces');
 
 const ALL_FIND_MANY = [
   tradeFindMany,
@@ -144,18 +186,28 @@ const ALL_FIND_MANY = [
   mentalMicroObjectiveFindMany,
   memberOffDayFindMany,
   leaderboardSnapshotFindMany,
+  learningTraceFindMany,
+  learningEventFindMany,
+  learningQuizAttemptFindMany,
+  formationFreeAnswerFindMany,
+  formationDeliveryFindMany,
+  trainingExAnteFindMany,
 ];
 
 beforeEach(() => {
   userFindUnique.mockReset();
   onboardingInterviewFindFirst.mockReset();
   memberProfileFindFirst.mockReset();
+  formationPreferenceFindUnique.mockReset();
+  formationGainFindMany.mockReset();
   for (const fn of ALL_FIND_MANY) fn.mockReset();
 
   // Default empty results for all readers — tests override what they need.
   userFindUnique.mockResolvedValue(null);
   onboardingInterviewFindFirst.mockResolvedValue(null);
   memberProfileFindFirst.mockResolvedValue(null);
+  formationPreferenceFindUnique.mockResolvedValue(null);
+  formationGainFindMany.mockResolvedValue([]);
   for (const fn of ALL_FIND_MANY) fn.mockResolvedValue([]);
 });
 
@@ -227,6 +279,22 @@ const EMPTY_SNAPSHOT = {
   mentalMicroObjectives: [],
   offDays: [],
   leaderboardSnapshots: [],
+  learningTraces: [],
+  learningEvents: [],
+  learningQuizAttempts: [],
+  formationFreeAnswers: [],
+  formationDeliveries: [],
+  formationPreference: null,
+  formationGains: [],
+  trainingExAntes: [],
+  deduit: {
+    portee: PORTEE_DEDUIT,
+    notesPourEliott: [],
+    etatsNotions: [],
+    videos: [],
+    pointsAReprendre: [],
+    arret: null,
+  },
 } satisfies Parameters<typeof summariseExport>[0];
 
 describe('buildUserDataExport', () => {
@@ -398,6 +466,502 @@ describe('buildUserDataExport', () => {
     const call = memberProfileMonthlySnapshotFindMany.mock.calls[0]?.[0];
     expect(call?.where).toEqual({ userId: 'u1' });
     expect(call?.orderBy).toEqual({ monthStart: 'asc' });
+  });
+});
+
+// =============================================================================
+// Pedagogy v3 (phase 05): the seven learning tables and the deduced bucket
+// =============================================================================
+
+const MODELES_PEDAGOGIE = {
+  learningTrace: 'LearningTrace',
+  learningEvent: 'LearningEvent',
+  learningQuizAttempt: 'LearningQuizAttempt',
+  formationFreeAnswer: 'FormationFreeAnswer',
+  formationDelivery: 'FormationDelivery',
+  formationPreference: 'FormationPreference',
+  formationGain: 'FormationGain',
+  trainingExAnte: 'TrainingExAnte',
+} as const;
+const LECTEURS = {
+  learningTrace: learningTraceFindMany,
+  learningEvent: learningEventFindMany,
+  learningQuizAttempt: learningQuizAttemptFindMany,
+  formationFreeAnswer: formationFreeAnswerFindMany,
+  formationDelivery: formationDeliveryFindMany,
+  formationPreference: formationPreferenceFindUnique,
+  formationGain: formationGainFindMany,
+  trainingExAnte: trainingExAnteFindMany,
+} as const;
+
+/** Scalar fields of one model of the schema : every field whose type is not another model. */
+function champsScalaires(modele: string): string[] {
+  const schema = readFileSync(
+    fileURLToPath(new URL('../../../prisma/schema.prisma', import.meta.url)),
+    'utf8',
+  ).replace(/\r\n/g, '\n');
+  const modeles = new Set([...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]));
+  const bloc = new RegExp(`^model ${modele} \\{\\n([\\s\\S]*?)^\\}`, 'm').exec(schema)?.[1];
+  if (!bloc) throw new Error(`model ${modele} absent de schema.prisma`);
+  const champs: string[] = [];
+  for (const ligne of bloc.split('\n')) {
+    const m = /^\s+([a-zA-Z]\w*)\s+([A-Za-z]\w*)(\[\]|\?)?/.exec(ligne);
+    if (m && !modeles.has(m[2]!)) champs.push(m[1]!);
+  }
+  return champs;
+}
+
+const PAQUET_FICTIF = {
+  version: 'v1',
+  source: 'pedagogie',
+  evenement: 'fin-de-module',
+  redigePar: 'accompagnement-fxmily',
+  questions: [],
+  relances: [],
+  exemples: [],
+  resume: null,
+  reponses: [],
+  notesEliott: ['NOTE-FICTIVE-05'],
+};
+const semerPedagogie = () => {
+  formationDeliveryFindMany.mockResolvedValue([
+    {
+      id: 'fd-1',
+      packetId: 'p-1',
+      event: 'fin-de-module',
+      source: 'pedagogie',
+      packet: PAQUET_FICTIF,
+      renderedText: 'texte fictif',
+      deliveredAt: new Date('2026-01-05T09:00:00Z'),
+      seenAt: null,
+      helpful: null,
+    },
+  ]);
+  learningQuizAttemptFindMany.mockResolvedValue(
+    [0, 1, 2].map((i) => ({
+      id: `lqa-${i}`,
+      attemptKey: `a-${i}`,
+      notionId: 'prop-firms.notion-fictive',
+      itemId: `item-${i}`,
+      reussie: i > 0,
+      binaire: false,
+      contexteNeuf: i === 2,
+      seriesId: 's-1',
+      ordre: i,
+      presentedAt: null,
+      answeredAt: new Date(Date.UTC(2026, 0, 5 + i, 9)),
+      contentHash: null,
+    })),
+  );
+};
+
+// Traces of reading and watching (version 4), as their reader returns them : no `userId`.
+const VIDEO_FICTIVE = 'module-fictif.video.1';
+const AUTRE_VIDEO_FICTIVE = 'module-fictif.video.2';
+const MESURE_CARTE = { visibleMs: 4000, blocsAtteints: 2, blocsTotal: 3, remontees: 0 };
+const mesureVideo = (plages: [number, number][]) => ({
+  plages,
+  positionSec: 0,
+  dureeSec: 600,
+  lectureMs: 1000,
+  pauses: 0,
+  sautsAvant: 0,
+  sautsArriere: 0,
+  fin: false,
+  pageVisible: true,
+});
+const trace = (i: number, kind: 'carte' | 'video', unitKey: string, payload: unknown) => ({
+  id: `lt-${i}`,
+  traceKey: `tk-${i}`,
+  kind,
+  unitKey,
+  visite: `vi-${i}`,
+  payload,
+  contentHash: null,
+  occurredAt: new Date(Date.UTC(2026, 0, 5, 9, i)),
+  recordedAt: new Date(Date.UTC(2026, 0, 5, 9, i)),
+});
+
+describe('pedagogie v3 : export des sept tables d apprentissage', () => {
+  it('la version est 8 et les sept relations sont exportees, learningTraces a la place de learningUnitStates', () => {
+    expect(EXPORT_SCHEMA_VERSION).toBe(9);
+    // The unit-state table never had a writer and leaves the schema with this version : the traces of
+    // reading and watching take its place, so the count of learning relations stays seven.
+    expect(EXPORTED_USER_RELATIONS as readonly string[]).not.toContain('learningUnitStates');
+    const relations = [
+      'learningTraces',
+      'learningEvents',
+      'learningQuizAttempts',
+      'formationFreeAnswers',
+      'formationDeliveries',
+      'formationPreference',
+      'trainingExAntes',
+      'formationGains',
+    ];
+    for (const r of relations) {
+      expect(EXPORTED_USER_RELATIONS as readonly string[]).toContain(r);
+      expect(Object.keys(EXCLUDED_USER_RELATIONS)).not.toContain(r);
+    }
+    // No exclusion may defer a relation to a phase: any phase number counts.
+    for (const motif of Object.values(EXCLUDED_USER_RELATIONS))
+      expect(motif).not.toMatch(/\bphases?[\s_-]*\d+/i);
+  });
+
+  it('chaque champ scalaire des sept modeles est exporte ou exclu avec sa raison', () => {
+    for (const [cle, modele] of Object.entries(MODELES_PEDAGOGIE)) {
+      const c = CHAMPS_PEDAGOGIE[cle as keyof typeof CHAMPS_PEDAGOGIE];
+      const exportes: readonly string[] = c.exportes;
+      const exclus = Object.keys(c.exclus);
+      for (const e of exclus) expect(exportes, `${modele}.${e}`).not.toContain(e);
+      for (const raison of Object.values(c.exclus))
+        expect(String(raison).length).toBeGreaterThan(20);
+      expect([...exportes, ...exclus].sort(), modele).toEqual(champsScalaires(modele).sort());
+    }
+  });
+
+  it('chaque lecteur filtre sur le membre et passe par sa liste blanche', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    await buildUserDataExport('u1');
+    for (const [cle, lecteur] of Object.entries(LECTEURS)) {
+      const appel = lecteur.mock.calls[0]?.[0] as
+        | { where: unknown; select: Record<string, boolean> }
+        | undefined;
+      expect(appel?.where, cle).toEqual({ userId: 'u1' });
+      const attendus = CHAMPS_PEDAGOGIE[cle as keyof typeof CHAMPS_PEDAGOGIE].exportes;
+      expect(Object.keys(appel?.select ?? {}).sort(), cle).toEqual([...attendus].sort());
+    }
+  });
+
+  it('le deroule de ses reponses ecrites et de ses tentatives sort dans l export', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    await buildUserDataExport('u1');
+    for (const lecteur of [learningQuizAttemptFindMany, formationFreeAnswerFindMany]) {
+      const appel = lecteur.mock.calls[0]?.[0] as { select: Record<string, boolean> } | undefined;
+      expect(appel?.select['deroule']).toBe(true);
+    }
+    expect(CHAMPS_PEDAGOGIE.learningQuizAttempt.exportes).toContain('deroule');
+    expect(CHAMPS_PEDAGOGIE.formationFreeAnswer.exportes).toContain('deroule');
+  });
+
+  it('lot avant-test : ses choix d avant la video (moment pre) sortent dans l export, sans filtre ni la cle du membre', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    // The row the before-test action writes (avant-test.ts): key <module>.avant-test-<item id>, moment pre, the
+    // statement and the chosen option as served ; no certainty, no display time.
+    const choix = {
+      id: 'fa-avant-1',
+      questionKey: 'independance-education.avant-test-t-fictif-1',
+      moment: 'pre',
+      questionText: 'Enonce fictif du test.',
+      answerText: 'Option fictive b',
+      aiResponse: null,
+      aiRespondedAt: null,
+      deroule: null,
+      presentedAt: null,
+      createdAt: new Date('2026-12-14T09:00:00.000Z'),
+      updatedAt: new Date('2026-12-14T09:00:00.000Z'),
+    };
+    formationFreeAnswerFindMany.mockResolvedValueOnce([choix]);
+    const snap = await buildUserDataExport('u1');
+    expect(snap.formationFreeAnswers).toEqual([choix]);
+    const appel = formationFreeAnswerFindMany.mock.calls[0]?.[0] as
+      | { where: unknown; select: Record<string, boolean> }
+      | undefined;
+    // No filter on the moment nor on the key: a pre row of the before-test is his data like any answer.
+    expect(appel?.where).toEqual({ userId: 'u1' });
+    for (const champ of ['questionKey', 'moment', 'questionText', 'answerText', 'createdAt'])
+      expect(appel?.select[champ], champ).toBe(true);
+    expect(appel?.select['userId']).toBeUndefined();
+  });
+
+  it('les gains de la formation sortent dans l export, tries, sans la cle du membre', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    const gain = {
+      id: 'g1',
+      genre: 'palier',
+      cle: 'palier:le-cadre:1',
+      gagneLe: new Date('2026-01-10T10:00:00.000Z'),
+      preuve: { tentatives: ['k1'] },
+      versionRegle: 1,
+      createdAt: new Date('2026-01-10T10:00:01.000Z'),
+    };
+    formationGainFindMany.mockResolvedValueOnce([gain]);
+    const snap = await buildUserDataExport('u1');
+    expect(snap.formationGains).toEqual([gain]);
+    expect(formationGainFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'u1' },
+        orderBy: [{ gagneLe: 'asc' }, { cle: 'asc' }],
+      }),
+    );
+    expect(CHAMPS_PEDAGOGIE.formationGain.exportes).not.toContain('userId');
+    expect(Object.keys(CHAMPS_PEDAGOGIE.formationGain.exclus)).toEqual(['userId']);
+  });
+
+  it('les cles du paquet sont classees et les notes pour Eliott ne sortent que dans le deduit', async () => {
+    const cles = Object.keys(PaquetSchema.shape).sort();
+    expect([...PAQUET_PRINCIPAL, ...PAQUET_DEDUIT].sort()).toEqual(cles);
+    for (const d of PAQUET_DEDUIT) expect(PAQUET_PRINCIPAL as readonly string[]).not.toContain(d);
+
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    semerPedagogie();
+    const snap = await buildUserDataExport('u1');
+    expect(JSON.stringify(snap).split('NOTE-FICTIVE-05').length - 1).toBe(1);
+    expect(snap.formationDeliveries[0]!.packet).not.toHaveProperty('notesEliott');
+    expect(snap.formationDeliveries[0]!.packet).toHaveProperty('questions');
+    expect(snap.deduit.notesPourEliott).toEqual([
+      {
+        packetId: 'p-1',
+        deliveredAt: new Date('2026-01-05T09:00:00Z'),
+        notes: ['NOTE-FICTIVE-05'],
+      },
+    ]);
+  });
+
+  it('revisionDue vaut vrai pour une notion qu une revision attend, faux sinon', async () => {
+    userFindUnique.mockResolvedValue(SAFE_USER);
+    semerPedagogie();
+    revisionsLues.prochaines = [[{ notionId: 'prop-firms.notion-fictive' }], []];
+    const a = await buildUserDataExport('u1');
+    const b = await buildUserDataExport('u1');
+    expect(a.deduit.etatsNotions[0]!.revisionDue).toBe(true);
+    expect(b.deduit.etatsNotions[0]!.revisionDue).toBe(false);
+  });
+
+  it('un point lu dont la revision attend est dans l export, sans tentative ni date', async () => {
+    userFindUnique.mockResolvedValue(SAFE_USER);
+    semerPedagogie();
+    revisionsLues.prochaines = [[{ notionId: 'prop-firms.point-lu' }]];
+    const a = await buildUserDataExport('u1');
+    expect(a.deduit.etatsNotions).toHaveLength(2);
+    expect(a.deduit.etatsNotions[0]).toMatchObject({
+      notionId: 'prop-firms.notion-fictive',
+      revisionDue: false,
+    });
+    expect(a.deduit.etatsNotions[1]).toEqual({
+      notionId: 'prop-firms.point-lu',
+      etat: 'non-travaillee',
+      acquiseLe: null,
+      revisionDue: true,
+    });
+  });
+
+  it('une lecture des revisions qui echoue omet revisionDue et se rapporte, le reste part', async () => {
+    userFindUnique.mockResolvedValue(SAFE_USER);
+    semerPedagogie();
+    revisionsLues.echec = true;
+    try {
+      const a = await buildUserDataExport('u1');
+      expect(a.deduit.etatsNotions).toHaveLength(1);
+      expect(a.deduit.etatsNotions[0]).not.toHaveProperty('revisionDue');
+      expect(reportWarningMock).toHaveBeenCalledWith(
+        'account.export.revisions',
+        'revisions_non_calculees',
+        { type: 'TypeError' },
+      );
+    } finally {
+      revisionsLues.echec = false;
+    }
+  });
+
+  it('lot v9-vue : les points a reprendre et l arret sortent dans le deduit, tels que l ecran les calcule', async () => {
+    userFindUnique.mockResolvedValue(SAFE_USER);
+    const arret = { numero: 1, etape: 'carte', carte: null };
+    const lectures = [{ type: 'tout-vu', video: false, titre: null, href: null }];
+    pointsLus.vue = {
+      arret,
+      modules: [
+        {
+          id: 'prop-firms',
+          points: [
+            {
+              notionId: 'prop-firms.notion-fictive',
+              signaux: [{ genre: 'vu-pas-compris', le: ['2026-01-19T09:15:00.000Z'], lectures }],
+            },
+          ],
+        },
+      ],
+    };
+    try {
+      const a = await buildUserDataExport('u1');
+      expect(pointsLus.demandes.at(-1)).toBe('u1');
+      expect(a.deduit.arret).toEqual(arret);
+      expect(a.deduit.pointsAReprendre).toEqual([
+        {
+          module: 'prop-firms',
+          notionId: 'prop-firms.notion-fictive',
+          signes: [{ signe: 'vu-pas-compris', le: ['2026-01-19T09:15:00.000Z'], lectures }],
+        },
+      ]);
+      expect(a.deduit).not.toHaveProperty('omissionPoints');
+    } finally {
+      pointsLus.vue = null;
+    }
+  });
+
+  it('lot v9-vue : des points illisibles se nomment et se rapportent, le reste part', async () => {
+    userFindUnique.mockResolvedValue(SAFE_USER);
+    semerPedagogie();
+    pointsLus.echec = true;
+    try {
+      const a = await buildUserDataExport('u1');
+      expect(a.deduit.pointsAReprendre).toEqual([]);
+      expect(a.deduit.omissionPoints).toBe(OMISSION_POINTS);
+      expect(a.deduit.etatsNotions).toHaveLength(1);
+      expect(reportWarningMock).toHaveBeenCalledWith(
+        'account.export.points',
+        'points_non_calcules',
+        { type: 'TypeError' },
+      );
+    } finally {
+      pointsLus.echec = false;
+    }
+  });
+
+  it('le deduit porte sa portee, les etats des notions, et deux exports sont identiques', async () => {
+    userFindUnique.mockResolvedValue(SAFE_USER);
+    semerPedagogie();
+    const a = await buildUserDataExport('u1');
+    const b = await buildUserDataExport('u1');
+    expect(a.deduit.portee).toBe(PORTEE_DEDUIT);
+    expect(a.deduit.etatsNotions).toHaveLength(1);
+    expect(a.deduit.etatsNotions[0]!.notionId).toBe('prop-firms.notion-fictive');
+    // A member with attempts reads no « flagged to Eliott » in his export ; nothing
+    // flags anything, and the value can be computed again from the attempts kept.
+    expect(summariseExport(a).learningQuizAttemptCount, 'temoin : il a des tentatives').toBe(3);
+    for (const e of a.deduit.etatsNotions) expect(e).not.toHaveProperty('signaleeAEliott');
+    expect(JSON.stringify(a)).not.toContain('signaleeAEliott');
+    expect({ ...a, exportedAt: '' }).toEqual({ ...b, exportedAt: '' });
+    expect(summariseExport(a).formationDeliveryCount).toBe(1);
+    expect(summariseExport(a).learningQuizAttemptCount).toBe(3);
+    expect(a.deduit).not.toHaveProperty('omissionEtats');
+  });
+
+  it('une tentative illisible laisse l export entier et nomme l omission', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    semerPedagogie();
+    const lignes = (await learningQuizAttemptFindMany()) as { answeredAt: Date | null }[];
+    learningQuizAttemptFindMany.mockResolvedValue(
+      lignes.map((l, i) => (i === 1 ? { ...l, answeredAt: null } : l)),
+    );
+    const snap = await buildUserDataExport('u1');
+    expect(snap.deduit.etatsNotions).toEqual([]);
+    expect(snap.deduit.omissionEtats).toBe(OMISSION_ETATS);
+    expect(snap.learningQuizAttempts).toHaveLength(3);
+    expect(snap.formationDeliveries).toHaveLength(1);
+  });
+
+  it('une cle de paquet hors contrat reste dans le deduit, jamais perdue', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    semerPedagogie();
+    const [livraison] = (await formationDeliveryFindMany()) as { packet: object }[];
+    formationDeliveryFindMany.mockResolvedValue([
+      { ...livraison, packet: { ...livraison!.packet, cleFuture: 'VALEUR-FICTIVE-05' } },
+    ]);
+    const snap = await buildUserDataExport('u1');
+    expect(snap.formationDeliveries[0]!.packet).not.toHaveProperty('cleFuture');
+    expect(snap.deduit.notesPourEliott[0]!.horsContrat).toEqual({ cleFuture: 'VALEUR-FICTIVE-05' });
+  });
+
+  it('un paquet qui n est pas un objet reste entier dans le deduit, jamais perdu', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    semerPedagogie();
+    const [livraison] = (await formationDeliveryFindMany()) as { packet: object }[];
+    const brut = JSON.stringify(livraison!.packet);
+    formationDeliveryFindMany.mockResolvedValue([{ ...livraison, packet: brut }]);
+    const snap = await buildUserDataExport('u1');
+    expect(snap.formationDeliveries[0]!.packet).toEqual({});
+    expect(snap.deduit.notesPourEliott[0]!.horsContrat).toEqual({ paquetBrut: brut });
+  });
+
+  it('un echec du calcul des etats est signale et porte sa propre cause', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    semerPedagogie();
+    reportWarningMock.mockClear();
+    etatsEchec.actif = true;
+    try {
+      const snap = await buildUserDataExport('u1');
+      expect(snap.deduit.etatsNotions).toEqual([]);
+      expect(snap.deduit.omissionEtats).toBe(OMISSION_ETATS_CALCUL);
+      expect(OMISSION_ETATS_CALCUL).not.toBe(OMISSION_ETATS);
+      expect(reportWarningMock).toHaveBeenCalledWith('account.export.etats', 'etats_non_calcules', {
+        type: 'TypeError',
+      });
+      expect(snap.learningQuizAttempts).toHaveLength(3);
+    } finally {
+      etatsEchec.actif = false;
+    }
+  });
+
+  it('suiviRefuse sort avec la preference de formation', async () => {
+    formationPreferenceFindUnique.mockResolvedValue({ id: 'fp-1', suiviRefuse: true });
+    const snap = await buildUserDataExport('u1');
+    const appel = formationPreferenceFindUnique.mock.calls[0]?.[0] as
+      | { select: Record<string, boolean> }
+      | undefined;
+    expect(appel?.select['suiviRefuse']).toBe(true);
+    expect(snap.formationPreference).toHaveProperty('suiviRefuse', true);
+  });
+
+  it('deux traces de la meme video qui se recouvrent : le deduit porte l union, pas la somme', async () => {
+    const a = mesureVideo([[0, 30]]);
+    const b = mesureVideo([[20, 50]]);
+    const c = mesureVideo([[0, 10]]);
+    learningTraceFindMany.mockResolvedValue([
+      trace(1, 'video', VIDEO_FICTIVE, a),
+      trace(2, 'video', AUTRE_VIDEO_FICTIVE, c),
+      trace(3, 'video', VIDEO_FICTIVE, b),
+    ]);
+    const snap = await buildUserDataExport('u1');
+    const union = secondesVues([a, b]);
+    expect(union, 'temoin : les plages se recouvrent').toBeLessThan(
+      secondesVues([a]) + secondesVues([b]),
+    );
+    expect(snap.deduit.videos).toEqual([
+      { unitKey: VIDEO_FICTIVE, secondesVues: union },
+      { unitKey: AUTRE_VIDEO_FICTIVE, secondesVues: secondesVues([c]) },
+    ]);
+    expect(snap.learningTraces).toHaveLength(3);
+    expect(snap.deduit).not.toHaveProperty('omissionVideos');
+  });
+
+  it('un compte sans trace de video n a aucune video dans le deduit, sans erreur', async () => {
+    const vide = await buildUserDataExport('u1');
+    expect(vide.deduit.videos).toEqual([]);
+    expect(vide.deduit).not.toHaveProperty('omissionVideos');
+    learningTraceFindMany.mockResolvedValue([
+      trace(1, 'carte', 'module-fictif.carte.lecture', MESURE_CARTE),
+    ]);
+    const carte = await buildUserDataExport('u1');
+    expect(carte.learningTraces, 'temoin : la trace de carte est exportee').toHaveLength(1);
+    expect(carte.deduit.videos).toEqual([]);
+    expect(carte.deduit).not.toHaveProperty('omissionVideos');
+  });
+
+  it('une trace de video illisible laisse l export entier et nomme l omission', async () => {
+    learningTraceFindMany.mockResolvedValue([
+      trace(1, 'video', VIDEO_FICTIVE, mesureVideo([[0, 30]])),
+      trace(2, 'video', VIDEO_FICTIVE, { plages: 'illisible' }),
+    ]);
+    const snap = await buildUserDataExport('u1');
+    expect(snap.deduit.videos).toEqual([]);
+    expect(snap.deduit.omissionVideos).toBe(OMISSION_VIDEOS);
+    expect(OMISSION_VIDEOS).not.toBe(OMISSION_ETATS);
+    expect(snap.learningTraces).toHaveLength(2);
+  });
+
+  it('l export d un autre membre ne contient aucune trace de celui-ci', async () => {
+    const parMembre: Record<string, unknown[]> = {
+      u1: [trace(1, 'video', VIDEO_FICTIVE, mesureVideo([[0, 30]]))],
+    };
+    learningTraceFindMany.mockImplementation(
+      async (args: { where?: { userId?: string } }) => parMembre[args?.where?.userId ?? ''] ?? [],
+    );
+    const autre = await buildUserDataExport('u2');
+    expect(autre.learningTraces).toEqual([]);
+    expect(autre.deduit.videos).toEqual([]);
+    const sien = await buildUserDataExport('u1');
+    expect(sien.learningTraces, 'temoin : le membre lit ses propres traces').toHaveLength(1);
+    expect(sien.deduit.videos).toHaveLength(1);
   });
 });
 
@@ -759,6 +1323,14 @@ describe('summariseExport — defensive shape handling', () => {
       'mentalMicroObjectiveCount',
       'offDayCount',
       'leaderboardSnapshotCount',
+      'learningTraceCount',
+      'learningEventCount',
+      'learningQuizAttemptCount',
+      'formationFreeAnswerCount',
+      'formationDeliveryCount',
+      'formationPreferenceCount',
+      'formationGainCount',
+      'trainingExAnteCount',
     ]);
   });
 });
@@ -788,3 +1360,29 @@ describe('buildExportFilename — userId edge cases', () => {
     expect(filename).toMatch(/^fxmily-data-.+-\d{4}-\d{2}-\d{2}\.json$/);
   });
 });
+
+// The reviews are read apart (`lireRevisionsDues`, its own tests) ; here, only what the export does with them.
+const revisionsLues = vi.hoisted(() => ({
+  prochaines: [] as { notionId: string }[][],
+  echec: false,
+}));
+vi.mock('@/lib/pedagogie/revisions-lecture', () => ({
+  lireRevisionsDues: async () => {
+    if (revisionsLues.echec) throw new TypeError('echec fictif');
+    return revisionsLues.prochaines.shift() ?? [];
+  },
+}));
+
+// The points are read apart (`lireAvantAppel`, its own tests) ; here, only what the export does with them.
+const pointsLus = vi.hoisted(() => ({
+  vue: null as unknown,
+  echec: false,
+  demandes: [] as string[],
+}));
+vi.mock('@/lib/admin/avant-appel-service', () => ({
+  lireAvantAppel: async (userId: string) => {
+    pointsLus.demandes.push(userId);
+    if (pointsLus.echec) throw new TypeError('echec fictif');
+    return pointsLus.vue;
+  },
+}));

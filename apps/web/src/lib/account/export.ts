@@ -1,6 +1,14 @@
 import 'server-only';
 
+import type { Prisma } from '@/generated/prisma/client';
+import { lireAvantAppel, type AvantAppel, type LectureVue } from '@/lib/admin/avant-appel-service';
 import { db } from '@/lib/db';
+import { reportWarning } from '@/lib/observability';
+import { acquiseLe, etatNotion, type EtatNotion } from '@/lib/pedagogie/etats';
+import { tentativeDepuisLigne } from '@/lib/pedagogie/evenements';
+import { secondesVues } from '@/lib/pedagogie/lecture-traces';
+import { lireRevisionsDues } from '@/lib/pedagogie/revisions-lecture';
+import { MesureVideoSchema, type MesureVideo } from '@/lib/pedagogie/traces';
 
 /**
  * J10 — RGPD data portability (article 20 GDPR).
@@ -45,9 +53,37 @@ import { db } from '@/lib/db';
  *
  * Output shape is versioned via `schemaVersion` so a future J11+ schema
  * change is non-breaking for users who keep historical exports.
+ *
+ * Pedagogy v3 (phase 05, version 3) : the seven learning tables are exported,
+ * each through a field whitelist (`CHAMPS_PEDAGOGIE` : every scalar field is
+ * exported or excluded with its reason, and `export.test.ts` reads the schema
+ * so a new field cannot slip through). What the app DEDUCES about the member
+ * (the state of each notion, computed here from the attempts ; the notes the
+ * AI writes for Eliott in a delivered packet) goes to a separate `deduit`
+ * bucket : a right of access (art. 15, inferred data included), outside the
+ * portability of what the member provided (art. 20, WP242).
+ *
+ * Version 4 : the traces of how a member read a card or watched a video take the place of the
+ * unit-state table, which never had a writer and left the schema. The e-mail that announces the
+ * export promises « toutes tes données » : that holds only if the traces are in the file. From
+ * them `deduit` adds, per video, the seconds watched (the union of the ranges of all its traces).
+ *
+ * Version 5 : each attempt carries the certitude he gave with his answer (K2C), null on the rows written before it.
+ *
+ * Version 6 : each trace and each event carries `schemaVersion` (the form of its row, 1 today), each
+ * trace its `notions` (read by the server ; null for a video), and a video trace its `contentHash` (the fingerprint
+ * of the video, its id and duration).
+ *
+ * Version 7 : each attempt carries `piege`, the code of the wrong idea the option he chose catches, null on a
+ * right answer and on the rows written before it. No screen shows it ; a file that says « toutes tes données » holds it.
+ * The states list, with no attempt, a notion he only read whose review waits.
+ *
+ * Version 8 : `deduit` carries the points of the course to take up with him before a call and where he
+ * stopped, as the owner's view computes them (`avant-appel.ts`), and from his reading only under his consent.
  */
 
-export const EXPORT_SCHEMA_VERSION = 2 as const;
+/** Version 9: the gains of « Tes maîtrises » (`formationGains`), one row per gain, append-only. */
+export const EXPORT_SCHEMA_VERSION = 9 as const;
 
 /**
  * `User` relation fields whose data is included in the portability export.
@@ -118,6 +154,15 @@ export const EXPORTED_USER_RELATIONS = [
   // (art. 15 access right), member-owned, no admin authorship, no secret, no P&L
   // (§21.5) → exported as full rows, mirroring `behavioralScores`.
   'leaderboardSnapshots',
+  // Pedagogy v3 (phase 05) : the seven learning tables, field by field (`CHAMPS_PEDAGOGIE`).
+  'learningTraces',
+  'learningEvents',
+  'learningQuizAttempts',
+  'formationFreeAnswers',
+  'formationDeliveries',
+  'formationPreference',
+  'formationGains',
+  'trainingExAntes',
 ] as const;
 
 /**
@@ -169,6 +214,159 @@ export const EXCLUDED_USER_RELATIONS: Readonly<Record<string, string>> = {
   emailDispatchClaims:
     'Réservations anti-doublon des envois (membre × type × période) : mécanique d’expédition, pas du contenu produit par le membre. Le document envoyé est exporté via `monthlyDebriefs`.',
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Pedagogy v3 (phase 05) : field whitelist of the seven learning tables.
+
+const RAISON_CLE_MEMBRE = 'The member key itself : the export is already the member (user.id).';
+
+/**
+ * Every scalar field of the seven learning models, exported or excluded with its reason. The select of
+ * each reader is derived from `exportes` ; `export.test.ts` parses the schema and fails on a field that
+ * is in neither list, in both, or absent from the model.
+ */
+export const CHAMPS_PEDAGOGIE = {
+  learningTrace: {
+    exportes: [
+      'id',
+      'traceKey',
+      'kind',
+      'unitKey',
+      'visite',
+      'payload',
+      'contentHash',
+      'occurredAt',
+      'recordedAt',
+      'schemaVersion',
+      'notions',
+      'appareil',
+    ],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+  learningEvent: {
+    exportes: [
+      'id',
+      'eventKey',
+      'kind',
+      'unitKey',
+      'objectifId',
+      'payload',
+      'contentHash',
+      'occurredAt',
+      'recordedAt',
+      'schemaVersion', // the form of each row of the journal
+    ],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+  learningQuizAttempt: {
+    exportes: [
+      'id',
+      'attemptKey',
+      'notionId',
+      'itemId',
+      'reussie',
+      'binaire',
+      'contexteNeuf',
+      'seriesId',
+      'ordre',
+      'presentedAt',
+      'answeredAt',
+      'contentHash',
+      'choix',
+      'deroule',
+      'certitude',
+      'piege', // never on a screen, but a deduction about him: his copy of his data holds it (art. 15)
+    ],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+  formationFreeAnswer: {
+    exportes: [
+      'id',
+      'questionKey',
+      'moment',
+      'questionText',
+      'answerText',
+      'aiResponse',
+      'aiRespondedAt',
+      'deroule',
+      'presentedAt',
+      'createdAt',
+      'updatedAt',
+    ],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+  formationDelivery: {
+    exportes: [
+      'id',
+      'packetId',
+      'event',
+      'source',
+      'packet',
+      'renderedText',
+      'deliveredAt',
+      'seenAt',
+      'helpful',
+    ],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+  formationGain: {
+    exportes: ['id', 'genre', 'cle', 'gagneLe', 'preuve', 'versionRegle', 'createdAt'],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+  formationPreference: {
+    exportes: [
+      'id',
+      'register',
+      'adaptationRefused',
+      'showAll',
+      'notMeAnymoreAt',
+      'suiviRefuse',
+      'createdAt',
+      'updatedAt',
+    ],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+  trainingExAnte: {
+    exportes: ['id', 'exAnteKey', 'exerciseRef', 'instrumentVersion', 'rubrics', 'sealedAt'],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
+} as const;
+
+/**
+ * Keys of an accompaniment packet (`PaquetSchema`, lib/pedagogie/accompagnement/contract-v1.ts) : what
+ * was delivered to the member stays in the packet ; the notes the AI writes FOR Eliott are a deduction
+ * about the member and go to `deduit`. `export.test.ts` fails on a packet key in neither list.
+ */
+export const PAQUET_PRINCIPAL = [
+  'version',
+  'source',
+  'evenement',
+  'redigePar',
+  'questions',
+  'relances',
+  'exemples',
+  'resume',
+  'reponses',
+] as const;
+export const PAQUET_DEDUIT = ['notesEliott'] as const;
+
+/** Scope of the `deduit` bucket, written in the export itself. */
+export const PORTEE_DEDUIT = 'acces-art15-hors-portabilite-art20' as const;
+
+type Choix<K extends string> = { [P in K]: true };
+const choix = <K extends string>(champs: readonly K[]): Choix<K> =>
+  Object.fromEntries(champs.map((c) => [c, true])) as Choix<K>;
+
+const SELECTION = {
+  learningTrace: choix(CHAMPS_PEDAGOGIE.learningTrace.exportes),
+  learningEvent: choix(CHAMPS_PEDAGOGIE.learningEvent.exportes),
+  learningQuizAttempt: choix(CHAMPS_PEDAGOGIE.learningQuizAttempt.exportes),
+  formationFreeAnswer: choix(CHAMPS_PEDAGOGIE.formationFreeAnswer.exportes),
+  formationDelivery: choix(CHAMPS_PEDAGOGIE.formationDelivery.exportes),
+  formationPreference: choix(CHAMPS_PEDAGOGIE.formationPreference.exportes),
+  formationGain: choix(CHAMPS_PEDAGOGIE.formationGain.exportes),
+  trainingExAnte: choix(CHAMPS_PEDAGOGIE.trainingExAnte.exportes),
+};
 
 export interface UserDataExport {
   schemaVersion: typeof EXPORT_SCHEMA_VERSION;
@@ -227,6 +425,225 @@ export interface UserDataExport {
   offDays: SafeMemberOffDay[];
   // Leaderboard — nightly engagement/discipline ranking snapshots.
   leaderboardSnapshots: SafeLeaderboardSnapshot[];
+  // Pedagogy v3 (phase 05) : what the member provided and what the app observed, field by field.
+  learningTraces: SafeLearningTrace[];
+  learningEvents: SafeLearningEvent[];
+  learningQuizAttempts: SafeLearningQuizAttempt[];
+  formationFreeAnswers: SafeFormationFreeAnswer[];
+  formationDeliveries: SafeFormationDeliveryLivree[];
+  formationPreference: SafeFormationPreference | null;
+  formationGains: SafeFormationGain[];
+  trainingExAntes: SafeTrainingExAnte[];
+  /** What the app deduced : access right (art. 15), outside portability (art. 20). */
+  deduit: DeduitPedagogie;
+}
+
+type SafeLearningTrace = Prisma.LearningTraceGetPayload<{
+  select: typeof SELECTION.learningTrace;
+}>;
+type SafeLearningEvent = Prisma.LearningEventGetPayload<{ select: typeof SELECTION.learningEvent }>;
+type SafeLearningQuizAttempt = Prisma.LearningQuizAttemptGetPayload<{
+  select: typeof SELECTION.learningQuizAttempt;
+}>;
+type SafeFormationFreeAnswer = Prisma.FormationFreeAnswerGetPayload<{
+  select: typeof SELECTION.formationFreeAnswer;
+}>;
+type SafeFormationDelivery = Prisma.FormationDeliveryGetPayload<{
+  select: typeof SELECTION.formationDelivery;
+}>;
+/** A delivery as exported : its packet keeps only what was delivered (`PAQUET_PRINCIPAL`). */
+type SafeFormationDeliveryLivree = Omit<SafeFormationDelivery, 'packet'> & {
+  packet: Record<string, unknown>;
+};
+type SafeFormationPreference = Prisma.FormationPreferenceGetPayload<{
+  select: typeof SELECTION.formationPreference;
+}>;
+type SafeFormationGain = Prisma.FormationGainGetPayload<{ select: typeof SELECTION.formationGain }>;
+type SafeTrainingExAnte = Prisma.TrainingExAnteGetPayload<{
+  select: typeof SELECTION.trainingExAnte;
+}>;
+
+export interface DeduitPedagogie {
+  portee: typeof PORTEE_DEDUIT;
+  /**
+   * Notes the accompaniment AI wrote FOR Eliott in each delivered packet ; `horsContrat` carries the keys
+   * of a packet stored under another contract version (present only when there are some).
+   */
+  notesPourEliott: {
+    packetId: string;
+    deliveredAt: Date;
+    notes: unknown;
+    horsContrat?: Record<string, unknown>;
+  }[];
+  /**
+   * State of each notion the member was tested on, computed by etats.ts from the attempts. No flag to
+   * the admin: nothing reads one, and it can be computed again from the attempts kept.
+   */
+  etatsNotions: {
+    notionId: string;
+    etat: EtatNotion;
+    acquiseLe: Date | null;
+    /** A review waits for the notion at the time of the export (`revisionsDues`) ; absent when they could not be read. */
+    revisionDue?: boolean;
+  }[];
+  /** Set only when the notion states could not be computed : the rest of the export is still delivered. */
+  omissionEtats?: string;
+  /** Seconds watched of each video the member has a trace of : the union of the ranges of all of them. */
+  videos: { unitKey: string; secondesVues: number }[];
+  /** Set only when a video trace could not be read : the rest of the export is still delivered. */
+  omissionVideos?: string;
+  /** The points to take up with him before a call, at the time of the export : each sign, its dates, its facts. */
+  pointsAReprendre: {
+    module: string;
+    notionId: string;
+    signes: { signe: string; le: readonly string[]; lectures: readonly LectureVue[] }[];
+  }[];
+  /** Where he stopped, when nothing came from him for a while and a step waits for him. */
+  arret: AvantAppel['arret'];
+  /** Set only when the points could not be read : the rest of the export is still delivered. */
+  omissionPoints?: string;
+}
+
+/** The reason written when the points could not be read : reported, never a false « nothing to take up ». */
+export const OMISSION_POINTS =
+  'points à reprendre non calculés : la lecture a échoué et a été signalée ; disponibles sur demande (article 15 du RGPD)';
+
+/** The points the owner's view shows of this member, from the one reader of that view : no rule is copied here. */
+async function pointsDuMembre(
+  userId: string,
+): Promise<Pick<DeduitPedagogie, 'pointsAReprendre' | 'arret' | 'omissionPoints'>> {
+  try {
+    const vue = await lireAvantAppel(userId);
+    return {
+      pointsAReprendre: (vue?.modules ?? []).flatMap((m) =>
+        m.points.map((p) => ({
+          module: m.id,
+          notionId: p.notionId,
+          signes: p.signaux.map((s) => ({ signe: s.genre, le: s.le, lectures: s.lectures })),
+        })),
+      ),
+      arret: vue?.arret ?? null,
+    };
+  } catch (erreur) {
+    // Only the error type is reported : no member content ever enters a log (REGLES §6).
+    reportWarning('account.export.points', 'points_non_calcules', {
+      type: erreur instanceof Error ? erreur.name : typeof erreur,
+    });
+    return { pointsAReprendre: [], arret: null, omissionPoints: OMISSION_POINTS };
+  }
+}
+
+/** The reason written in the export when an unreadable video trace prevents the seconds watched. */
+export const OMISSION_VIDEOS =
+  'secondes vues non calculées : une trace de vidéo est illisible ; disponibles sur demande (article 15 du RGPD)';
+
+/**
+ * Seconds watched per video, from the measures of its traces. A payload the video schema no longer
+ * reads is named in the export, never counted as zero seconds : the raw traces are still delivered.
+ */
+function videosVues(
+  traces: SafeLearningTrace[],
+): Pick<DeduitPedagogie, 'videos' | 'omissionVideos'> {
+  const parVideo = new Map<string, MesureVideo[]>();
+  for (const t of traces) {
+    if (t.kind !== 'video') continue;
+    const mesure = MesureVideoSchema.safeParse(t.payload);
+    if (!mesure.success) return { videos: [], omissionVideos: OMISSION_VIDEOS };
+    parVideo.set(t.unitKey, [...(parVideo.get(t.unitKey) ?? []), mesure.data]);
+  }
+  const videos = [...parVideo.keys()]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((unitKey) => ({ unitKey, secondesVues: secondesVues(parVideo.get(unitKey)!) }));
+  return { videos };
+}
+
+/** The reason written in the export when an unreadable attempt prevents the notion states. */
+export const OMISSION_ETATS =
+  'états des notions non calculés : une tentative est illisible ; disponibles sur demande (article 15 du RGPD)';
+
+/** The reason written when the computation itself failed : a different cause, reported, never silent. */
+export const OMISSION_ETATS_CALCUL =
+  'états des notions non calculés : le calcul a échoué et a été signalé ; disponibles sur demande (article 15 du RGPD)';
+
+/**
+ * Splits a delivered packet : the keys of `PAQUET_PRINCIPAL` stay with the delivery ; the notes written
+ * for Eliott go to `deduit`. A key in neither list (a packet stored under another contract version) is
+ * never lost : it goes to `deduit` too, outside portability.
+ */
+function separerPaquet(packet: unknown): {
+  livre: Record<string, unknown>;
+  notes: unknown;
+  horsContrat: Record<string, unknown>;
+} {
+  // A packet that is not a plain object (a string, an array) is kept whole outside the contract.
+  if (!packet || typeof packet !== 'object' || Array.isArray(packet))
+    return { livre: {}, notes: [], horsContrat: packet == null ? {} : { paquetBrut: packet } };
+  const p = packet as Record<string, unknown>;
+  const principales: ReadonlySet<string> = new Set(PAQUET_PRINCIPAL);
+  const livre = Object.fromEntries(
+    PAQUET_PRINCIPAL.filter((k) => k in p).map((k) => [k, p[k]]),
+  ) as Record<string, unknown>;
+  const horsContrat = Object.fromEntries(
+    Object.keys(p)
+      .filter((k) => !principales.has(k) && k !== 'notesEliott')
+      .map((k) => [k, p[k]]),
+  );
+  return { livre, notes: p.notesEliott ?? [], horsContrat };
+}
+
+/**
+ * The notions a review waits for at the time of the export, computed by `revisionsDues` (a deduction, outside
+ * portability) ; null when they cannot be read: `revisionDue` is then left out, the rest of the export still delivered.
+ */
+async function notionsARevoir(userId: string): Promise<ReadonlySet<string> | null> {
+  try {
+    return new Set((await lireRevisionsDues(userId, new Date())).map((d) => d.notionId));
+  } catch (erreur) {
+    // Only the error type is reported : no member content ever enters a log (REGLES §6).
+    reportWarning('account.export.revisions', 'revisions_non_calculees', {
+      type: erreur instanceof Error ? erreur.name : typeof erreur,
+    });
+    return null;
+  }
+}
+
+/**
+ * The state of each notion, from its attempts in answer order (the `Tentative` contract of 03). An
+ * unreadable attempt never breaks the whole export : the states are omitted with their reason. A
+ * notion he only read, whose review waits, has no attempt yet : it is listed too, « non travaillée ».
+ */
+function etatsDesNotions(
+  tentatives: SafeLearningQuizAttempt[],
+  aRevoir: ReadonlySet<string> | null,
+): Pick<DeduitPedagogie, 'etatsNotions' | 'omissionEtats'> {
+  // An attempt without a readable answer date cannot be ordered: the states are omitted on purpose,
+  // never by an accidental error inside etats.ts.
+  if (
+    tentatives.some((t) => !(t.answeredAt instanceof Date) || Number.isNaN(t.answeredAt.getTime()))
+  )
+    return { etatsNotions: [], omissionEtats: OMISSION_ETATS };
+  const parNotion = new Map<string, SafeLearningQuizAttempt[]>();
+  for (const t of tentatives) parNotion.set(t.notionId, [...(parNotion.get(t.notionId) ?? []), t]);
+  try {
+    const etatsNotions = [...new Set([...parNotion.keys(), ...(aRevoir ?? [])])]
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .map((notionId) => {
+        const lues = (parNotion.get(notionId) ?? []).map(tentativeDepuisLigne);
+        return {
+          notionId,
+          etat: etatNotion(lues),
+          acquiseLe: acquiseLe(lues),
+          ...(aRevoir ? { revisionDue: aRevoir.has(notionId) } : {}),
+        };
+      });
+    return { etatsNotions };
+  } catch (erreur) {
+    // Only the error type is reported : no member content ever enters a log (REGLES §6).
+    reportWarning('account.export.etats', 'etats_non_calcules', {
+      type: erreur instanceof Error ? erreur.name : typeof erreur,
+    });
+    return { etatsNotions: [], omissionEtats: OMISSION_ETATS_CALCUL };
+  }
 }
 
 // Whitelist DTOs : explicit `Pick<>` (or shaped literal) per row so a future
@@ -376,6 +793,14 @@ export interface ExportSummary {
   mentalMicroObjectiveCount: number;
   offDayCount: number;
   leaderboardSnapshotCount: number;
+  learningTraceCount: number;
+  learningEventCount: number;
+  learningQuizAttemptCount: number;
+  formationFreeAnswerCount: number;
+  formationDeliveryCount: number;
+  formationPreferenceCount: number;
+  formationGainCount: number;
+  trainingExAnteCount: number;
 }
 
 export async function buildUserDataExport(userId: string): Promise<UserDataExport> {
@@ -538,6 +963,77 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
     db.leaderboardSnapshot.findMany({ where: { userId }, orderBy: { date: 'asc' } }),
   ]);
 
+  // Pedagogy v3 (phase 05) : one reader per learning table, each through its field whitelist.
+  const [
+    learningTraces,
+    learningEvents,
+    learningQuizAttempts,
+    formationFreeAnswers,
+    livraisons,
+    formationPreference,
+    trainingExAntes,
+    formationGains,
+  ] = await Promise.all([
+    db.learningTrace.findMany({
+      where: { userId },
+      select: SELECTION.learningTrace,
+      orderBy: { recordedAt: 'asc' },
+    }),
+    db.learningEvent.findMany({
+      where: { userId },
+      select: SELECTION.learningEvent,
+      orderBy: { recordedAt: 'asc' },
+    }),
+    db.learningQuizAttempt.findMany({
+      where: { userId },
+      select: SELECTION.learningQuizAttempt,
+      orderBy: [{ answeredAt: 'asc' }, { ordre: 'asc' }],
+    }),
+    db.formationFreeAnswer.findMany({
+      where: { userId },
+      select: SELECTION.formationFreeAnswer,
+      orderBy: { createdAt: 'asc' },
+    }),
+    db.formationDelivery.findMany({
+      where: { userId },
+      select: SELECTION.formationDelivery,
+      orderBy: { deliveredAt: 'asc' },
+    }),
+    db.formationPreference.findUnique({
+      where: { userId },
+      select: SELECTION.formationPreference,
+    }),
+    db.trainingExAnte.findMany({
+      where: { userId },
+      select: SELECTION.trainingExAnte,
+      orderBy: { sealedAt: 'asc' },
+    }),
+    db.formationGain.findMany({
+      where: { userId },
+      select: SELECTION.formationGain,
+      orderBy: [{ gagneLe: 'asc' }, { cle: 'asc' }],
+    }),
+  ]);
+  const formationDeliveries = livraisons.map((d) => ({
+    ...d,
+    packet: separerPaquet(d.packet).livre,
+  }));
+  const deduit: DeduitPedagogie = {
+    portee: PORTEE_DEDUIT,
+    notesPourEliott: livraisons.map((d) => {
+      const { notes, horsContrat } = separerPaquet(d.packet);
+      return {
+        packetId: d.packetId,
+        deliveredAt: d.deliveredAt,
+        notes,
+        ...(Object.keys(horsContrat).length ? { horsContrat } : {}),
+      };
+    }),
+    ...etatsDesNotions(learningQuizAttempts, await notionsARevoir(userId)),
+    ...videosVues(learningTraces),
+    ...(await pointsDuMembre(userId)),
+  };
+
   return {
     schemaVersion: EXPORT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
@@ -588,6 +1084,15 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
     mentalMicroObjectives,
     offDays,
     leaderboardSnapshots,
+    learningTraces,
+    learningEvents,
+    learningQuizAttempts,
+    formationFreeAnswers,
+    formationDeliveries,
+    formationPreference,
+    trainingExAntes,
+    formationGains,
+    deduit,
   };
 }
 
@@ -634,6 +1139,14 @@ export function summariseExport(snapshot: UserDataExport): ExportSummary {
     mentalMicroObjectiveCount: snapshot.mentalMicroObjectives.length,
     offDayCount: snapshot.offDays.length,
     leaderboardSnapshotCount: snapshot.leaderboardSnapshots.length,
+    learningTraceCount: snapshot.learningTraces.length,
+    learningEventCount: snapshot.learningEvents.length,
+    learningQuizAttemptCount: snapshot.learningQuizAttempts.length,
+    formationFreeAnswerCount: snapshot.formationFreeAnswers.length,
+    formationDeliveryCount: snapshot.formationDeliveries.length,
+    formationPreferenceCount: snapshot.formationPreference ? 1 : 0,
+    formationGainCount: snapshot.formationGains.length,
+    trainingExAnteCount: snapshot.trainingExAntes.length,
   };
 }
 

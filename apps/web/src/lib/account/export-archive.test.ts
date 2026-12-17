@@ -1,11 +1,19 @@
-import { promises as fs } from 'node:fs';
+import { promises as fs, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { generateAvatarKey } from '@/lib/storage/keys';
+import {
+  generateAnnotationKey,
+  generateAvatarKey,
+  generateProofKey,
+  generateTradeKey,
+  generateTrainingAnnotationKey,
+  generateTrainingKey,
+} from '@/lib/storage/keys';
 
 /**
  * J6 (admin-scale, scope 6) — the "Done quand" proof for the asynchronous RGPD
@@ -71,9 +79,14 @@ vi.mock('@/lib/observability', () => ({
 
 // Imported AFTER the mocks are registered (vi.mock is hoisted above imports).
 import { buildUserDataExport } from '@/lib/account/export';
+import { logAudit } from '@/lib/auth/audit';
 import { db } from '@/lib/db';
+import { reportWarning } from '@/lib/observability';
 import {
+  collectMediaKeys,
   exportResultKey,
+  MEDIA_KEY_FIELDS,
+  NOT_MEDIA_KEY_FIELDS,
   openExportReadStream,
   reapStaleExportJobs,
   removeExportZip,
@@ -91,8 +104,8 @@ let tmpUploads: string;
 let avatarKey: string;
 let snapshot: UserDataExport;
 
-async function drainZip(): Promise<Record<string, Uint8Array>> {
-  const { stream } = await openExportReadStream(JOB_ID);
+async function drainZip(jobId: string = JOB_ID): Promise<Record<string, Uint8Array>> {
+  const { stream } = await openExportReadStream(jobId);
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(chunk as Buffer);
   return unzipSync(new Uint8Array(Buffer.concat(chunks)));
@@ -109,12 +122,13 @@ describe('runDataExportJob (async RGPD export, J6 scope 6)', () => {
     await fs.mkdir(path.dirname(mediaPath), { recursive: true });
     await fs.writeFile(mediaPath, MEDIA_BYTES);
 
-    // A minimal snapshot whose ONLY storage-key-shaped value is the avatar. A
-    // free-text field is included to prove `collectMediaKeys` never mistakes
-    // prose for a key.
+    // A minimal snapshot whose ONLY media field is the avatar, in the real
+    // snapshot shape (`user.avatarKey`; the former fixture used an `account`
+    // section the snapshot never had, which only the deep walk could read). A
+    // free-text field is included: prose is never read as a file.
     snapshot = {
-      account: { avatarKey },
-      reflections: [{ note: 'Just some prose, not a key: avatars are cool.' }],
+      user: { id: USER_ID, avatarKey },
+      reflectionEntries: [{ triggerEvent: 'Just some prose, not a key: avatars are cool.' }],
     } as unknown as UserDataExport;
     vi.mocked(buildUserDataExport).mockResolvedValue(snapshot);
   });
@@ -370,5 +384,311 @@ describe('export lifecycle helpers (reaper + retention + zip removal)', () => {
 
     // The zip the build flushed before the failing flip is GONE — no orphan PII.
     await expect(fs.access(path.join(exportsDir, `${failJob}.zip`))).rejects.toThrow();
+  });
+});
+
+/**
+ * S2-1 / K10-1 — the archive reads a file ONLY from a known media field, and only
+ * when that file belongs to the exported member. The former deep walk took every
+ * well-formed key anywhere in the snapshot as the member's file: a free-text answer
+ * of the course (phase 06) equal to another member's proof key pulled that
+ * member's broker capture into this archive.
+ */
+describe('export media provenance (S2-1): known media fields only, owned by the member', () => {
+  const OTHER_ID = 'otheruser99';
+  const MEMBER_TRADE = 'ownertrade01';
+  const MEMBER_TRAINING = 'ownertraining01';
+  const FOREIGN_TRADE = 'foreigntrade01';
+  const QUESTION = { questionKey: 'm1.reponse', moment: 'apres', questionText: 'Ta réponse ?' };
+  let tmp3: string;
+
+  async function seed(key: string): Promise<string> {
+    const target = localUploadPathFor(key);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, MEDIA_BYTES);
+    return key;
+  }
+
+  function useSnapshot(partial: Record<string, unknown>): void {
+    vi.mocked(buildUserDataExport).mockResolvedValue(partial as unknown as UserDataExport);
+  }
+
+  async function mediaEntries(jobId: string): Promise<string[]> {
+    return Object.keys(await drainZip(jobId))
+      .filter((name) => name.startsWith('media/'))
+      .sort();
+  }
+
+  beforeAll(async () => {
+    tmp3 = await fs.mkdtemp(path.join(os.tmpdir(), 'fxmily-export-surete-'));
+    process.env.UPLOADS_DIR = tmp3;
+  });
+
+  afterAll(async () => {
+    if (tmp3) await fs.rm(tmp3, { recursive: true, force: true });
+    delete process.env.UPLOADS_DIR;
+  });
+
+  beforeEach(() => {
+    vi.mocked(db.dataExportJob.findUnique)
+      .mockReset()
+      .mockImplementation((async (args: { where: { id: string } }) => ({
+        id: args.where.id,
+        userId: USER_ID,
+        status: 'pending',
+      })) as never);
+    vi.mocked(db.dataExportJob.findMany)
+      .mockReset()
+      .mockResolvedValue([] as never);
+    vi.mocked(reportWarning).mockClear();
+  });
+
+  it('a free-text answer or note equal to ANOTHER member file key adds nothing to the zip', async () => {
+    const otherProof = await seed(generateProofKey(OTHER_ID, 'image/png'));
+    const otherTrade = await seed(generateTradeKey(OTHER_ID, 'image/png'));
+    const ownAvatar = await seed(generateAvatarKey(USER_ID, 'image/png'));
+    useSnapshot({
+      user: { id: USER_ID, avatarKey: ownAvatar },
+      trades: [
+        {
+          id: MEMBER_TRADE,
+          userId: USER_ID,
+          screenshotEntryKey: null,
+          screenshotExitKey: null,
+          notes: otherTrade,
+        },
+      ],
+      formationFreeAnswers: [{ ...QUESTION, answerText: otherProof }],
+    });
+
+    const result = await runDataExportJob('surete0001');
+
+    expect(result.ok).toBe(true);
+    expect(await mediaEntries('surete0001')).toEqual([`media/${ownAvatar}`]);
+    expect(result.mediaAppended).toBe(1);
+  });
+
+  it('a member OWN key typed in a free text is not read as a file', async () => {
+    const ownInProse = await seed(generateTradeKey(USER_ID, 'image/png'));
+    useSnapshot({
+      user: { id: USER_ID, avatarKey: null },
+      formationFreeAnswers: [{ ...QUESTION, answerText: ownInProse }],
+      reflectionEntries: [{ triggerEvent: ownInProse }],
+    });
+
+    const result = await runDataExportJob('surete0002');
+
+    expect(result.ok).toBe(true);
+    expect(await mediaEntries('surete0002')).toEqual([]);
+    expect(result.mediaAppended).toBe(0);
+  });
+
+  it('the member own keys in known media fields are exported, byte-exact', async () => {
+    const ownEntry = await seed(generateTradeKey(USER_ID, 'image/png'));
+    const ownProof = await seed(generateProofKey(USER_ID, 'image/png'));
+    const received = await seed(generateAnnotationKey(MEMBER_TRADE, 'image/png'));
+    useSnapshot({
+      user: { id: USER_ID, avatarKey: null },
+      trades: [
+        {
+          id: MEMBER_TRADE,
+          userId: USER_ID,
+          screenshotEntryKey: ownEntry,
+          screenshotExitKey: null,
+          notes: null,
+        },
+      ],
+      tradeAnnotations: [{ id: 'annot0001', tradeId: MEMBER_TRADE, mediaKey: received }],
+      mt5AccountProofs: [{ id: 'proof0001', memberId: USER_ID, fileKey: ownProof }],
+    });
+
+    const result = await runDataExportJob('surete0003');
+
+    expect(result.ok).toBe(true);
+    expect(result.mediaAppended).toBe(3);
+    const files = await drainZip('surete0003');
+    for (const key of [ownEntry, ownProof, received]) {
+      expect(Array.from(files[`media/${key}`] ?? [])).toEqual(Array.from(MEDIA_BYTES));
+    }
+  });
+
+  it('a known media field holding a key of another owner is refused, counted and reported', async () => {
+    const otherTrade = await seed(generateTradeKey(OTHER_ID, 'image/png'));
+    const foreignAnnotation = await seed(generateAnnotationKey(FOREIGN_TRADE, 'image/png'));
+    const ownExit = await seed(generateTradeKey(USER_ID, 'image/png'));
+    useSnapshot({
+      user: { id: USER_ID, avatarKey: null },
+      trades: [
+        {
+          id: MEMBER_TRADE,
+          userId: USER_ID,
+          screenshotEntryKey: otherTrade,
+          screenshotExitKey: ownExit,
+          notes: null,
+        },
+      ],
+      // The row hangs off the member's trade, but its key points at another trade.
+      tradeAnnotations: [{ id: 'annot0002', tradeId: MEMBER_TRADE, mediaKey: foreignAnnotation }],
+    });
+
+    const result = await runDataExportJob('surete0004');
+
+    expect(result).toMatchObject({ ok: true, mediaAppended: 1, mediaRejected: 2 });
+    expect(await mediaEntries('surete0004')).toEqual([`media/${ownExit}`]);
+    expect(vi.mocked(logAudit)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ metadata: expect.objectContaining({ mediaRejected: 2 }) }),
+    );
+    expect(vi.mocked(reportWarning)).toHaveBeenCalledWith(
+      'account.data.export_job',
+      'media_key_rejected',
+      { jobId: 'surete0004', count: 2 },
+    );
+  });
+
+  it('collectMediaKeys reads every known media field, one own key each', () => {
+    const own = {
+      avatar: generateAvatarKey(USER_ID, 'image/webp'),
+      entry: generateTradeKey(USER_ID, 'image/png'),
+      exit: generateTradeKey(USER_ID, 'image/png'),
+      media: generateTradeKey(USER_ID, 'image/jpeg'),
+      annotation: generateAnnotationKey(MEMBER_TRADE, 'image/png'),
+      training: generateTrainingKey(USER_ID, 'image/png'),
+      trainingAnnotation: generateTrainingAnnotationKey(MEMBER_TRAINING, 'image/png'),
+      proof: generateProofKey(USER_ID, 'image/png'),
+    };
+    const snap = {
+      user: { id: USER_ID, avatarKey: own.avatar },
+      trades: [
+        {
+          id: MEMBER_TRADE,
+          userId: USER_ID,
+          screenshotEntryKey: own.entry,
+          screenshotExitKey: own.exit,
+        },
+      ],
+      tradeMedia: [{ id: 'media0001', tradeId: MEMBER_TRADE, fileKey: own.media }],
+      tradeAnnotations: [{ id: 'annot0003', tradeId: MEMBER_TRADE, mediaKey: own.annotation }],
+      trainingTrades: [{ id: MEMBER_TRAINING, userId: USER_ID, entryScreenshotKey: own.training }],
+      trainingAnnotations: [
+        { id: 'tannot0001', trainingTradeId: MEMBER_TRAINING, mediaKey: own.trainingAnnotation },
+      ],
+      mt5AccountProofs: [{ id: 'proof0002', memberId: USER_ID, fileKey: own.proof }],
+    } as unknown as UserDataExport;
+
+    const { keys, rejected } = collectMediaKeys(snap, USER_ID);
+
+    expect([...keys].sort()).toEqual(Object.values(own).sort());
+    // One key per known field: a field the collector forgets to read fails here.
+    expect(keys).toHaveLength(MEDIA_KEY_FIELDS.length);
+    expect(rejected).toBe(0);
+  });
+
+  it('collectMediaKeys skips empty fields, counts a malformed or foreign value, never throws', () => {
+    const snap = {
+      user: { id: USER_ID, avatarKey: null },
+      trades: [
+        {
+          id: MEMBER_TRADE,
+          userId: USER_ID,
+          screenshotEntryKey: null,
+          screenshotExitKey: '../../etc/passwd',
+        },
+      ],
+      trainingTrades: [
+        {
+          id: MEMBER_TRAINING,
+          userId: USER_ID,
+          entryScreenshotKey: generateTrainingKey(OTHER_ID, 'image/png'),
+        },
+      ],
+      trainingAnnotations: [
+        {
+          id: 'tannot0002',
+          trainingTradeId: MEMBER_TRAINING,
+          mediaKey: generateTrainingAnnotationKey('foreigntraining1', 'image/png'),
+        },
+      ],
+      mt5AccountProofs: [
+        { id: 'proof0003', memberId: USER_ID, fileKey: generateProofKey(OTHER_ID, 'image/png') },
+      ],
+    } as unknown as UserDataExport;
+
+    expect(collectMediaKeys(snap, USER_ID)).toEqual({ keys: [], rejected: 4 });
+    // A partial snapshot (a section missing) yields no media instead of throwing.
+    expect(collectMediaKeys({} as UserDataExport, USER_ID)).toEqual({ keys: [], rejected: 0 });
+  });
+});
+
+/**
+ * The media list cannot forget a column silently: every `*Key` / `*Keys` field of
+ * the schema is classified as a member file (`MEDIA_KEY_FIELDS`, read by the
+ * archive) or not (`NOT_MEDIA_KEY_FIELDS`, with its reason). Model: the User
+ * relations contract of `export.test.ts`.
+ */
+describe('media key coverage contract: every *Key field of the schema is classified', () => {
+  const schema = readFileSync(
+    fileURLToPath(new URL('../../../prisma/schema.prisma', import.meta.url)),
+    'utf8',
+  );
+
+  function keyFields(text: string): string[] {
+    const fields: string[] = [];
+    let model: string | null = null;
+    for (const line of text.split(/\r?\n/)) {
+      const open = /^model\s+([A-Za-z][A-Za-z0-9_]*)\s*\{/.exec(line);
+      if (open) {
+        model = open[1] ?? null;
+        continue;
+      }
+      if (line.startsWith('}')) {
+        model = null;
+        continue;
+      }
+      if (!model) continue;
+      const name = /^\s+([a-zA-Z][a-zA-Z0-9_]*Keys?)\s+[A-Za-z]/.exec(line)?.[1];
+      if (name) fields.push(`${model}.${name}`);
+    }
+    return fields;
+  }
+
+  const nameOf = (field: string): string => field.slice(field.indexOf('.') + 1);
+
+  /** Columns that are neither a listed media column nor counted under their name. */
+  function unclassified(text: string): string[] {
+    const media = new Set(MEDIA_KEY_FIELDS);
+    const others = keyFields(text).filter((field) => !media.has(field));
+    const columns = new Map<string, number>();
+    for (const field of others) columns.set(nameOf(field), (columns.get(nameOf(field)) ?? 0) + 1);
+    return others.filter(
+      (field) => columns.get(nameOf(field)) !== NOT_MEDIA_KEY_FIELDS[nameOf(field)]?.columns,
+    );
+  }
+
+  it('parses a plausible number of *Key fields from the schema', () => {
+    // Floor: if the parser matched nothing, the check below would pass vacuously.
+    expect(keyFields(schema).length).toBeGreaterThanOrEqual(20);
+  });
+
+  it('classifies every *Key field as media or not media (no silent gap)', () => {
+    const missing = unclassified(schema);
+    expect(missing, `Unclassified *Key fields: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('has no stale entry, and no non-media name shared with a media column', () => {
+    const fields = keyFields(schema);
+    const names = new Set(fields.map(nameOf));
+    expect(MEDIA_KEY_FIELDS.filter((field) => !fields.includes(field))).toEqual([]);
+    expect(Object.keys(NOT_MEDIA_KEY_FIELDS).filter((name) => !names.has(name))).toEqual([]);
+    expect(MEDIA_KEY_FIELDS.filter((field) => nameOf(field) in NOT_MEDIA_KEY_FIELDS)).toEqual([]);
+  });
+
+  it('turns red on a new *Key column, unknown name or known one (counter-proof of the guard)', () => {
+    const probe = `${schema}\nmodel Sonde {\n  id String @id\n  captureKey String?\n  pieceKeys String[]\n  resultKey String?\n}\n`;
+    expect(unclassified(probe)).toEqual([
+      'DataExportJob.resultKey',
+      'Sonde.captureKey',
+      'Sonde.pieceKeys',
+      'Sonde.resultKey',
+    ]);
   });
 });

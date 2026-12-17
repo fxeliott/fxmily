@@ -4,6 +4,19 @@ import { HABIT_KIND_ENTRIES } from './habit-kinds';
 import { isLogExpressHidden } from './log-express-fab';
 
 describe('isLogExpressHidden', () => {
+  it('a member gets the + on /formation like on any 404 (no formation route in the client)', () => {
+    for (const p of ['/formation', '/formation/independance-education']) {
+      expect(isLogExpressHidden(p)).toBe(false);
+    }
+  });
+
+  it('hides on the formation and its sub-pages only when the server permitted it (L3-bis, MINEUR 6)', () => {
+    for (const p of ['/formation', '/formation/independance-education']) {
+      expect(isLogExpressHidden(p, ['/formation'])).toBe(true);
+    }
+    expect(isLogExpressHidden('/formations', ['/formation'])).toBe(false);
+  });
+
   it('hides on the root splash and public/unauthenticated routes', () => {
     for (const p of [
       '/',

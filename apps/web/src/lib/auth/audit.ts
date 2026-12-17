@@ -67,6 +67,15 @@ export type AuditAction =
   // is a private journal; this view lives only under `/admin/*`, never emailed).
   | 'admin.reflections.listed'
   | 'admin.member.reflections.viewed'
+  // A9 — the owner's READ-ONLY view of what members write in the formation
+  // (`FormationFreeAnswer`). PII-FREE: metadata carries only `{cursor?, count}`,
+  // NEVER a question, an answer or a name.
+  | 'admin.formation.answers.listed'
+  // The owner's READ-ONLY view of one member before a call. PII-FREE: metadata
+  // carries only `{memberId}`: no count either, since a part of the points comes from
+  // his reading and the line would outlive his consent ; NEVER a question, a choice
+  // nor a name.
+  | 'admin.formation.member.viewed'
   // J4 — annotation workflow
   | 'admin.annotation.created'
   | 'admin.annotation.deleted'

@@ -8,8 +8,8 @@ import type { ClaudeUsage } from '@/lib/ai/claude-response';
  * §26 Calendrier adaptatif — Claude cost pricing (J-C2). Carbone
  * `lib/weekly-report/pricing.ts` (a self-contained copy, NOT a re-export —
  * the calendar pipeline owns its own model allowlist : the LOCAL binary that
- * Eliott runs is Opus 4.8 again since 2026-06-11, not Sonnet 4.6 — Fable 5
- * leaves the Max plan's included models after 2026-06-22).
+ * the admin runs follows the models of the subscription, which change over
+ * time).
  *
  * Notes :
  *   - Prices in USD per **1 000 000 tokens**, converted USD → EUR at a fixed

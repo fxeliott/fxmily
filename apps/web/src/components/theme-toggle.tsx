@@ -2,7 +2,7 @@
 
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useSyncExternalStore } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -22,11 +22,10 @@ function useMounted(): boolean {
 }
 
 /**
- * ThemeToggle — bascule clair / sombre (next-themes).
- *
- * - `inline`  : item plein-largeur pour la sidebar / le drawer (UserFooter).
- * - `floating`: bouton fixe coin haut-droit pour les surfaces publiques
- *   (splash / login / onboarding / legal) où l'AppShell ne rend aucun chrome.
+ * ThemeToggle — bascule clair / sombre (next-themes) : le bouton fixe coin
+ * haut-droit des surfaces publiques (splash / login / onboarding / legal), où
+ * l'AppShell ne rend aucun chrome. Dans l'app, le choix se fait par
+ * `ThemeSegments` (colonne et page Menu).
  *
  * Guard hydratation : next-themes ne connaît le thème résolu qu'après le mount
  * (le SSR ne sait pas ce que le localStorage contient). On rend un placeholder
@@ -34,7 +33,7 @@ function useMounted(): boolean {
  * Les deux icônes sont montées et croisées en opacité/rotation (compositor-only,
  * respecte prefers-reduced-motion via le filet global transition-duration).
  */
-export function ThemeToggle({ variant = 'inline' }: { variant?: 'inline' | 'floating' }) {
+export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useMounted();
 
@@ -42,35 +41,54 @@ export function ThemeToggle({ variant = 'inline' }: { variant?: 'inline' | 'floa
   const next = isDark ? 'light' : 'dark';
   const label = isDark ? 'Passer en mode clair' : 'Passer en mode sombre';
 
-  if (variant === 'floating') {
-    return (
-      <button
-        type="button"
-        onClick={() => mounted && setTheme(next)}
-        aria-label={mounted ? label : 'Changer de thème'}
-        title={mounted ? label : 'Changer de thème'}
-        className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-40 grid h-10 w-10 place-items-center rounded-full border border-[var(--b-default)] bg-[var(--bg-2)]/80 text-[var(--t-2)] shadow-[var(--sh-card)] backdrop-blur-md backdrop-saturate-150 transition-[color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--b-acc)] hover:text-[var(--acc-hi)] hover:shadow-[var(--acc-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--acc)]"
-      >
-        <ToggleIcons mounted={mounted} isDark={isDark} />
-      </button>
-    );
-  }
-
   return (
     <button
       type="button"
       onClick={() => mounted && setTheme(next)}
       aria-label={mounted ? label : 'Changer de thème'}
       title={mounted ? label : 'Changer de thème'}
-      className="rounded-control flex w-full items-center gap-2.5 px-2.5 py-2 text-[13px] font-medium text-[var(--t-3)] transition-colors hover:bg-[var(--bg-2)] hover:text-[var(--t-1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--acc)]"
+      className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-40 grid h-10 w-10 place-items-center rounded-full border border-[var(--b-default)] bg-[var(--bg-2)]/80 text-[var(--t-2)] shadow-[var(--sh-card)] backdrop-blur-md backdrop-saturate-150 transition-[color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--b-acc)] hover:text-[var(--acc-hi)] hover:shadow-[var(--acc-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--acc)]"
     >
-      <span className="grid h-[18px] w-[18px] shrink-0 place-items-center">
-        <ToggleIcons mounted={mounted} isDark={isDark} />
-      </span>
-      <span suppressHydrationWarning>
-        {mounted ? (isDark ? 'Mode clair' : 'Mode sombre') : 'Thème'}
-      </span>
+      <ToggleIcons mounted={mounted} isDark={isDark} />
     </button>
+  );
+}
+
+/** The three appearances, in the order of the control ; the values are those of next-themes. */
+const APPARENCES = [
+  { valeur: 'light', nom: 'Clair' },
+  { valeur: 'dark', nom: 'Sombre' },
+  { valeur: 'system', nom: 'Auto' },
+] as const;
+
+/**
+ * ThemeSegments — l'apparence en trois segments (A16, la maquette retenue) : clair, sombre,
+ * ou celle de l'appareil (« Auto », un choix du membre, jamais le défaut : sans choix, l'app reste sombre).
+ *
+ * De vrais boutons radio dans leurs étiquettes : le clavier (flèches, Tab) et les lecteurs d'écran sont ceux du
+ * navigateur, rien n'est réécrit. Habillé par globals.css sous `data-slot="app-segments"`. Avant le mount, aucun
+ * segment n'est coché (le serveur ne connaît pas le choix gardé dans le navigateur) : zéro mismatch d'hydratation.
+ */
+export function ThemeSegments() {
+  const { theme, setTheme } = useTheme();
+  const mounted = useMounted();
+  const nom = useId();
+  return (
+    <fieldset data-slot="app-segments">
+      <legend>Apparence</legend>
+      {APPARENCES.map((a) => (
+        <label key={a.valeur}>
+          <input
+            type="radio"
+            name={nom}
+            value={a.valeur}
+            checked={mounted && theme === a.valeur}
+            onChange={() => setTheme(a.valeur)}
+          />
+          <span>{a.nom}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

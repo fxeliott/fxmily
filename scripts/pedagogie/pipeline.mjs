@@ -7,6 +7,7 @@ import {
   closeSync,
   existsSync,
   mkdirSync,
+  fstatSync,
   mkdtempSync,
   openSync,
   readFileSync,
@@ -231,8 +232,11 @@ export function texteCorpusMd(racine, partCadre) {
     '## Empreintes globales',
     '',
   );
-  for (const sd of ['corpus', 'captures'])
-    L.push(`${sd}@ = ${empreinteGlobale(racine, sd) || aveugle(`sous-dossier absent : ${sd}`)}`);
+  for (const sd of ['corpus', 'captures']) {
+    const h = empreinteGlobale(racine, sd);
+    if (!h) aveugle(`sous-dossier absent : ${sd}`);
+    L.push(`${sd}@ = ${h}`);
+  }
   return L.join('\n') + '\n';
 }
 
@@ -246,8 +250,22 @@ export const FAMILLES = [
   ['verdicts', 'verdicts/%.json', 'verdicts'],
 ];
 function vide(p, cle) {
-  if (!existsSync(p) || !statSync(p).isFile()) return true;
-  const t = readFileSync(p, 'utf8').replace(/^﻿/, '');
+  // One descriptor for the type check and the read: the file checked is the file read.
+  let fd;
+  try {
+    fd = openSync(p, 'r');
+  } catch (e) {
+    if (['ENOENT', 'ENOTDIR', 'EISDIR'].includes(e.code)) return true;
+    throw e;
+  }
+  let brut;
+  try {
+    if (!fstatSync(fd).isFile()) return true;
+    brut = readFileSync(fd, 'utf8');
+  } finally {
+    closeSync(fd);
+  }
+  const t = brut.replace(/^﻿/, '');
   if (!cle) return !t.trim();
   try {
     const d = JSON.parse(t);
@@ -262,7 +280,7 @@ export function nonVacuite(racine, cibles) {
   const L = [`IDS ${servis.length}`];
   for (const v of servis) {
     const manque = FAMILLES.filter(([, g, cle]) =>
-      vide(join(racine, g.replace('%', v.id)), cle),
+      vide(join(racine, g.replaceAll('%', v.id)), cle),
     ).map(([f]) => f);
     if (manque.length) L.push(`MANQUE ${v.id} ${manque.join(',')}`);
   }
@@ -315,11 +333,10 @@ export function validerSchemas(racine, dossierSchemas = join(ICI, 'schemas')) {
     const fam = !f.endsWith('.run.json') && FAMILLES_SCHEMA.find(([re]) => re.test(f));
     if (!fam) continue;
     const ps = join(dossierSchemas, `${fam[1]}.schema.json`);
-    if (!cache.has(ps))
-      cache.set(
-        ps,
-        existsSync(ps) ? lireJson(ps) : aveugle(`schema absent pour la famille ${fam[1]} : ${ps}`),
-      );
+    if (!cache.has(ps)) {
+      if (!existsSync(ps)) aveugle(`schema absent pour la famille ${fam[1]} : ${ps}`);
+      cache.set(ps, lireJson(ps));
+    }
     n++;
     let err;
     try {
@@ -1364,8 +1381,10 @@ export function serialiserPar() {
   };
 }
 async function orchestrer(o) {
-  const racine = resolve(typeof o.racine === 'string' ? o.racine : aveugle('--racine requis'));
-  const modeles = resolve(typeof o.modeles === 'string' ? o.modeles : aveugle('--modeles requis'));
+  if (typeof o.racine !== 'string') aveugle('--racine requis');
+  const racine = resolve(o.racine);
+  if (typeof o.modeles !== 'string') aveugle('--modeles requis');
+  const modeles = resolve(o.modeles);
   const vols = o.vols === undefined ? 2 : Number(o.vols);
   if (!Number.isInteger(vols) || vols < 1 || vols > 4) aveugle('--vols entre 1 et 4');
   if (![...ETAPES, 'tout'].includes(o.etape)) aveugle(`--etape inconnue : ${o.etape}`);
@@ -1595,10 +1614,10 @@ async function principal() {
     return sortir([`FICHIERS ${r.fichiers}`, ...r.ecarts.map((e) => `ECART ${e}`)]);
   }
   if (typeof o['empreinte-globale'] === 'string') {
-    const h = pos[0]
-      ? empreinteGlobale(racineDe('empreinte-globale'), pos[0])
-      : aveugle('sous-dossier requis');
-    return sortir([h || aveugle(`sous-dossier absent : ${pos[0]}`)]);
+    if (!pos[0]) aveugle('sous-dossier requis');
+    const h = empreinteGlobale(racineDe('empreinte-globale'), pos[0]);
+    if (!h) aveugle(`sous-dossier absent : ${pos[0]}`);
+    return sortir([h]);
   }
   if (typeof o['corpus-md'] === 'string') {
     const racine = racineDe('corpus-md');

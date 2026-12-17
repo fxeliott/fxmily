@@ -24,6 +24,8 @@ import {
   produitPar,
   sha256Fichier,
   temoin,
+  lireSiPresent,
+  lireJsonSiPresent,
 } from './lib/commun.mjs';
 
 export const ATTENDU = 371;
@@ -423,8 +425,8 @@ export function grepsPorte08(texte) {
 /** Controle d'un dossier prop-firms : les compteurs de la ligne --verifier. */
 export function verifierDossier(dossier, attendu = ATTENDU) {
   const p = join(dossier, 'regles.ts');
-  if (!existsSync(p)) aveugle(`regles.ts absent : ${p}`);
-  const texte = readFileSync(p, 'utf8');
+  const texte = lireSiPresent(p);
+  if (texte === null) aveugle(`regles.ts absent : ${p}`);
   let regles;
   try {
     regles = lireReglesTs(texte);
@@ -432,9 +434,8 @@ export function verifierDossier(dossier, attendu = ATTENDU) {
     aveugle(`regles.ts illisible : ${e.message}`);
   }
   const po = join(dossier, NOM_OFFICIEL);
-  const off = existsSync(po)
-    ? new Map((lireJson(po).regles || []).map((o) => [`${o.firme}|${o.id}`, o]))
-    : null;
+  const lu = lireJsonSiPresent(po);
+  const off = lu === null ? null : new Map((lu.regles || []).map((o) => [`${o.firme}|${o.id}`, o]));
   const c = {
     sansSource: 0,
     sansDate: 0,
@@ -533,7 +534,7 @@ function releveMd(regles, orphelins, officielSha, entete, ligne) {
     '',
     `## Entrees du releve sans regle dans les guides (${orphelins.length})`,
     '',
-    ...orphelins.map((o) => `- ${o.replace('|', ' ')}`),
+    ...orphelins.map((o) => `- ${o.replaceAll('|', ' ')}`),
   );
   t.push('', '## Ligne de verification', '', ligne);
   return t.join('\n') + '\n';

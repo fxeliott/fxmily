@@ -4,7 +4,7 @@ import path from 'node:path';
 import { act, type ReactElement } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToReadableStream } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CLE_ENTREE } from '@/lib/pedagogie/evenements';
 
@@ -231,12 +231,23 @@ const CHAMPS_LIBRES =
 const ENVOIS =
   'button:not([type]), button[type="submit"], input[type="submit"], input[type="image"]';
 
+/**
+ * React's inert address for a function action, read from React itself before any test: that address alone is
+ * exempted, never another `javascript:` one (a hand-written one runs).
+ */
+let actionInerte = '';
+beforeAll(async () => {
+  const conteneur = await serveur(<form action={async () => {}} />);
+  actionInerte = conteneur.querySelector('form')?.getAttribute('action') ?? '';
+  expect(actionInerte).not.toBe('');
+});
+
 /** What the browser alone could do with this form, as the server sends it ; empty when nothing can leave. */
 function fuites(form: HTMLFormElement): string[] {
   const dit: string[] = [];
   const action = form.getAttribute('action') ?? '';
-  // React 19 renders a function action as an inert `javascript:` address : a native submission throws, nothing leaves.
-  if (action.startsWith('javascript:')) return dit;
+  // React 19 renders a function action as its inert address : a native submission throws, nothing leaves.
+  if (action === actionInerte) return dit;
   for (const b of form.querySelectorAll(ENVOIS))
     if (!b.hasAttribute('disabled')) dit.push(`bouton d envoi actif : ${b.outerHTML.slice(0, 80)}`);
   if ((form.getAttribute('method') ?? 'get').toLowerCase() !== 'post')
@@ -307,6 +318,16 @@ describe('avant l hydratation, rien ne part par le navigateur seul', () => {
   });
 });
 
+describe('l adresse inerte de React, et elle seule, est exceptee', () => {
+  it('temoin : une adresse javascript: ecrite a la main est vue fuyante', () => {
+    const form = document.createElement('form');
+    form.setAttribute('method', 'post');
+    form.setAttribute('action', 'javascript:void 0');
+    form.append(document.createElement('button'));
+    expect(fuites(form)).toEqual([expect.stringContaining('bouton d envoi actif')]);
+  });
+});
+
 describe('une action serveur sans champ sert avant l hydratation et ne porte rien du membre', () => {
   for (const [nom, c] of Object.entries(SANS_CHAMP)) {
     it(`${nom} : un formulaire, aucun champ nomme, un bouton d envoi actif, jamais en GET`, async () => {
@@ -341,7 +362,7 @@ describe('une action serveur sans champ sert avant l hydratation et ne porte rie
       expect(methode).not.toBe('get');
       // Here a plain function, so React's inert `javascript:` address ; under Next, a native POST.
       const action = form.getAttribute('action') ?? '';
-      expect(action.startsWith('javascript:') || methode === 'post').toBe(true);
+      expect(action === actionInerte || methode === 'post').toBe(true);
     });
   }
 

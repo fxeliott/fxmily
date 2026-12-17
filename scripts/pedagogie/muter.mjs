@@ -5,9 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   appendFileSync,
-  existsSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -137,7 +137,13 @@ function principal(argv) {
     aveugle('usage : --cible <fichier> --mutation <n> --journal <fichier> (voir --contrat)');
   const abs = resolve(RACINE, cible);
   const rel = relative(RACINE, abs).split('\\').join('/');
-  if (!existsSync(abs)) aveugle(`cible absente : ${rel}`);
+  let origine;
+  try {
+    origine = readFileSync(abs);
+  } catch (e) {
+    if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw e;
+    aveugle(`cible absente : ${rel}`);
+  }
   let decls;
   try {
     decls = JSON.parse(readFileSync(CATALOGUE, 'utf8')).mutations;
@@ -157,15 +163,19 @@ function principal(argv) {
   const SUR = /^[A-Za-z0-9_.:/\\-]+$/;
   for (const x of [suite, tmpdir()])
     if (!SUR.test(x)) aveugle(`chemin hors alphabet sur (blanc ou metacaractere) : ${x}`);
-  const sauvegarde = join(tmpdir(), `muter-${sha(abs).slice(0, 16)}.orig`);
-  if (existsSync(sauvegarde))
+  // The backup lives in a directory made by mkdtemp (random suffix, owner only) whose prefix names the target: a later
+  // pass finds the backup of a cut pass by that prefix, as a directory or as a "<prefix>.orig" file.
+  const prefixe = `muter-${sha(abs).slice(0, 16)}`;
+  const orpheline = readdirSync(tmpdir()).find((x) => x.startsWith(prefixe));
+  if (orpheline)
     aveugle(
-      `sauvegarde orpheline d'une passe coupee : ${sauvegarde} (comparer a ${rel}, restaurer a la main, puis la retirer)`,
+      `sauvegarde orpheline d'une passe coupee : ${join(tmpdir(), orpheline, orpheline.endsWith('.orig') ? '' : 'cible.orig')} (comparer a ${rel}, restaurer a la main, puis la retirer)`,
     );
-  const origine = readFileSync(abs);
   const texte = origine.toString('utf8');
   const occ = texte.split(avant).length - 1;
   if (occ !== 1) aveugle(`"avant" parait ${occ} fois dans ${rel} (une exigee)`);
+  const dossierSauvegarde = mkdtempSync(join(tmpdir(), `${prefixe}-`));
+  const sauvegarde = join(dossierSauvegarde, 'cible.orig');
   writeFileSync(sauvegarde, origine);
   // Ces ecouteurs servent par leur seule PRESENCE : un ecouteur installe retire a Node sa sortie par defaut sur SIGINT et
   // SIGTERM (doc Node, « Signal events »). Sur un Ctrl+C, la suite fille meurt, Node survit, spawnSync
@@ -192,7 +202,7 @@ function principal(argv) {
   }
   if (sha(readFileSync(abs)) !== sha(origine))
     aveugle(`empreinte non restauree : ${rel} (sauvegarde gardee : ${sauvegarde})`);
-  rmSync(sauvegarde, { force: true });
+  rmSync(dossierSauvegarde, { recursive: true, force: true });
   const rm = lireRapport(mute.rapport, test);
   if (!rm || rm.tests < 1)
     aveugle(`rapport de la passe mutee illisible ou vide (rc=${mute.rc}) : ${suite}`);

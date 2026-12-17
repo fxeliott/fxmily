@@ -14,10 +14,14 @@ import { CLE_ENTREE, cleEtape } from '@/lib/pedagogie/evenements';
 import {
   DOSSIER_A11Y,
   MODULE_A11Y,
+  SANS_COURS,
   contrastesNonTranches,
+  couleurHexLongue,
+  coursServi,
   dossiersDuResume,
   evenementsJusquAuTest,
   lignesDuResume,
+  scansAttendus,
 } from '../../../tests/e2e/pedagogie-a11y-aide';
 
 const SPEC = readFileSync(
@@ -136,5 +140,48 @@ describe('la spec axe de la formation', () => {
       /test\.afterAll\(async \(\) => \{\s*if \(interrupteurPoseIci\) \{\s*const code = await runFormationOuverture\(\['fermer', '--confirmer'\], DEPS\);/,
     );
     expect(CODE).not.toMatch(/formationReglage\.delete/);
+  });
+
+  it('compare des couleurs, pas des textes : le noir minifie (#000) est le noir du theme', () => {
+    expect(couleurHexLongue('#000')).toBe('#000000');
+    expect(couleurHexLongue(' #000000 ')).toBe('#000000');
+    expect(couleurHexLongue('#F5F5F7')).toBe('#f5f5f7');
+    expect(couleurHexLongue('#0008')).toBe('#00000088');
+    for (const autre of ['#00000', '#0000000', 'black', 'rgb(0, 0, 0)', '', '#ggg'])
+      expect(couleurHexLongue(autre), autre).toBeNull();
+    expect(CODE).toMatch(/couleurHexLongue\(sol\)/);
+    expect(CODE).toMatch(/couleurHexLongue\(theme\.sol\)/);
+    expect(CODE).not.toMatch(/\.toBe\(theme\.sol\)/);
+  });
+
+  it('sans aucune carte servie, saute les deux membres a carte avec sa raison, jamais sous le vrai navigateur', () => {
+    expect(coursServi(3, {})).toBe(true);
+    expect(coursServi(1, { BP_JR: '/srv/jr/run-1' })).toBe(true);
+    expect(coursServi(0, {})).toBe(false);
+    expect(coursServi(0, { BP_JR: '  ' })).toBe(false);
+    expect(() => coursServi(0, { BP_JR: '/srv/jr/run-1' })).toThrow(SANS_COURS);
+    const ecrans = [
+      'entree',
+      'avant-de-commencer',
+      'module',
+      'carte',
+      'fin',
+      'module-refus',
+      'carte-refus',
+    ];
+    expect(scansAttendus(ecrans, ['dark', 'light'], false)).toEqual([
+      'avant-de-commencer dark',
+      'avant-de-commencer light',
+      'entree dark',
+      'entree light',
+    ]);
+    expect(scansAttendus(ecrans, ['dark', 'light'], true)).toEqual(
+      ecrans.flatMap((e) => [`${e} dark`, `${e} light`]).sort(),
+    );
+    // In the spec: the cards counted as the app reads them, each skip with its reason, the last test held to that list.
+    expect(CODE).toMatch(/where: \{ moduleId: MODULE, family: 'carte', retiredAt: null \}/);
+    expect(CODE.match(/test\.skip\(!cours, SANS_COURS\);/g)).toHaveLength(2);
+    expect(CODE).toMatch(/cours = coursServi\(/);
+    expect(CODE).toMatch(/scansAttendus\(\s*ECRANS,/);
   });
 });

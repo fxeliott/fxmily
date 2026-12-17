@@ -283,7 +283,13 @@ export function verifier(constitution, racine) {
 export function appliquer(constitution, racine, cheminAv, { seuil = 0.5, date } = {}) {
   const pl = join(racine, 'preuves', '02', 'localisateurs.json');
   if (!existsSync(pl)) aveugle(`propositions absentes : ${pl} (jouer --proposer d'abord)`);
-  if (!existsSync(cheminAv)) aveugle(`registre absent : ${cheminAv}`);
+  let brutAv;
+  try {
+    brutAv = readFileSync(cheminAv, 'utf8');
+  } catch (e) {
+    if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw e;
+    aveugle(`registre absent : ${cheminAv}`);
+  }
   const props = JSON.parse(readFileSync(pl, 'utf8'));
   const regles = lireRegles(constitution);
   if (props.length !== regles.length)
@@ -304,7 +310,6 @@ export function appliquer(constitution, racine, cheminAv, { seuil = 0.5, date } 
   }
   if (blocs.length !== regles.length) aveugle('blocs de regles et regles lues en nombre different');
   const remplacements = new Map();
-  const brutAv = readFileSync(cheminAv, 'utf8');
   let maxAv = Math.max(0, ...[...brutAv.matchAll(/AV-(\d+)/g)].map((m) => Number(m[1])));
   const cache = new Map();
   const cuesDe = (id) => {

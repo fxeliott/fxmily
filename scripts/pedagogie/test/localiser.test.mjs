@@ -1,7 +1,7 @@
 // Banc de localiser.mjs : node test/localiser.test.mjs -> OK n/n (code 0) ou KO ... (code 1).
 // Fixtures FICTIVES : test/citations/constitution.md (## 8 quater, trois regles) et test/citations/racine/.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -238,6 +238,21 @@ test('appliquer : localisable remplacee, non localisable au registre, sans guill
     true,
     `rejeu non idempotent : ${a2.stdout}`,
   );
+});
+
+test('appliquer : registre absent = FAIL-AVEUGLE code 2 qui le nomme, constitution intacte', () => {
+  const d = tmp();
+  const racine = join(d, 'r');
+  mkdirSync(join(racine, 'preuves', '02'), { recursive: true });
+  writeFileSync(join(racine, 'preuves', '02', 'localisateurs.json'), '[]');
+  const cons = variante((t) => t);
+  const avant = readFileSync(cons, 'utf8');
+  const av = join(d, 'absent', 'a-verifier.md');
+  const a = lancer('--appliquer', cons, racine, '--registre', av);
+  egal(a.status, 2, 'code');
+  if (!a.stderr.includes(`FAIL-AVEUGLE registre absent : ${av}`))
+    throw new Error(`stderr : ${a.stderr}`);
+  egal(readFileSync(cons, 'utf8'), avant, 'constitution');
 });
 
 let ok = 0;

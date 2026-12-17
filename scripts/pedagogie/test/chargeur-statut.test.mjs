@@ -190,7 +190,7 @@ t('M1 chargeur : un statut ni active ni retiree sort la notion entiere (liste bl
       throw new Error('enum du statut introuvable');
     writeFileSync(
       join(vers, f),
-      s.replace(avant, () => avant.replace(']', ', "suspendue"]')),
+      s.replace(avant, () => avant.replaceAll(']', ', "suspendue"]')),
     );
   }
   const lot = C.construire(source(deux('s-suspendue', 'suspendue', 'active')), null, vers);

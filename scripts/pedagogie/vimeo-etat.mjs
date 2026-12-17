@@ -15,7 +15,8 @@ vimeo-etat.mjs  (contrat : REGLES §14, section Generateurs)
     view=, embed=, dl=, domains=, download=, files=, texttracks(<statut>)=<langue/type/active|inactive> | ...
     Sur stderr, une ligne DEFAUT <id> <motif> par defaut vu (HTTP-VIDEO-<n>, HTTP-PISTES-<n>, HTTP-DOMAINES-<n>,
     SANS-DUREE, SANS-PISTE).
-    Jeton : VIMEO_TOKEN, sinon la ligne VIMEO_TOKEN=... du fichier nomme par VIMEO_ENV_FILE ; jamais imprime.
+    Jeton : VIMEO_TOKEN, sinon la ligne VIMEO_TOKEN=... du fichier nomme par VIMEO_ENV_FILE ; jamais imprime ;
+    une valeur hors de la forme b64token (RFC 6750) est refusee comme absente.
 --temoin : un etat fabrique (video en 404, sans duree), lu par la fonction d'analyse, sans reseau ;
     ROUGE vimeo-etat <motif>, code 1.
 --contrat : ce texte, code 0.
@@ -30,7 +31,11 @@ const propre = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
 
 /** Jeton depuis l'environnement donne ; rend null si absent. Ne l'imprime jamais. */
 export function chargerJeton(env = process.env) {
-  if (env.VIMEO_TOKEN && env.VIMEO_TOKEN.trim()) return env.VIMEO_TOKEN.trim();
+  // Bearer token syntax (RFC 6750, b64token), here and below: nothing else read from outside goes out in a request.
+  if (env.VIMEO_TOKEN && env.VIMEO_TOKEN.trim()) {
+    const v = env.VIMEO_TOKEN.trim();
+    return /^[A-Za-z0-9._~+/-]+=*$/.test(v) ? v : null;
+  }
   if (!env.VIMEO_ENV_FILE) return null;
   let texte;
   try {
@@ -42,7 +47,7 @@ export function chargerJeton(env = process.env) {
     const m = /^\s*(?:export\s+)?VIMEO_TOKEN\s*=\s*(.*?)\s*$/.exec(l);
     if (m) {
       const v = m[1].replace(/^(["'])(.*)\1$/, '$2').trim();
-      return v || null;
+      return /^[A-Za-z0-9._~+/-]+=*$/.test(v) ? v : null;
     }
   }
   return null;
@@ -139,7 +144,7 @@ async function principal() {
   const mauvais = pos.filter((x) => !/^\d{6,12}$/.test(x));
   if (mauvais.length) aveugle(`identifiant non numerique : ${mauvais.map(propre).join(' ')}`);
   const jeton = chargerJeton();
-  if (!jeton) aveugle('jeton Vimeo absent (VIMEO_TOKEN ou VIMEO_ENV_FILE)');
+  if (!jeton) aveugle('jeton Vimeo absent ou mal forme (VIMEO_TOKEN ou VIMEO_ENV_FILE)');
   await releve(pos, jeton);
 }
 

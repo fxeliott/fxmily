@@ -6,10 +6,10 @@
 // sous une enveloppe a nonce. Lancement par `bash -c 'claude "$@"'` : claude est un lanceur .cmd sous
 // Windows, et bash transmet chaque argument tel quel (aucun guillemet de cmd.exe a echapper).
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { sha256Texte, lireJson } from './commun.mjs';
+import { sha256Texte, lireJson, ajouterLigne, lireSiPresent } from './commun.mjs';
 
 const ENV_PERMIS = [
   'PATH',
@@ -85,9 +85,9 @@ export function appelerModele({
   mkdirSync(dirname(appels), { recursive: true });
   // Plafond annonce d'avance (REGLES §4) : fichier <appels>.plafond, pose par pipeline.mjs --plafond ; au-dela, aucun
   // appel n'est lance ni compte (rien ne s'arretait au total annonce).
-  const pPlafond = `${appels}.plafond`;
-  if (existsSync(pPlafond)) {
-    const plafond = Number.parseInt(readFileSync(pPlafond, 'utf8').trim(), 10);
+  const textePlafond = lireSiPresent(`${appels}.plafond`);
+  if (textePlafond !== null) {
+    const plafond = Number.parseInt(textePlafond.trim(), 10);
     if (!Number.isInteger(plafond) || plafond < 0)
       return {
         issue: 'PLAFOND',
@@ -105,12 +105,10 @@ export function appelerModele({
         stderr: `plafond ${plafond} atteint`,
       };
   }
-  if (!existsSync(appels))
-    appendFileSync(appels, 'horodatage\tetape\tid\tmodele\tsha256Entree\tissue\n', 'utf8');
-  appendFileSync(
+  ajouterLigne(
     appels,
+    'horodatage\tetape\tid\tmodele\tsha256Entree\tissue\n',
     `${new Date().toISOString()}\t${etape}\t${id}\t${modele}\t${sha}\tTENTE\n`,
-    'utf8',
   );
   const argv = [
     '--print',
@@ -169,10 +167,7 @@ export function appelerModele({
 
 /** Compte des appels TENTES dans appels.tsv (le total que la borne de REGLES §4 mesure). */
 export function compterTentes(appels) {
-  if (!existsSync(appels)) return 0;
-  return readFileSync(appels, 'utf8')
-    .split('\n')
-    .filter((l) => /\tTENTE$/.test(l)).length;
+  return (lireSiPresent(appels) ?? '').split('\n').filter((l) => /\tTENTE$/.test(l)).length;
 }
 
 export const cheminAppels = (racineContenu) => join(racineContenu, 'preuves', '02', 'appels.tsv');

@@ -64,10 +64,18 @@ function open(iso = '2026-11-25T23:30:00.000Z'): void {
   legal.read = () => Promise.resolve({ ouvert: true, ouverteLe: new Date(iso) });
 }
 
+/** Removes every match, again until none is left: two halves left around a removal never form a new one. */
+function removeAll(s: string, pattern: RegExp): string {
+  for (let before = ''; before !== s; ) {
+    before = s;
+    s = s.replace(pattern, '');
+  }
+  return s;
+}
+
 /** Visible text of a static render: tags dropped, HTML entities decoded. */
 function textOf(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, '')
+  return removeAll(html, /<[^>]+>/g)
     .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
     .replace(/&quot;/g, '"')
@@ -76,7 +84,7 @@ function textOf(html: string): string {
     .replace(/&amp;/g, '&');
 }
 const words = (html: string) => textOf(html).replace(/\s+/g, ' ').trim();
-const markup = (html: string) => html.replace(/<!--.*?-->/g, '');
+const markup = (html: string) => removeAll(html, /<!--[\s\S]*?-->/g);
 
 const PAGES = {
   privacy: async () => renderToStaticMarkup(await PrivacyPolicyPage()),

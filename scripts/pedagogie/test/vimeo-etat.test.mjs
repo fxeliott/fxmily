@@ -137,6 +137,17 @@ t('chargerJeton : VIMEO_TOKEN prime, puis le fichier, sinon null ; jamais de val
   eq(chargerJeton({ VIMEO_ENV_FILE: f }), FAUX);
 });
 
+t('chargerJeton : une valeur hors de la forme d un jeton porteur ne part pas', () => {
+  const d = tmp();
+  const f = join(d, 'faux.env');
+  writeFileSync(f, 'VIMEO_TOKEN=deux mots\n', 'utf8');
+  eq(chargerJeton({ VIMEO_ENV_FILE: f }), null);
+  writeFileSync(f, 'VIMEO_TOKEN=<html>\n', 'utf8');
+  eq(chargerJeton({ VIMEO_ENV_FILE: f }), null);
+  eq(chargerJeton({ VIMEO_TOKEN: 'deux mots' }), null);
+  eq(chargerJeton({ VIMEO_TOKEN: `${FAUX}==` }), `${FAUX}==`);
+});
+
 t('CLI : aucun id, id non numerique, jeton absent : FAIL-AVEUGLE code 2 avant tout reseau', () => {
   const motifs = [
     [[], 'usage'],

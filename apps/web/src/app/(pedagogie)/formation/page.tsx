@@ -123,7 +123,7 @@ export default async function FormationPage() {
   let choix: Choix;
   // Article 82: whether he has ever chosen the tracking ; until he has, « Commencer » leads to
   // the screen « Avant de commencer » and « Tes choix » says the tracking was never accepted. Read with his choices.
-  let suiviJamaisChoisi = true;
+  let suiviJamaisChoisi: boolean;
   let suivi = false;
   try {
     const [lu, lus, deja] = await Promise.all([

@@ -14,7 +14,9 @@
  * module screen with its step links, the first card, the end of the module) ; one who REFUSED it, at the same point (the
  * module and the first card without any resume). Their rows are written as the app writes them, his choice first
  * (pedagogie-a11y-aide.ts). The group runs in series: a retry replays it whole, so the summary and the last test never
- * read the memory of a worker that died.
+ * read the memory of a worker that died. A base without any served card (GitHub's: the course is private) skips the
+ * two members with a card, with its reason, and the last test expects the new member's screens only ; under the real
+ * browser, no card is an error.
  */
 
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
@@ -26,10 +28,14 @@ import { expect, test } from './fixtures';
 import {
   DOSSIER_A11Y,
   MODULE_A11Y,
+  SANS_COURS,
   contrastesNonTranches,
+  couleurHexLongue,
+  coursServi,
   dossiersDuResume,
   evenementsJusquAuTest,
   lignesDuResume,
+  scansAttendus,
   type Violation,
 } from './pedagogie-a11y-aide';
 
@@ -104,6 +110,8 @@ let auTest: SeededUser | null = null;
 let refus: SeededUser | null = null;
 let interrupteurPoseIci = false;
 let enteteEcrite = false;
+/** Whether the base serves the course (coursServi), read first by beforeAll. */
+let cours = true;
 const scannes = new Set<string>();
 
 /**
@@ -152,7 +160,10 @@ async function ouvrir(page: Page, adresse: string, theme: (typeof THEMES)[number
       .trim()
       .toLowerCase(),
   );
-  expect(sol, `${adresse} : le sol du theme ${theme.nom}`).toBe(theme.sol);
+  // Colors, never texts: a minified build writes `#000` for `#000000`.
+  expect(couleurHexLongue(sol), `${adresse} : le sol du theme ${theme.nom} (lu « ${sol} »)`).toBe(
+    couleurHexLongue(theme.sol),
+  );
 }
 
 async function scanner(
@@ -239,6 +250,13 @@ test.describe('a11y de la formation, module 1, membre connecte (axe-core, report
   test.describe.configure({ mode: 'serial' });
 
   test.beforeAll(async () => {
+    // The served cards of module 1, as the app reads them (lecons.ts) ; none under the real browser is an error.
+    cours = coursServi(
+      await db.formationContenu.count({
+        where: { moduleId: MODULE, family: 'carte', retiredAt: null },
+      }),
+      process.env,
+    );
     await cleanupTestUsers();
     nouveau = await seedMemberUser({ ...NOUVEAU, firstName: 'A11y', lastName: 'Nouveau' });
     auTest = await seedMemberUser({ ...AU_TEST, firstName: 'A11y', lastName: 'Test' });
@@ -282,6 +300,7 @@ test.describe('a11y de la formation, module 1, membre connecte (axe-core, report
     page,
     request,
   }, testInfo) => {
+    test.skip(!cours, SANS_COURS);
     if (!auTest) throw new Error('seed missing - beforeAll did not run');
     await page.goto('/login');
     await loginAs(page, request, auTest.email, AU_TEST.password);
@@ -295,6 +314,7 @@ test.describe('a11y de la formation, module 1, membre connecte (axe-core, report
     page,
     request,
   }, testInfo) => {
+    test.skip(!cours, SANS_COURS);
     if (!refus) throw new Error('seed missing - beforeAll did not run');
     await page.goto('/login');
     await loginAs(page, request, refus.email, REFUS.password);
@@ -304,7 +324,11 @@ test.describe('a11y de la formation, module 1, membre connecte (axe-core, report
   });
 
   test('chaque ecran prevu a ete scanne dans les deux themes', () => {
-    const attendus = ECRANS.flatMap((e) => THEMES.map((t) => `${e} ${t.nom}`)).sort();
+    const attendus = scansAttendus(
+      ECRANS,
+      THEMES.map((t) => t.nom),
+      cours,
+    );
     expect([...scannes].sort()).toEqual(attendus);
   });
 });

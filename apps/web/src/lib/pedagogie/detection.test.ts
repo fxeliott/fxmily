@@ -102,7 +102,7 @@ describe('banc de variantes : chaque phrase garde son niveau sous chaque forme',
       }),
     );
   const variantes = (p: string): string[] => [
-    ...(p.includes("'") ? APOSTROPHES.map((a) => p.replace("'", u(a))) : []),
+    ...(p.includes("'") ? APOSTROPHES.map((a) => p.replaceAll("'", u(a))) : []),
     ...insertions(p, u(0x00ad)),
     ...insertions(p, u(0x200b)),
     p.replace(/[a-z]/g, (c) => u(c.charCodeAt(0) - 0x61 + 0xff41)),

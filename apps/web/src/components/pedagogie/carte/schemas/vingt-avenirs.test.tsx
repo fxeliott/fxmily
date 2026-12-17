@@ -145,7 +145,9 @@ describe('« Un passe, vingt avenirs » a l ecran', () => {
         ') 2025 TradingView, Inc.',
     );
     expect(screen.getByText(COPY['graphique.credit'], { exact: false })).toBeTruthy();
-    const lien = screen.getByRole('link', { name: /tradingview\.com/ });
+    const lien = screen.getByRole('link', {
+      name: (nom) => nom.startsWith(COPY['graphique.credit.lien']),
+    });
     expect(lien.getAttribute('href')).toBe('https://www.tradingview.com/');
     const licence = screen.getByRole('link', {
       name: new RegExp(COPY['graphique.credit.licence']),

@@ -26,6 +26,7 @@ import {
   RAISON_PLAFOND_CADRE,
   CODE_VERDICTS,
   empreinteCode,
+  lireJsonSiPresent,
 } from './lib/commun.mjs';
 import { appelerModele, slugModele, envelopper, cheminAppels } from './lib/modele.mjs';
 
@@ -325,7 +326,7 @@ function accorderDeterminant(avant, props, apostrophe, motEnMajuscules = false) 
   for (const [re, forme] of DETERMINANTS) {
     const m = avant.match(re);
     if (!m) continue;
-    let d = forme(props[0] === 'v', props[1], m[0].toLowerCase()).replace("'", apostrophe);
+    let d = forme(props[0] === 'v', props[1], m[0].toLowerCase()).replaceAll("'", apostrophe);
     // Devant un mot en majuscules, un determinant capitalise passe en majuscules (L'ACHETEUR -> LE VENDEUR).
     if (motEnMajuscules && /^\p{Lu}/u.test(m[0])) d = d.toUpperCase();
     else if (/^\p{Lu}/u.test(m[0])) d = d.charAt(0).toUpperCase() + d.slice(1);
@@ -495,7 +496,7 @@ function schemaB() {
     'schemas',
     'verificateur.sortie.schema.json',
   );
-  return existsSync(p) ? lireJson(p) : SCHEMA_B;
+  return lireJsonSiPresent(p) ?? SCHEMA_B;
 }
 /** Appel B par lib/modele.mjs ; les ids sont masques (k001...) dans un ordre melange, puis demasques. */
 function appelB({ id, tous, cues, racine, modeles, patron, graineHex }) {
@@ -761,14 +762,21 @@ export function bilan(racine) {
   const cuesDe = (vid) => {
     if (!cuesPar.has(vid)) {
       const p = join(racine, 'corpus', 'norm', `${vid}.cues.json`);
-      cuesPar.set(vid, existsSync(p) ? lireCues(p) : null);
+      let cues = null;
+      try {
+        cues = lireCues(p);
+      } catch (e) {
+        if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw e;
+      }
+      cuesPar.set(vid, cues);
     }
     return cuesPar.get(vid);
   };
   const chapDe = (vid) => {
     if (!chapPar.has(vid)) {
       const p = join(racine, 'chapitres', `${vid}.json`);
-      chapPar.set(vid, existsSync(p) ? lireJson(p).chapitres || [] : null);
+      const j = lireJsonSiPresent(p);
+      chapPar.set(vid, j === null ? null : j.chapitres || []);
     }
     return chapPar.get(vid);
   };

@@ -14,7 +14,6 @@ import {
   racineFictive,
   traiterVideo,
   bilan,
-  lignesBilan,
   coucheDe,
   inverserDirection,
   motsDirection,

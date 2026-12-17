@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { cleanup, render } from '@testing-library/react';
@@ -130,9 +130,16 @@ describe('references : la vraie photo au-dessus du dessin', () => {
       for (const l of p.largeurs) {
         const f = path.join(PUBLIC, DOSSIER_PHOTOS, `${p.nom}-${l}.webp`);
         attendus.push(`${p.nom}-${l}.webp`);
-        expect(existsSync(f), f).toBe(true);
-        expect(statSync(f).size).toBeLessThan(200_000);
-        const tete = readFileSync(f).subarray(0, 12).toString('latin1');
+        // One read: the size and the header judged are those of the same bytes.
+        let octets: Buffer | null = null;
+        try {
+          octets = readFileSync(f);
+        } catch {
+          // Missing: said by the line below, with its path.
+        }
+        expect(octets, f).not.toBeNull();
+        expect(octets!.length).toBeLessThan(200_000);
+        const tete = octets!.subarray(0, 12).toString('latin1');
         expect(tete.slice(0, 4) + tete.slice(8)).toBe('RIFFWEBP');
       }
     expect(readdirSync(path.join(PUBLIC, DOSSIER_PHOTOS)).sort()).toEqual(attendus.sort());

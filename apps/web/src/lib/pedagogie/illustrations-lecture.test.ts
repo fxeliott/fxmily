@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { open, readFile, stat, type FileHandle } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -13,9 +13,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
  * images route parses the index again only once its fingerprint (size and date) changes. A fictive index and fictive
  * bytes in a temporary root, a fictive user only.
  */
-const { ouMock, memo } = vi.hoisted(() => ({
+const { ouMock, memo, ouverts } = vi.hoisted(() => ({
   ouMock: vi.fn(),
   memo: new Map<unknown, unknown>(),
+  ouverts: new Map<FileHandle, string>(),
 }));
 vi.mock('react', async (reel) => ({
   ...(await reel<typeof import('react')>()),
@@ -28,7 +29,13 @@ vi.mock('react', async (reel) => ({
 }));
 vi.mock('node:fs/promises', async (reel) => {
   const r = await reel<typeof import('node:fs/promises')>();
-  return { ...r, stat: vi.fn(r.stat), readFile: vi.fn(r.readFile) };
+  /** Each descriptor opened, kept with its path: a read through it is a read of that path. */
+  const ouvrir = async (...a: Parameters<typeof r.open>) => {
+    const h = await r.open(...a);
+    ouverts.set(h, String(a[0]));
+    return h;
+  };
+  return { ...r, stat: vi.fn(r.stat), readFile: vi.fn(r.readFile), open: vi.fn(ouvrir) };
 });
 vi.mock('@/lib/pedagogie/acces-formation', () => ({
   accesFormation: async () => ({ userId: 'u-fictif' }),
@@ -86,7 +93,7 @@ const ecrireIndex = (marge = 0) =>
   fs.writeFileSync(index, `${JSON.stringify({ illustrations: entrees })}${' '.repeat(marge)}`);
 /** The base names a spied reader was called with. */
 const noms = (appels: readonly (readonly unknown[])[]) =>
-  appels.map((a) => path.basename(String(a[0])));
+  appels.map((a) => path.basename(ouverts.get(a[0] as FileHandle) ?? String(a[0])));
 const lus = () =>
   noms(vi.mocked(readFile).mock.calls).filter((n) => n === 'illustrations.json').length;
 
@@ -107,6 +114,7 @@ beforeEach(() => {
   memo.clear();
   vi.mocked(stat).mockClear();
   vi.mocked(readFile).mockClear();
+  vi.mocked(open).mockClear();
 });
 
 describe('une seule lecture par rendu (m5)', () => {
@@ -129,7 +137,8 @@ describe('une seule lecture par rendu (m5)', () => {
     expect(html).toContain(`${SLUG}-p2-sombre.webp`);
     const dates = noms(vi.mocked(stat).mock.calls).filter((n) => FICHIERS.includes(n));
     expect(dates.sort()).toEqual([...FICHIERS].sort());
-    expect(noms(vi.mocked(stat).mock.calls).filter((n) => n === 'illustrations.json')).toHaveLength(
+    // The index's fingerprint, read once, on the descriptor it is read by.
+    expect(noms(vi.mocked(open).mock.calls).filter((n) => n === 'illustrations.json')).toHaveLength(
       1,
     );
     expect(lus()).toBeLessThanOrEqual(1);
@@ -151,5 +160,22 @@ describe('une seule lecture par rendu (m5)', () => {
     ecrireIndex(2);
     expect((await demander(FICHIERS[0]!)).status).toBe(200);
     expect(lus()).toBe(2);
+  });
+
+  it("chaque descripteur ouvert sur l'index est referme : lu, reconnu par son empreinte, ou illisible", async () => {
+    const demander = (f: string) =>
+      GET(new Request(`https://app.exemple.invalid/api/media-pedagogie/illustrations/${f}`), {
+        params: Promise.resolve({ chemin: ['illustrations', f] }),
+      });
+    ouverts.clear();
+    ecrireIndex(3);
+    await demander(FICHIERS[0]!);
+    await demander(FICHIERS[0]!);
+    fs.writeFileSync(index, '{ tronque');
+    await demander(FICHIERS[0]!);
+    ecrireIndex();
+    const surLIndex = [...ouverts].filter(([, p]) => path.basename(p) === 'illustrations.json');
+    expect(surLIndex.length).toBeGreaterThanOrEqual(3);
+    for (const [h, p] of surLIndex) expect(h.fd, p).toBe(-1);
   });
 });

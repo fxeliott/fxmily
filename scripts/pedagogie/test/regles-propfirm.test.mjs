@@ -434,11 +434,7 @@ test('defaut seme : releveLe retire => sans-date 1 ; ancre cassee => sans-source
 });
 
 test('defaut seme : verdict change contre le releve copie => non-confronte 1', () => {
-  const r = seme((s) =>
-    s
-      .replace("id: 'R-A2', ", "id: 'R-A2', ")
-      .replace(/(id: 'R-A2'.*?verdict: )'identique'/, "$1'different'"),
-  );
+  const r = seme((s) => s.replace(/(id: 'R-A2'.*?verdict: )'identique'/, "$1'different'"));
   egal([r.nonConfronte, r.verdict], [1, 'FAIL'], 'non-confronte');
 });
 

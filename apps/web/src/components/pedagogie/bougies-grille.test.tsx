@@ -372,7 +372,7 @@ describe('chaque niveau nomme au bout de sa ligne (W2-A, la cle detachee retiree
   it('deux noms d une meme colonne ne se touchent jamais, meme sur la carte du plus petit telephone (250 px)', () => {
     // 14 px each, on a line box of 14 px: two centres at least 14 px apart never overlap.
     expect(corpsDe('[data-formation] .fx-bougies-etiquette')).toMatch(
-      /(?:^|[;\s])font-size: 14px;[\s\S]*(?:^|[;\s])line-height: 14px;/,
+      /(?:^|[;\s])font-size: 14px;[\s\S]*[;\s]line-height: 14px;/,
     );
     const echelle = 250 / BOITE.largeur;
     for (const c of COLONNES) {

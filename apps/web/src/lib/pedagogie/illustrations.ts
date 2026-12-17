@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { open, readFile, realpath, stat, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 
 import { cache } from 'react';
@@ -188,14 +188,23 @@ let indexLu: { readonly empreinte: string; readonly lecture: LectureIndex } | nu
 async function lectureSous(racineReelle: string): Promise<LectureIndex | null> {
   const f = await sousLaRacine(racineReelle, 'illustrations.json');
   if (!f) return null;
+  // One descriptor: the fingerprint and the text parsed are those of one file, even one replaced in between.
+  let fichier: FileHandle;
   try {
-    const empreinte = `${f}\n${versionDuFichier(await stat(f))}`;
+    fichier = await open(f, 'r');
+  } catch {
+    return ILLISIBLE;
+  }
+  try {
+    const empreinte = `${f}\n${versionDuFichier(await fichier.stat())}`;
     if (indexLu?.empreinte === empreinte) return indexLu.lecture;
-    const lecture = lectureDeLIndex(JSON.parse(await readFile(f, 'utf8')));
+    const lecture = lectureDeLIndex(JSON.parse(await readFile(fichier, 'utf8')));
     indexLu = { empreinte, lecture };
     return lecture;
   } catch {
     return ILLISIBLE;
+  } finally {
+    await fichier.close().catch(() => {});
   }
 }
 

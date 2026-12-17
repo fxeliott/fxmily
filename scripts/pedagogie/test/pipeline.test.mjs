@@ -340,6 +340,14 @@ const CLAIMS = {
   ecrire(join(R, 'corpus', 'norm', '1000000001.cues.json'), { cues: [] });
   s = lancer(PIPE, ['--non-vacuite', R, cib]).stdout;
   ok('non-vacuite : cues vides vus', /^MANQUE 1000000001 cues$/m.test(s), s);
+  rmSync(join(R, 'corpus', 'norm', '1000000001.cues.json'));
+  mkdirSync(join(R, 'corpus', 'norm', '1000000001.cues.json'));
+  s = lancer(PIPE, ['--non-vacuite', R, cib]).stdout;
+  ok(
+    'non-vacuite : un dossier a la place du fichier compte comme vide',
+    /^MANQUE 1000000001 cues$/m.test(s),
+    s,
+  );
 }
 
 // ------------------------------------------------------------ 6. schemas (schema fictif)

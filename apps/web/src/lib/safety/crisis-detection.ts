@@ -99,7 +99,7 @@ const HIGH_PATTERNS: PatternRule[] = [
   },
   {
     label: 'passer_a_l_acte',
-    pattern: /(?<!\p{L})passer\s+à\s+l['']acte(?!\p{L})/iu,
+    pattern: /(?<!\p{L})passer\s+à\s+l'acte(?!\p{L})/iu,
     level: 'high',
   },
 ];

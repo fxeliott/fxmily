@@ -18,8 +18,6 @@ import {
   ecrireRun,
   produitPar,
   sha256Fichier,
-  mots,
-  parseTemps,
   fmtTemps,
   gererContrat,
   temoin,

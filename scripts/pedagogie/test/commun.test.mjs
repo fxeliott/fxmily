@@ -87,6 +87,79 @@ ok(
   );
   fs.rmSync(d, { recursive: true, force: true });
 }
+{
+  const fs = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const C = await import('../lib/commun.mjs');
+  const d = fs.mkdtempSync(join(tmpdir(), 'commun-lignes-'));
+  const f = join(d, 'preuves', '02', 'failli-faux.tsv');
+  const entete = 'horodatage\toutil\tid\tmotif';
+  C.failliFaux(d, 'outil', '1000000001', 'premier');
+  C.failliFaux(d, 'outil', '1000000001', 'second\tmotif');
+  const lignes = fs.readFileSync(f, 'utf8').split('\n');
+  ok(
+    'failliFaux : entete une fois, puis une ligne par refus',
+    lignes.length === 4 &&
+      lignes[0] === entete &&
+      lignes[1].endsWith('\toutil\t1000000001\tpremier') &&
+      lignes[2].endsWith('\tsecond motif') &&
+      lignes[3] === '',
+    lignes.join('|'),
+  );
+  fs.writeFileSync(f, '', 'utf8');
+  C.failliFaux(d, 'outil', '1000000001', 'apres');
+  const vide = fs.readFileSync(f, 'utf8').split('\n');
+  ok(
+    'failliFaux : un fichier vide recoit l entete',
+    vide.length === 3 && vide[0] === entete && vide[1].endsWith('\tapres'),
+    vide.join('|'),
+  );
+  const vtt = join(d, 'a.vtt');
+  fs.writeFileSync(
+    vtt,
+    'WEBVTT\n\n00:00:01.000 --> 00:00:02.500\n<v Voix><b>Un</b> texte <c.x>propre</c></v>\n',
+    'utf8',
+  );
+  const cues = C.lireCues(vtt);
+  ok(
+    'lireCues : balises du VTT retirees',
+    cues.length === 1 &&
+      cues[0].texte === 'Un texte propre' &&
+      cues[0].debutMs === 1000 &&
+      cues[0].finMs === 2500,
+    JSON.stringify(cues),
+  );
+  fs.writeFileSync(join(d, 'x.mjs'), 'abc', 'utf8');
+  ok(
+    'empreinteCode : un fichier absent entre par son nom',
+    C.empreinteCode(d, ['x.mjs', 'absent.mjs']) === C.sha256Texte('abc\nabsent:absent.mjs'),
+  );
+  fs.writeFileSync(join(d, 'b.json'), String.fromCharCode(0xfeff) + '{"a":1}', 'utf8');
+  ok(
+    'lireJsonSiPresent : null si absent, objet sinon',
+    C.lireJsonSiPresent(join(d, 'absent.json')) === null &&
+      C.lireJsonSiPresent(join(d, 'b.json'))?.a === 1,
+  );
+  const { spawnSync } = await import('node:child_process');
+  fs.writeFileSync(join(d, 'nul.json'), 'null', 'utf8');
+  const nul = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `const C = await import(${JSON.stringify(new URL('../lib/commun.mjs', import.meta.url).href)});
+       C.lireJsonSiPresent(${JSON.stringify(join(d, 'nul.json'))}); console.log('passe');`,
+    ],
+    { encoding: 'utf8' },
+  );
+  ok(
+    'lireJsonSiPresent : un fichier qui contient null est refuse, jamais pris pour un absent',
+    nul.status === 2 && /json illisible/.test(nul.stderr) && !nul.stdout.includes('passe'),
+    `${nul.status} ${nul.stderr}`,
+  );
+  fs.rmSync(d, { recursive: true, force: true });
+}
 if (ko.length) {
   process.stdout.write(`KO ${n - ko.length}/${n}\n${ko.map((k) => `  - ${k}`).join('\n')}\n`);
   process.exit(1);

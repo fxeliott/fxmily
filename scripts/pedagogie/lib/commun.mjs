@@ -8,7 +8,10 @@ import {
   writeFileSync,
   mkdirSync,
   existsSync,
-  appendFileSync,
+  openSync,
+  fstatSync,
+  writeSync,
+  closeSync,
   readdirSync,
   renameSync,
   statSync,
@@ -86,14 +89,45 @@ export function ecrireJson(p, obj) {
   }
 }
 
+/** Text of a file, or null when the path does not exist; read once, with no prior existence check. */
+export function lireSiPresent(p) {
+  try {
+    return readFileSync(p, 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    throw e;
+  }
+}
+
+/** Same as lireJson, but null when the path does not exist; the file is read once. A file that holds `null` is not an absent one: refused. */
+export function lireJsonSiPresent(p) {
+  let valeur;
+  try {
+    const texte = lireSiPresent(p);
+    if (texte === null) return null;
+    valeur = JSON.parse(texte.replace(/^﻿/, ''));
+  } catch (e) {
+    aveugle(`json illisible : ${p} (${e.message.split('\n')[0]})`);
+  }
+  if (valeur === null) aveugle(`json illisible : ${p} (null)`);
+  return valeur;
+}
+
+/** Appends a line through a single descriptor; the header is written first when the file is empty. */
+export function ajouterLigne(f, entete, ligne) {
+  const fd = openSync(f, 'a');
+  try {
+    if (fstatSync(fd).size === 0) writeSync(fd, entete);
+    writeSync(fd, ligne);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** Empreinte d'une liste de fichiers de code, relatifs a dossier ; un fichier absent entre par son nom. */
 export function empreinteCode(dossier, fichiers) {
   return sha256Texte(
-    fichiers
-      .map((f) =>
-        existsSync(join(dossier, f)) ? readFileSync(join(dossier, f), 'utf8') : `absent:${f}`,
-      )
-      .join('\n'),
+    fichiers.map((f) => lireSiPresent(join(dossier, f)) ?? `absent:${f}`).join('\n'),
   );
 }
 
@@ -356,6 +390,16 @@ export function parseTemps(txt) {
   return (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) * 1000;
 }
 
+/** Removes markup tags, repeated until the text no longer changes. */
+function sansBalises(s) {
+  let avant;
+  do {
+    avant = s;
+    s = s.replace(/<[^>]+>/g, '');
+  } while (s !== avant);
+  return s;
+}
+
 /** Cues en millisecondes entieres, depuis un cues.json, un asr.json ou un VTT. */
 export function lireCues(p) {
   const brut = readFileSync(p, 'utf8').replace(/^﻿/, '');
@@ -385,10 +429,7 @@ export function lireCues(p) {
     const [d, f] = l[k].split('-->');
     const debutMs = vers(d);
     const finMs = vers(f);
-    const texte = l
-      .slice(k + 1)
-      .join(' ')
-      .replace(/<[^>]+>/g, '')
+    const texte = sansBalises(l.slice(k + 1).join(' '))
       .replace(/\s+/g, ' ')
       .trim();
     if (debutMs != null && finMs != null && texte)
@@ -402,11 +443,10 @@ export function failliFaux(racineContenu, outil, id, motif) {
   if (!racineContenu) return;
   const f = join(racineContenu, 'preuves', '02', 'failli-faux.tsv');
   mkdirSync(dirname(f), { recursive: true });
-  if (!existsSync(f)) appendFileSync(f, 'horodatage\toutil\tid\tmotif\n', 'utf8');
-  appendFileSync(
+  ajouterLigne(
     f,
+    'horodatage\toutil\tid\tmotif\n',
     `${new Date().toISOString()}\t${outil}\t${id}\t${String(motif).replace(/[\t\n]/g, ' ')}\n`,
-    'utf8',
   );
 }
 

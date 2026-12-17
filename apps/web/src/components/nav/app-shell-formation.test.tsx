@@ -139,8 +139,8 @@ function dans(html: string, balise: string, slot: string): string {
   );
   return m?.[1] ?? '';
 }
-/** What a reader of the markup reads of a text: React writes « & » as an entity. */
-const texte = (s: string) => s.replace(/&amp;/g, '&').replace(/&#x27;/g, "'");
+/** What a reader of the markup reads of a text: React writes « & » as an entity, decoded last so it decodes once. */
+const texte = (s: string) => s.replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
 /** The lines of a navigation: each link under a `li`, its attributes and what it holds. */
 const lignes = (nav: string) =>
   [...nav.matchAll(/<li><a\b([^>]*)>([\s\S]*?)<\/a><\/li>/g)].map(([, attributs, dedans]) => ({

@@ -1272,7 +1272,8 @@ describe('un geste dans un exercice part vers le journal du membre', () => {
       />,
     );
   };
-  const reponse = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status });
+  const jsonServi = (corps: unknown, status = 200) =>
+    new Response(JSON.stringify(corps), { status });
   /** The door as the screen calls it: every call, and the event each one carries. */
   const porte = (repondre: () => Promise<Response>) => {
     const appels = vi.fn<(adresse: string, init: RequestInit) => Promise<Response>>(repondre);
@@ -1288,7 +1289,7 @@ describe('un geste dans un exercice part vers le journal du membre', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('l ecran poste le geste a sa porte, sous la cle de la carte, avec une cle d evenement neuve a chaque geste', async () => {
-    const { appels, evenement } = porte(async () => reponse({ ok: true }));
+    const { appels, evenement } = porte(async () => jsonServi({ ok: true }));
     const { container } = ecranAvecCases();
     // The clock of the gesture is his journal's (only its form was judged): two gestures
     // at two instants, each kept at its own. Only `Date` is replaced, the timers of the wait stay real.
@@ -1336,8 +1337,8 @@ describe('un geste dans un exercice part vers le journal du membre', () => {
   // The exercise never waits for its send. Fake clock: the second try comes two seconds after the first.
   it.each([
     ['une requete qui n arrive pas', async () => Promise.reject(new Error('reseau fictif'))],
-    ['un serveur en panne', async () => reponse({}, 503)],
-    ['une base qui repond « unknown »', async () => reponse({ ok: false, error: 'unknown' })],
+    ['un serveur en panne', async () => jsonServi({}, 503)],
+    ['une base qui repond « unknown »', async () => jsonServi({ ok: false, error: 'unknown' })],
     ['une reponse illisible', async () => new Response('<html>', { status: 200 })],
   ])(
     '%s : le geste est retente une fois, deux secondes apres, sous la meme cle, et l exercice ne casse pas',
@@ -1364,17 +1365,17 @@ describe('un geste dans un exercice part vers le journal du membre', () => {
   );
 
   it.each([
-    ['le serveur l a garde', async () => reponse({ ok: true })],
+    ['le serveur l a garde', async () => jsonServi({ ok: true })],
     [
       'le serveur dit que la carte n est pas la sienne',
-      async () => reponse({ ok: false, error: 'unknown_item' }),
+      async () => jsonServi({ ok: false, error: 'unknown_item' }),
     ],
     [
       'le serveur dit que l etape est fermee',
-      async () => reponse({ ok: false, error: 'step_closed' }),
+      async () => jsonServi({ ok: false, error: 'step_closed' }),
     ],
-    ['la porte le refuse (autre origine)', async () => reponse({}, 403)],
-    ['la formation est fermee pour lui', async () => reponse({}, 404)],
+    ['la porte le refuse (autre origine)', async () => jsonServi({}, 403)],
+    ['la formation est fermee pour lui', async () => jsonServi({}, 404)],
   ])('%s : le geste n est pas retente', async (_nom, repondre) => {
     vi.useFakeTimers();
     try {

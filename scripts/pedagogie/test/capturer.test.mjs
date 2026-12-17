@@ -662,8 +662,14 @@ try {
   ok(r.status === 0 && cj.length === 1, 'temoin-bulle imprime un captures.json');
   // M1-05 : l'outil ECRIT lui-meme <dossier>/captures/captures.json (le banc n'y ecrit plus rien)
   const ftb = join(tb, 'captures', 'captures.json');
+  let ecritTb = null;
+  try {
+    ecritTb = readFileSync(ftb, 'utf8');
+  } catch {
+    ecritTb = null;
+  }
   ok(
-    existsSync(ftb) && JSON.stringify(JSON.parse(readFileSync(ftb, 'utf8'))) === JSON.stringify(cj),
+    ecritTb !== null && JSON.stringify(JSON.parse(ecritTb)) === JSON.stringify(cj),
     'temoin-bulle ecrit captures.json',
   );
   const copie = join(T, 'capt.json'); // forme de criteres-v3-02.sh:102 : sortie standard sauvee ailleurs
@@ -873,8 +879,12 @@ try {
   const pw = join(racine, 'plaques', 'prop-firms.webp');
   const pa = join(racine, 'plaques', 'prop-firms.avif');
   ok(proche(dims(pw), 1920, 1080) && proche(dims(pa), 1920, 1080), 'plaque 1920x1080');
-  ok(statSync(pw).size <= POIDS_MAX && statSync(pa).size <= POIDS_MAX, 'plaque sous 200000 octets');
-  ok(webpPorteXmp(readFileSync(pw)), 'XMP trainedAlgorithmicMedia present');
+  const octetsPw = readFileSync(pw);
+  ok(
+    octetsPw.length <= POIDS_MAX && readFileSync(pa).length <= POIDS_MAX,
+    'plaque sous 200000 octets',
+  );
+  ok(webpPorteXmp(octetsPw), 'XMP trainedAlgorithmicMedia present');
   ok(
     proche(dims(pw), 1920, 1080) && pixel(pw, 10, 10) !== undefined,
     'webp avec XMP decodable par ffmpeg',

@@ -81,3 +81,52 @@ export function dossiersDuResume(env: Readonly<Record<string, string | undefined
   const jr = env.BP_JR?.trim();
   return jr ? [DOSSIER_A11Y, jr] : [DOSSIER_A11Y];
 }
+
+/**
+ * A CSS color written in hex, in its long lowercase form: `#000` and `#000000` are one black, and a minified build
+ * writes the short one. Null for any other text, so a color never read equals none.
+ */
+export function couleurHexLongue(texte: string): string | null {
+  const m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(texte.trim());
+  if (!m) return null;
+  const h = m[1]!.toLowerCase();
+  return `#${h.length > 4 ? h : [...h].map((c) => c + c).join('')}`;
+}
+
+/** The screens that need a served card: those of the member at the notion test and of the one who refused. */
+export const ECRANS_AVEC_CARTE: readonly string[] = [
+  'module',
+  'carte',
+  'fin',
+  'module-refus',
+  'carte-refus',
+];
+
+/** Why their two tests are skipped on a base without the course (the course is private: GitHub's base has none). */
+export const SANS_COURS =
+  'aucune carte servie du module 1 dans cette base : le cours est prive, la base de GitHub n en a aucune';
+
+/**
+ * Whether the base serves the course, from its count of served cards of module 1. None: the two tests that need a
+ * card are skipped. The real browser (BP_JR set) plays on a base that holds the course: there, none is an error.
+ */
+export function coursServi(
+  cartesServies: number,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  if (cartesServies > 0) return true;
+  if (env.BP_JR?.trim()) throw new Error(`${SANS_COURS} ; le vrai navigateur exige le cours`);
+  return false;
+}
+
+/** The scans the last test expects, `<screen> <theme>` sorted: those that need a card only when the course is served. */
+export function scansAttendus(
+  ecrans: readonly string[],
+  themes: readonly string[],
+  cours: boolean,
+): string[] {
+  return ecrans
+    .filter((e) => cours || !ECRANS_AVEC_CARTE.includes(e))
+    .flatMap((e) => themes.map((t) => `${e} ${t}`))
+    .sort();
+}

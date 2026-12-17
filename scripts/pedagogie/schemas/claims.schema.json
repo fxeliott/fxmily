@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "claims/<id>.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["videoId", "patron", "produitPar", "claims"],
+  "properties": {
+    "videoId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "patron": {
+      "type": "string",
+      "enum": ["redacteur-claims"]
+    },
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "cueIndex",
+          "cueFin",
+          "verbatim",
+          "texte",
+          "type",
+          "notion",
+          "cadre",
+          "confiance",
+          "abandonne"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+-c[0-9]{3,}$"
+          },
+          "cueIndex": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cueFin": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verbatim": {
+            "type": "string",
+            "minLength": 1
+          },
+          "texte": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": ["FAIT", "CADRE", "OPINION", "CONSIGNE", "BIOGRAPHIE"]
+          },
+          "notion": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "libelleNotion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cadre": {
+            "type": "string",
+            "enum": ["biais", "technique", "autre"]
+          },
+          "confiance": {
+            "type": "string",
+            "enum": ["SUR", "INCERTAIN", "LAPSUS"]
+          },
+          "abandonne": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

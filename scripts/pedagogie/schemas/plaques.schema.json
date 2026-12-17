@@ -1,0 +1,133 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "plaques/plaques.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["produitPar", "plaques"],
+  "properties": {
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plaques": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "fichier",
+          "avif",
+          "octets",
+          "outil",
+          "modele",
+          "jobId",
+          "prompt",
+          "date",
+          "sha256Original",
+          "c2paOriginal",
+          "provenanceWebp",
+          "choixEliott",
+          "licence"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "enum": [
+              "independance-education",
+              "parametres-tradingview",
+              "prop-firms",
+              "comprehension-de-marche",
+              "analyse-technique-et-gestion",
+              "gestion-du-risque",
+              "sites-importants"
+            ]
+          },
+          "fichier": {
+            "type": "string",
+            "minLength": 1
+          },
+          "avif": {
+            "type": "string",
+            "minLength": 1
+          },
+          "octets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outil": {
+            "type": ["string", "null"]
+          },
+          "modele": {
+            "type": ["string", "null"]
+          },
+          "jobId": {
+            "type": ["string", "null"]
+          },
+          "prompt": {
+            "type": ["string", "null"]
+          },
+          "date": {
+            "type": ["string", "null"]
+          },
+          "sha256Original": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "c2paOriginal": {
+            "type": "boolean"
+          },
+          "provenanceWebp": {
+            "type": "string",
+            "minLength": 1
+          },
+          "choixEliott": {
+            "type": "object",
+            "$comment": "recopie de plaques/choix.json par --plaque --choix (date, reponse verbatim, proposition du slug) ; plus aucune valeur nulle ni chaine libre",
+            "additionalProperties": false,
+            "required": ["date", "reponse", "proposition"],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              "reponse": {
+                "type": "string",
+                "minLength": 1
+              },
+              "proposition": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "licence": {
+            "type": "object",
+            "$comment": "M10-11 : droit d'usage de la couverture, recopie de --licence <licence.json> ; plan a la date de generation, adresse des conditions d'usage lues, date civile de leur lecture ; --verifier-plaques compte SANS-LICENCE",
+            "additionalProperties": false,
+            "required": ["fournisseur", "plan", "conditions", "luLe"],
+            "properties": {
+              "fournisseur": {
+                "type": "string",
+                "minLength": 1
+              },
+              "plan": {
+                "type": "string",
+                "minLength": 1
+              },
+              "conditions": {
+                "type": "string",
+                "pattern": "^https://\\S+$"
+              },
+              "luLe": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

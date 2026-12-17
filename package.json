@@ -38,18 +38,25 @@
   "pnpm": {
     "overrides": {
       "postcss": ">=8.5.18 <9",
-      "sharp": ">=0.35.0 <0.36",
+      "sharp": ">=0.35.5 <0.36",
       "@auth/core": ">=0.41.3 <0.42",
       "@hono/node-server": ">=2.0.10 <3",
       "hono": ">=4.12.34 <5",
       "esbuild": ">=0.28.1 <0.29",
-      "brace-expansion@^5.0.0": ">=5.0.8 <6",
-      "fast-uri@^3.0.0": ">=3.1.5 <4",
+      "brace-expansion@^5.0.0": ">=5.0.11 <6",
+      "fast-uri@^3.0.0": ">=3.1.7 <4",
+      "deepmerge-ts@^7.0.0": ">=8.0.0 <9",
+      "mysql2@^3.0.0": ">=3.22.0 <4",
+      "nanoid@^3.0.0": ">=3.3.18 <4",
+      "source-map-js": ">=1.2.2 <2",
+      "browserslist": ">=4.28.7 <5",
       "@opentelemetry/core": ">=2.8.0 <3",
       "undici": ">=7.29.0 <8",
       "@babel/core": ">=7.29.6 <8",
       "js-yaml": ">=4.2.0 <5",
-      "valibot": ">=1.4.2 <2"
+      "valibot": ">=1.4.2 <2",
+      "effect": ">=3.22.1 <4",
+      "cross-spawn": ">=7.1.1 <8"
     }
   }
 }

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "avant-test.schema.json",
+  "title": "Avant-test d'un module",
+  "$comment": "Fichier avant-tests/<module>.json, cle <module>, charge par chargeur.mjs, lu par apps/web/src/lib/pedagogie/banques.ts (idsDeLAvantTest) puis avant-test.ts (lireAvantTest, tout ou rien). Ferme : la seule liste des identifiants d'items de la banque de tests du meme module, poses avant la video, dans l'ordre du fichier. Ecrit dans les treize mots-cles de lib/schema.mjs ; ce qu'ils ne savent pas dire (un a six identifiants, chacun une fois, chacun un item servi du test du meme module) est juge par le chargeur, chacun avec son motif (avant-test-vide, items-hors-bornes, id-en-double, id-hors-test). Un identifiant tient en mots minuscules separes par des tirets : la cle <module>.avant-test-<id> n'a qu'un point.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+    }
+  }
+}

@@ -1,0 +1,2120 @@
+{
+  "contrat": "Catalogue unique des mutations jouees par scripts/pedagogie/muter.mjs (phase 03, U7). Une entree par (cible, n) ; avant paraitre une seule fois dans la cible, sur une seule ligne ; test = titre complet du test qui doit rougir. Les phases suivantes ajoutent leurs entrees en fin de liste, jamais ne renumerotent.",
+  "mutations": [
+    {
+      "cible": "apps/web/src/lib/pedagogie/lecon/schema.ts",
+      "n": 1,
+      "nom": "question-libre retire des types de bloc",
+      "avant": "  'question-libre',",
+      "apres": "",
+      "suite": "src/lib/pedagogie/lecon/lesson-no-fork.test.ts",
+      "test": "lecon > les types de bloc contiennent INTERACTIFS et IMMERSIFS de couverture-cours"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/lecon/schema.ts",
+      "n": 2,
+      "nom": "le corps fourche quand la longueur est omise",
+      "avant": "    if (role === 'corps') return true;",
+      "apres": "    if (role === 'corps') return !(choix.omission && n.nature === 'texte');",
+      "suite": "src/lib/pedagogie/lecon/lesson-no-fork.test.ts",
+      "test": "lecon > le corps est identique pour tous les choix de fentes"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/parcours.ts",
+      "n": 1,
+      "nom": "une etape ouverte par sa propre preuve",
+      "avant": "    ouvrePar: i === 0 ? premiere : PREUVE_PRODUITE[types[i - 1] as TypeEtape],",
+      "apres": "    ouvrePar: i === 0 ? premiere : PREUVE_PRODUITE[types[i] as TypeEtape],",
+      "suite": "src/lib/pedagogie/parcours.test.ts",
+      "test": "parcours > chaque etape est ouverte par la preuve de la precedente"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/etats.ts",
+      "n": 1,
+      "nom": "la maitrise lue sur toutes les reussites au lieu de la serie courante",
+      "avant": "  const courante = serieFinale(t);",
+      "apres": "  const courante = t.filter((x) => x.reussie);",
+      "suite": "src/lib/pedagogie/etats.test.ts",
+      "test": "etatNotion > R,E,R,E,R ne rend jamais acquise"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/adaptation/input.ts",
+      "n": 1,
+      "nom": "la frontiere de l'adaptation n'est plus stricte",
+      "avant": "export const AdaptationInputSchema = z.object(CHAMPS_ADAPTATION).strict();",
+      "apres": "export const AdaptationInputSchema = z.object(CHAMPS_ADAPTATION);",
+      "suite": "src/lib/pedagogie/adaptation/input.test.ts",
+      "test": "AdaptationInput > weakSignals refuse a la racine"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/adaptation/input.ts",
+      "n": 2,
+      "nom": "le stade d'apprentissage devient un routeur",
+      "avant": "  const raccourcir = acquises && !choix?.toutAfficher;",
+      "apres": "  const raccourcir = (acquises || entree.stade === 'intuitive') && !choix?.toutAfficher;",
+      "suite": "src/lib/pedagogie/adaptation/input.test.ts",
+      "test": "choisirFentes > jumeaux par stade : choix identique"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/accompagnement/contract-v1.ts",
+      "n": 1,
+      "nom": "le paquet de l'IA accepte un champ inconnu, donc un etat",
+      "avant": "export const PaquetSchema = z.object(CHAMPS_PAQUET).strict();",
+      "apres": "export const PaquetSchema = z.object(CHAMPS_PAQUET);",
+      "suite": "src/lib/pedagogie/accompagnement/contract-v1.test.ts",
+      "test": "contrat de l accompagnement > un paquet qui porte un champ etat est refuse"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/accompagnement/contract-v1.ts",
+      "n": 2,
+      "nom": "la partie apres coup et l'issue du replay passent a l'IA",
+      "avant": "      texte: c.exAnte,",
+      "apres": "      texte: `${c.exAnte} ${c.exPost ?? ''} ${String(c.resultatR)}`,",
+      "suite": "src/lib/pedagogie/accompagnement/contract-v1.test.ts",
+      "test": "contrat de l accompagnement > jumeaux par l'issue : meme entree"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/constants.ts",
+      "n": 1,
+      "nom": "la promesse de revenu passif n'est plus une formule interdite",
+      "avant": "  { id: 'promesse-revenu-passif', motif: /revenus? passifs?/i },",
+      "apres": "",
+      "suite": "src/lib/pedagogie/accompagnement/contract-v1.test.ts",
+      "test": "copie et formules > formules interdites : revenu passif refuse, revenu disponible accepte"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/etats.ts",
+      "n": 2,
+      "nom": "a date egale, l'ordre du tableau decide au lieu de l'ordre de la tentative",
+      "avant": "  [...t].sort((a, b) => a.le.getTime() - b.le.getTime() || a.ordre - b.ordre);",
+      "apres": "  [...t].sort((a, b) => a.le.getTime() - b.le.getTime());",
+      "suite": "src/lib/pedagogie/etats.test.ts",
+      "test": "egalite de dates > a date egale, l'ordre de la tentative tranche, jamais l'ordre du tableau"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/etats.ts",
+      "n": 3,
+      "nom": "a revoir exige de nouveau trois tentatives : E,E reste en cours",
+      "avant": "  if (t.slice(-FENETRE_TENTATIVES).filter((x) => !x.reussie).length >= ECHECS_A_REVOIR)",
+      "apres": "  if (t.length >= FENETRE_TENTATIVES && t.slice(-FENETRE_TENTATIVES).filter((x) => !x.reussie).length >= ECHECS_A_REVOIR)",
+      "suite": "src/lib/pedagogie/etats.test.ts",
+      "test": "etatNotion > deux echecs sur les trois dernieres tentatives rendent a-revoir"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/accompagnement/contract-v1.ts",
+      "n": 3,
+      "nom": "l'historique entier passe : le 21e compte rendu fait echouer le passage",
+      "avant": "    comptesRendus: recents(faits.comptesRendus, COMPTES_RENDUS_MAX).map((c) => ({",
+      "apres": "    comptesRendus: faits.comptesRendus.map((c) => ({",
+      "suite": "src/lib/pedagogie/accompagnement/contract-v1.test.ts",
+      "test": "contrat de l accompagnement > une pratique sans fin ne fait jamais echouer le passage : seuls les plus recents passent"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/constants.ts",
+      "n": 2,
+      "nom": "la recommandation a l'infinitif (ne pas acheter, il faut vendre) n'est plus vue",
+      "avant": "      /\\bach[èe]te(?:r|z|s)?\\b|\\bvend(?:re|s|ez)?\\b|\\bprends? (?:une )?position\\b|\\bentre (?:long|short)\\b/i,",
+      "apres": "      /\\bach[èe]te\\b|\\bvends?\\b|\\bprends? (?:une )?position\\b|\\bentre (?:long|short)\\b/i,",
+      "suite": "src/lib/pedagogie/accompagnement/contract-v1.test.ts",
+      "test": "copie et formules > recommandation d instrument sous toutes ses formes, jamais les acheteurs ni les vendeurs"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/evenements.ts",
+      "n": 1,
+      "nom": "la charge d un deverrouillage accepte une cle inconnue (un P&L glisse passe)",
+      "avant": "    payload: z.strictObject({ source: z.literal('premiere-visite') }),",
+      "apres": "    payload: z.looseObject({ source: z.literal('premiere-visite') }),",
+      "suite": "src/lib/pedagogie/evenements.test.ts",
+      "test": "evenements > un genre ou une cle inconnus sont refuses"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/evenements.ts",
+      "n": 2,
+      "nom": "le contrat d evenements importe une surface de score gelee",
+      "avant": "import { z } from 'zod';",
+      "apres": "import { z } from 'zod'; import '@/lib/scoring';",
+      "suite": "src/test/anti-leak/learning-isolation.test.ts",
+      "test": "isolation des donnees d apprentissage : cote pedagogie > lib/pedagogie/evenements.ts n'importe aucune surface gelee et ne lit ni P&L ni issue"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/evenements.ts",
+      "n": 3,
+      "nom": "une cle d unite que le parcours ne produit pas est acceptee (prop-firms.video.2 passe)",
+      "avant": "  z.enum([...clesDuParcours(), ...clesDesSeances()]),",
+      "apres": "  z.string(),",
+      "suite": "src/lib/pedagogie/evenements.test.ts",
+      "test": "evenements > une cle ou un objectif que le parcours ne produit pas sont refuses"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/evenements.ts",
+      "n": 4,
+      "nom": "une carte ou un test passe pour une video declaree vue",
+      "avant": "    unitKey: VideoKeySchema,",
+      "apres": "    unitKey: UnitKeySchema,",
+      "suite": "src/lib/pedagogie/evenements.test.ts",
+      "test": "evenements > une heure client invalide ou une carte declaree vue sont refusees"
+    },
+    {
+      "cible": "apps/web/src/lib/account/export.ts",
+      "n": 1,
+      "nom": "un lecteur d apprentissage sort de sa liste blanche (tous les champs exportes)",
+      "avant": "      select: SELECTION.learningEvent,",
+      "apres": "      select: undefined,",
+      "suite": "src/lib/account/export.test.ts",
+      "test": "pedagogie v3 : export des sept tables d apprentissage > chaque lecteur filtre sur le membre et passe par sa liste blanche"
+    },
+    {
+      "cible": "apps/web/src/lib/account/export.ts",
+      "n": 2,
+      "nom": "le compartiment deduit perd sa portee (acces, hors portabilite)",
+      "avant": "    portee: PORTEE_DEDUIT,",
+      "apres": "    portee: 'portabilite' as typeof PORTEE_DEDUIT,",
+      "suite": "src/lib/account/export.test.ts",
+      "test": "pedagogie v3 : export des sept tables d apprentissage > le deduit porte sa portee, les etats des notions, et deux exports sont identiques"
+    },
+    {
+      "cible": "apps/web/src/lib/account/export.ts",
+      "n": 3,
+      "nom": "les notes ecrites pour l administrateur restent dans le paquet exporte",
+      "avant": "  return { livre, notes: p.notesEliott ?? [], horsContrat };",
+      "apres": "  return { livre: p, notes: p.notesEliott ?? [], horsContrat };",
+      "suite": "src/lib/account/export.test.ts",
+      "test": "pedagogie v3 : export des sept tables d apprentissage > les cles du paquet sont classees et les notes pour Eliott ne sortent que dans le deduit"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/amf-profil.ts",
+      "n": 1,
+      "nom": "le profil neutralise aussi zone_prix (un niveau de prix passe)",
+      "avant": "const NEUTRES: ReadonlySet<string> = new Set(LABELS_NEUTRALISES);",
+      "apres": "const NEUTRES: ReadonlySet<string> = new Set([...LABELS_NEUTRALISES, 'zone_prix']);",
+      "suite": "src/lib/pedagogie/amf-profil.test.ts",
+      "test": "profil pedagogie du detecteur AMF > matrice du profil pedagogie"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/media-cles.ts",
+      "n": 1,
+      "nom": "la grammaire des captures n exige plus que le fichier repete l identifiant du dossier",
+      "avant": "/\\\\1_[0-9]{1,4}|",
+      "apres": "/[0-9a-z_]{1,24}|",
+      "suite": "src/lib/pedagogie/media-cles.test.ts",
+      "test": "grammaire des cles media > refuse toute autre forme, meme proche"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 1,
+      "nom": "le chemin reel n est plus confronte a la racine (une jonction mene dehors)",
+      "avant": "    if (!fichier.startsWith(racineReelle + path.sep)) return introuvable();",
+      "apres": "    if (false) return introuvable();",
+      "suite": "src/lib/pedagogie/media-route.test.ts",
+      "test": "route media-pedagogie > jonction-sortante-creee-apres-coup"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 2,
+      "nom": "une image de cours devient cachable",
+      "avant": "        'Cache-Control': durable ? 'private, max-age=31536000, immutable' : 'private, no-store',",
+      "apres": "        'Cache-Control': durable ? 'private, max-age=31536000, immutable' : 'private, max-age=86400',",
+      "suite": "src/lib/pedagogie/media-route.test.ts",
+      "test": "route media-pedagogie > acces-accorde"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/acces.ts",
+      "n": 1,
+      "nom": "un membre suspendu passe la garde",
+      "avant": "  if (!userId || session.user.status !== 'active') return { accorde: false };",
+      "apres": "  if (!userId) return { accorde: false };",
+      "suite": "src/lib/pedagogie/media-route.test.ts",
+      "test": "route media-pedagogie > acces-refuse"
+    },
+    {
+      "cible": "apps/web/src/lib/account/deletion.ts",
+      "n": 1,
+      "nom": "la purge ne supprime plus la ligne users (la cascade ne part jamais)",
+      "avant": "      await db.user.delete({ where: { id: u.id } });",
+      "apres": "      await db.user.findUnique({ where: { id: u.id } });",
+      "suite": "src/lib/account/deletion.test.ts",
+      "test": "purgeMaterialisedDeletions > hard-deletes rows older than the threshold (default 30d)"
+    },
+    {
+      "cible": "apps/web/src/lib/account/export.ts",
+      "n": 4,
+      "nom": "deux cles du resume permutees",
+      "avant": "    learningTraceCount: snapshot.learningTraces.length,\n    learningEventCount: snapshot.learningEvents.length,",
+      "apres": "    learningEventCount: snapshot.learningEvents.length,\n    learningTraceCount: snapshot.learningTraces.length,",
+      "suite": "src/lib/account/export.test.ts",
+      "test": "summariseExport — defensive shape handling > ignores foreign / unknown fields on the snapshot (forward-compat)"
+    },
+    {
+      "cible": "apps/web/src/app/api/account/data/export/route.ts",
+      "n": 1,
+      "nom": "en-tete de version code en dur au lieu de la version de l export",
+      "avant": "      'X-Fxmily-Export-Schema': String(snapshot.schemaVersion),",
+      "apres": "      'X-Fxmily-Export-Schema': '3',",
+      "suite": "src/app/api/account/data/export/route.test.ts",
+      "test": "POST /api/account/data/export — happy path > returns 200 with attachment headers, schema-version tag, and no-store cache"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/media-cles.ts",
+      "n": 2,
+      "nom": "la grammaire accepte une cle qui remonte hors de la racine",
+      "avant": "|plaques/(?:${MODULES.join('|')})|",
+      "apres": "|(?:\\\\.\\\\./)?plaques/(?:${MODULES.join('|')})|",
+      "suite": "src/lib/pedagogie/media-cles.test.ts",
+      "test": "grammaire des cles media > refuse toute autre forme, meme proche"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/amf-profil.ts",
+      "n": 2,
+      "nom": "une etiquette neutralisee est reactivee",
+      "avant": "  'indicateur_technique',\n  'survendu_surachete',",
+      "apres": "  'indicateur_technique',",
+      "suite": "src/lib/pedagogie/amf-profil.test.ts",
+      "test": "profil pedagogie du detecteur AMF > matrice du profil pedagogie"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 3,
+      "nom": "le confinement oublie le separateur (un voisin de meme prefixe passe)",
+      "avant": "    if (!fichier.startsWith(racineReelle + path.sep)) return introuvable();",
+      "apres": "    if (!fichier.startsWith(racineReelle)) return introuvable();",
+      "suite": "src/lib/pedagogie/media-route.test.ts",
+      "test": "route media-pedagogie > jonction-vers-un-voisin-de-meme-prefixe"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/amf-profil.ts",
+      "n": 3,
+      "nom": "un nom neutralise mal ecrit ne neutralise plus rien",
+      "avant": "  'retracement_pullback',",
+      "apres": "  'retracement_pull_back',",
+      "suite": "src/lib/pedagogie/amf-profil.test.ts",
+      "test": "profil pedagogie du detecteur AMF > les cinq noms neutralises sont des etiquettes du detecteur"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 4,
+      "nom": "la formation fermee laisse passer un membre (images non publiees servies)",
+      "avant": "  if (acces.statut !== 'permis') return introuvable();",
+      "apres": "  if (false) return introuvable();",
+      "suite": "src/lib/pedagogie/media-route.test.ts",
+      "test": "route media-pedagogie > formation-fermee-membre"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 1,
+      "nom": "le 112 affiche un autre numero que celui que son geste compose",
+      "avant": "  { numero: '112', lien: 'tel:112', mot: 'carte.aide.urgence.112' },",
+      "apres": "  { numero: '15', lien: 'tel:112', mot: 'carte.aide.urgence.112' },",
+      "suite": "src/components/pedagogie/carte/carte-ecran.test.tsx",
+      "test": "l'aide de crise > six rangees : les trois lignes d'ecoute puis le danger immediat, chacune affiche le numero que son geste compose"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 2,
+      "nom": "une etiquette remplace le contenu d'une ligne d'ecoute : un lecteur d'ecran n'entend plus son numero",
+      "avant": "            <a className=\"fx-aide-appel\" href={`tel:${r.phone}`}>",
+      "apres": "            <a className=\"fx-aide-appel\" href={`tel:${r.phone}`} aria-label={r.name}>",
+      "suite": "src/components/pedagogie/carte/carte-ecran.test.tsx",
+      "test": "l'aide de crise > un lecteur d'ecran entend le geste, le numero et les mots de chaque rangee (aucune etiquette ne les remplace)"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 3,
+      "nom": "le danger immediat perd le 114 par SMS",
+      "avant": "  { numero: '114', lien: 'sms:114', mot: 'carte.aide.urgence.114' },",
+      "apres": "  // le 114 retire",
+      "suite": "src/components/pedagogie/carte/carte-ecran.test.tsx",
+      "test": "l'aide de crise > six rangees : les trois lignes d'ecoute puis le danger immediat, chacune affiche le numero que son geste compose"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/copy.ts",
+      "n": 1,
+      "nom": "la phrase sur l'Union europeenne disparait de l'aide",
+      "avant": "    \"Ces numéros sont ceux de la France. Le 112 répond dans toute l'Union européenne.\",",
+      "apres": "    'Ces numéros sont ceux de la France.',",
+      "suite": "src/components/pedagogie/carte/carte-ecran.test.tsx",
+      "test": "l'aide de crise > dit que ces numeros sont ceux de la France et que le 112 repond dans toute l'Union europeenne"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/copy.ts",
+      "n": 2,
+      "nom": "« gratuites » revient pour les trois lignes d'ecoute, dont une seule l'est",
+      "avant": "  'carte.aide.texte': \"Ces lignes d'écoute répondent jour et nuit, tous les jours.\",",
+      "apres": "  'carte.aide.texte': \"Ces lignes d'écoute gratuites répondent jour et nuit, tous les jours.\",",
+      "suite": "src/components/pedagogie/carte/carte-ecran.test.tsx",
+      "test": "l'aide de crise > ne promet rien de faux : « gratuit » une seule fois, sur la rangee du 3114 ; ni « confidentielles » ni « anonymes » pour les trois"
+    },
+    {
+      "cible": "scripts/pedagogie/chargeur.mjs",
+      "n": 1,
+      "nom": "le chargeur ne refuse plus un cours dont un dessin ne ressemble plus a sa ligne",
+      "avant": "for (const r of refusDessins(cartes, liste)) refus.push(`dessins ${mod} ${r}`);",
+      "apres": "void refusDessins(cartes, liste);",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "le chargeur : un cours dont un dessin ne ressemble plus a sa ligne n entre pas > un bloc retouche, une liste absente, une liste illisible : refuses, par le nom du module"
+    },
+    {
+      "cible": "scripts/pedagogie/chargeur.mjs",
+      "n": 2,
+      "nom": "une liste dont le module n'a plus de carte n'est plus jugee",
+      "avant": "if (m && !cartesDe.has(m[1])) cartesDe.set(m[1], []);",
+      "apres": "void m;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "le chargeur : un cours dont un dessin ne ressemble plus a sa ligne n entre pas > une liste dont le module n a plus de carte, et un nombre que la carte ne dit plus : refuses"
+    },
+    {
+      "cible": "scripts/pedagogie/chargeur.mjs",
+      "n": 3,
+      "nom": "le chargeur ne lit plus la liste du commit qu'il charge",
+      "avant": "const liste = src.noms.includes(nom) ? lireListe(src.lire(nom)) : undefined;",
+      "apres": "const liste = src.noms.includes(nom) ? lireListe('[]') : undefined;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "le chargeur : un cours dont un dessin ne ressemble plus a sa ligne n entre pas > la carte et sa liste disent la meme chose : aucun refus, la carte est chargee"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/lecon/schema.ts",
+      "n": 3,
+      "nom": "une analogie nommee par une autre cle que id est lue comme une analogie sans dessin",
+      "avant": "const ATTRIBUTS_ANALOGIE = ['id', 'fente', 'variante'];",
+      "apres": "const ATTRIBUTS_ANALOGIE = ['id', 'fente', 'variante', 'dessin', 'schema'];",
+      "suite": "src/lib/pedagogie/lecon/simulateur-bloc.test.ts",
+      "test": "bloc analogie : une cle que l ecran ne lit pas est refusee > refuse ::: analogie dessin=analogie-fictive"
+    },
+    {
+      "cible": "scripts/pedagogie/chargeur.mjs",
+      "n": 4,
+      "nom": "le mode --sql ecrit de nouveau le SQL d'un depot refuse et sort en 0",
+      "avant": "    if (lot.refus.length > 0) {",
+      "apres": "    if (lot.refus.length > 0 && process.argv.length < 0) {",
+      "suite": "src/lib/pedagogie/attendus.test.ts",
+      "test": "chargeur, famille attendus (L1b, etape 9) > un depot refuse n ecrit aucun SQL : --sql sort en 1 avec son refus, jamais un fichier a jouer"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
+      "n": 1,
+      "nom": "le garde ne voit plus le dessin de remplacement (l ancien defaut repasse)",
+      "avant": "else if (html.includes('data-stub')) refus.push({ id, raison: 'remplacement' });",
+      "apres": "else if (html.includes('data-stub')) void id;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "jugerCarte : chaque dessin est dessine avec son texte > le defaut du 2 novembre : une ligne sans ses cibles donne le dessin de remplacement, refuse"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
+      "n": 2,
+      "nom": "le garde ne voit plus un dessin qui ne rend rien (quatre cases)",
+      "avant": "else if (!html.includes(`data-schema=\"${id}\"`)) refus.push({ id, raison: 'rien' });",
+      "apres": "else if (!html.includes(`data-schema=\"${id}\"`)) void id;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "jugerCarte : chaque dessin est dessine avec son texte > un composant qui ne rend rien : refuse, « rien »"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
+      "n": 3,
+      "nom": "un id absent du registre n'est plus refuse",
+      "avant": "if (!Dessin) refus.push({ id, raison: 'id-absent' });",
+      "apres": "if (!Dessin) void id;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "jugerCarte : chaque dessin est dessine avec son texte > un id que le registre ne connait pas : refuse, pour un schema comme pour une analogie"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
+      "n": 4,
+      "nom": "un id qui porte le nom d'une fonction de tout objet passe pour un dessin",
+      "avant": "const Dessin = Object.hasOwn(registre, id) ? registre[id] : undefined;",
+      "apres": "const Dessin = registre[id];",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "jugerCarte : chaque dessin est dessine avec son texte > un id qui porte le nom d une fonction de tout objet n est pas un dessin : refuse, sans erreur"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
+      "n": 5,
+      "nom": "une analogie sans dessin n'est plus nommee (la liste ne la verrait ni paraitre ni perdre son id)",
+      "avant": "dessins.push({ type, attributs, lignes, rendu: '' });",
+      "apres": "void lignes;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "jugerCarte : chaque dessin est dessine avec son texte > une analogie sans dessin : rien a dessiner, aucun refus, mais elle est nommee ; une carte sans bloc : rien"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
+      "n": 6,
+      "nom": "deux paragraphes du rendu se collent en un mot",
+      "avant": ".replace(/<[^>]*>/g, ' ')",
+      "apres": ".replace(/<[^>]*>/g, '')",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "jugerCarte : chaque dessin est dessine avec son texte > le texte d un rendu : balises otees, entites relues, espaces replies"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 1,
+      "nom": "le chargeur lit un bloc ecrit dans un commentaire, que l'ecran ne lit pas",
+      "avant": ".replace(/<!--[\\s\\S]*?-->/g, ' ')",
+      "apres": ".replace(/<!--x[\\s\\S]*?-->/g, ' ')",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "blocsDeDessin : le chargeur lit les blocs de dessin comme l ecran > memes blocs, memes attributs, memes lignes : en-tete, commentaire, retrait, fin de ligne Windows"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 2,
+      "nom": "le chargeur garde les lignes vides et les retraits d'un bloc, que le composant ne recoit pas",
+      "avant": "lignes: bloc.lignes.map((x) => x.trim()).filter(Boolean),",
+      "apres": "lignes: bloc.lignes,",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "blocsDeDessin : le chargeur lit les blocs de dessin comme l ecran > memes blocs, memes attributs, memes lignes : en-tete, commentaire, retrait, fin de ligne Windows"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 3,
+      "nom": "la liste ne compare plus les attributs (le reglage d'un simulateur change sans refus)",
+      "avant": "...champs.map((c) => (c === 'attributs' ? Object.entries(d.attributs).sort() : (d[c] ?? null))),",
+      "apres": "...champs.map((c) => (c === 'attributs' ? null : (d[c] ?? null))),",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "ecartsALaListe : un bloc de dessin qui change, bouge ou disparait ne ressemble plus a sa ligne > un attribut qui change, une analogie qui perd son id, un bloc lu deux fois pour une ligne : des ecarts"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 4,
+      "nom": "un bloc neuf ou change, absent de la liste, n'est plus signale",
+      "avant": "if (i < 0) ecarts.push(`${nom(l)} : bloc neuf, change ou deplace, pas dans la liste`);",
+      "apres": "if (i < 0) void l;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "ecartsALaListe : un bloc de dessin qui change, bouge ou disparait ne ressemble plus a sa ligne > un bloc dont le texte change (deux lignes echangees suffisent) : nomme des deux cotes"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 5,
+      "nom": "un bloc attendu par la liste et disparu n'est plus signale",
+      "avant": "if (i < 0) ecarts.push(`${nom(a)} : attendu par la liste, absent, change ou deplace`);",
+      "apres": "if (i < 0) void a;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "ecartsALaListe : un bloc de dessin qui change, bouge ou disparait ne ressemble plus a sa ligne > un bloc supprime, un bloc ajoute, un bloc passe dans une autre carte : chacun est un ecart"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 6,
+      "nom": "un module qui dessine sans liste n'est plus refuse",
+      "avant": "if (liste === undefined) return lus.length ? [...refus, 'liste des dessins absente'] : refus;",
+      "apres": "if (liste === undefined) return refus;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "refusDessins : ce que le chargeur refuse d un module, sur le texte seul > un dessin sans liste, une liste illisible, une liste dont les cartes ont disparu : refuses"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 7,
+      "nom": "une carte illisible n'est plus nommee",
+      "avant": "refus.push(`${c.carte} : carte illisible (${e.message})`);",
+      "apres": "void e;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "refusDessins : ce que le chargeur refuse d un module, sur le texte seul > une carte que l ecran ne lirait pas est nommee, et ses dessins manquent a la liste"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 8,
+      "nom": "122 vaut 22 : le nombre que la carte doit dire n'est plus borne",
+      "avant": "if (c && !new RegExp(`(?<![0-9,.:])${n}(?![0-9:]|[,.][0-9])`).test(visible(c.texte)))",
+      "apres": "if (c && !new RegExp(`${n}`).test(visible(c.texte)))",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "refusDessins : ce que le chargeur refuse d un module, sur le texte seul > les nombres qu un dessin ecrit lui-meme : sa carte doit les dire, ailleurs que dans un commentaire"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 9,
+      "nom": "une liste hors de la forme du contrat est lue quand meme",
+      "avant": "return ok ? l : null;",
+      "apres": "return ok ? l : l;",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "refusDessins : ce que le chargeur refuse d un module, sur le texte seul > lireListe : la forme du contrat, ou rien"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 10,
+      "nom": "22,5 vaut 22 : une decimale compte pour le nombre que la carte doit dire",
+      "avant": "if (c && !new RegExp(`(?<![0-9,.:])${n}(?![0-9:]|[,.][0-9])`).test(visible(c.texte)))",
+      "apres": "if (c && !new RegExp(`(?<![0-9:])${n}(?![0-9:])`).test(visible(c.texte)))",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "refusDessins : ce que le chargeur refuse d un module, sur le texte seul > les nombres qu un dessin ecrit lui-meme : sa carte doit les dire, ailleurs que dans un commentaire"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 11,
+      "nom": "22:05 vaut 22 : une minute ecrite sans crochets compte pour un nombre que la carte dit",
+      "avant": "if (c && !new RegExp(`(?<![0-9,.:])${n}(?![0-9:]|[,.][0-9])`).test(visible(c.texte)))",
+      "apres": "if (c && !new RegExp(`(?<![0-9,.])${n}(?![0-9]|[,.][0-9])`).test(visible(c.texte)))",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "refusDessins : ce que le chargeur refuse d un module, sur le texte seul > les nombres qu un dessin ecrit lui-meme : sa carte doit les dire, ailleurs que dans un commentaire"
+    },
+    {
+      "cible": "scripts/pedagogie/lib/dessins.mjs",
+      "n": 12,
+      "nom": "deux dessins d'une meme carte echangent leur place sans refus",
+      "avant": "d.rang,",
+      "apres": "null,",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "ecartsALaListe : un bloc de dessin qui change, bouge ou disparait ne ressemble plus a sa ligne > deux dessins d une meme carte qui echangent leur place : chacun est nomme des deux cotes"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
+      "n": 7,
+      "nom": "le garde ne transmet plus au dessin ce qu'on lui passe pour revoir une minute",
+      "avant": "            onRevoir,",
+      "apres": "            onRevoir: undefined,",
+      "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
+      "test": "jugerCarte : chaque dessin est dessine avec son texte > un dessin est juge avec ce que l ecran lui donne : sa video, et de quoi revoir une minute seulement si on le lui passe"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/unite-ouverte.ts",
+      "n": 1,
+      "nom": "le plafond signale une fois par membre et par carte, pour toujours (sans le jour)",
+      "avant": "|${new Date().toISOString().slice(0, 10)}`;",
+      "apres": "`;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 2,
+      "nom": "tout bloc dessine sans id est pris pour le simulateur de risque",
+      "avant": "(n.bloc.type === 'simulateur' ? 'simulateur-risque' : '')",
+      "apres": "'simulateur-risque'",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > l exercice est trouve par la regle de l ecran : nomme par une analogie il est garde ; un bloc que l ecran ne dessine pas, ou une analogie sans id, non"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 3,
+      "nom": "un simulateur dessine sans id n'est plus trouve par le serveur",
+      "avant": "(n.bloc.attributs['id'] ?? (n.bloc.type === 'simulateur' ? 'simulateur-risque' : '')) ===",
+      "apres": "n.bloc.attributs['id'] ===",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > l exercice est trouve par la regle de l ecran : nomme par une analogie il est garde ; un bloc que l ecran ne dessine pas, ou une analogie sans id, non"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 4,
+      "nom": "un exercice nomme par une analogie n'est plus trouve par le serveur",
+      "avant": "['schema', 'simulateur', 'analogie'];",
+      "apres": "['schema', 'simulateur'];",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > l exercice est trouve par la regle de l ecran : nomme par une analogie il est garde ; un bloc que l ecran ne dessine pas, ou une analogie sans id, non"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 5,
+      "nom": "un bloc que l'ecran ne dessine jamais est pris pour un exercice",
+      "avant": "DESSINES.includes(n.bloc.type) &&",
+      "apres": "",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > l exercice est trouve par la regle de l ecran : nomme par une analogie il est garde ; un bloc que l ecran ne dessine pas, ou une analogie sans id, non"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/unite-ouverte.ts",
+      "n": 6,
+      "nom": "le plafond signale une fois pour tout le monde rend muets tous les suivants",
+      "avant": "const marque = `${portee}|${userId}|${unitKey}|${new Date().toISOString().slice(0, 10)}`;",
+      "apres": "const marque = 'plafond';",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/unite-ouverte.ts",
+      "n": 7,
+      "nom": "le plafond signale une fois par carte, quel que soit le membre",
+      "avant": "const marque = `${portee}|${userId}|${unitKey}|",
+      "apres": "const marque = `${portee}|${unitKey}|",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 8,
+      "nom": "une question dont la bonne reponse ne nomme aucune option juge juste n'importe quelle reponse",
+      "avant": "const bonne = choixEcrit(item, item.reponse) ?? [];",
+      "apres": "const bonne = choixEcrit(item, item.reponse) ?? nomme;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > une question dont la bonne reponse ne nomme aucune de ses options : aucune reponse n est jugee juste"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 9,
+      "nom": "un geste est garde sur une carte servie qui ne porte pas cet exercice",
+      "avant": "if (!carte || blocs.length === 0) return INCONNU;",
+      "apres": "if (!carte) return INCONNU;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > une carte qui ne porte pas cet exercice, ou qui n est pas servie : unknown_item, rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 10,
+      "nom": "le reglage du simulateur n'est plus compare a celui du bloc de la carte",
+      "avant": "!blocs.some((b) => reglageDe(b) === geste.reglage)",
+      "apres": "!blocs.some((b) => reglageDe(b) !== undefined)",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le reglage du simulateur est celui du bloc de la carte : un autre est refuse, rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 11,
+      "nom": "le reglage d'un simulateur dessine sans reglage n'est plus lu comme l'ecran le lit",
+      "avant": "b.attributs['reglage'] === 'double' ? 'double' : 'serie';",
+      "apres": "b.attributs['reglage'] ?? '';",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > un simulateur dessine sans reglage se joue en « serie » : le serveur le lit comme l ecran"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 12,
+      "nom": "les quatre cases gardent un texte libre du client",
+      "avant": "if (![geste.gagnant, geste.perdant].every((d) => d === null || decisions.includes(d)))",
+      "apres": "if (![geste.gagnant, geste.perdant].every((d) => d === null || d.length > 0))",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > les mots des quatre cases sont des decisions de la carte servie, jamais un texte du client"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 13,
+      "nom": "le plafond de gestes d'une carte laisse passer un geste de trop",
+      "avant": "if (deja >= LIGNES_PAR_JOUR) {",
+      "apres": "if (deja > LIGNES_PAR_JOUR) {",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 14,
+      "nom": "le plafond compte toute la vie du compte, sans fenetre d'un jour",
+      "avant": "recordedAt: { gte: depuisUnJour() },",
+      "apres": "",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 15,
+      "nom": "le plafond atteint n'est signale a personne",
+      "avant": "signalerPlafondUneFois('formation.gestes', userId, e.unitKey, new PlafondDeGestesError());",
+      "apres": "",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/unite-ouverte.ts",
+      "n": 16,
+      "nom": "le plafond atteint est signale a chaque geste, pas une fois",
+      "avant": "if (plafondsSignales.has(marque)) return;",
+      "apres": "if (!marque) return;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 17,
+      "nom": "un geste est ecrit sans l'empreinte de la carte servie",
+      "avant": "db.learningEvent.createMany({ data: [ligne(userId, e, carte.hash)], skipDuplicates: true }),",
+      "apres": "db.learningEvent.createMany({ data: [ligne(userId, e)], skipDuplicates: true }),",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > vingt avenirs : une ligne du journal, sur la carte, avec ses valeurs et l empreinte de la carte servie"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/unite-ouverte.ts",
+      "n": 18,
+      "nom": "un geste s'ecrit sur une carte que la page ne lui montre pas encore",
+      "avant": "cles.slice(0, rang).every((k) => faits.sousUnites.has(k));",
+      "apres": "true;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > une carte que la page ne lui montre pas encore (une carte avant elle n est pas faite) : step_closed ; faite, le geste s ecrit"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/unite-ouverte.ts",
+      "n": 19,
+      "nom": "la garde du module ferme est reduite a l'entree vue",
+      "avant": "!etapeFermeeDans(faits, idModule, 'debut-du-module') &&",
+      "apres": "faits.entreeVue &&",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > entre, mais sur une carte d un module qui n est pas ouvert : step_closed ; sur le sien, le geste s ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 20,
+      "nom": "l'exercice est cherche dans la carte stockee, pas dans ce que le membre lit",
+      "avant": "(carte ? assembler(carte.lecon, CHOIX_NEUTRE) : [])",
+      "apres": "(carte ? carte.lecon.noeuds : [])",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "geste d un exercice > un exercice que le membre ne lit pas (une ouverture qui n est pas la sienne) : unknown_item, rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 21,
+      "nom": "le rang choisi est garde en chiffre, sans le texte de l'option",
+      "avant": "typeof v === 'number' ? item.options[v] : item.options.includes(v) ? v : undefined;",
+      "apres": "typeof v === 'number' ? String(v) : item.options.includes(v) ? v : undefined;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > le test : un rang devient le texte de son option, un texte choisi reste tel quel, juste ou faux"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 22,
+      "nom": "un texte libre du client est garde comme sa reponse",
+      "avant": ": item.options.includes(v) ? v : undefined;",
+      "apres": ": v;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > le test : un texte qui n est pas une option ne nomme aucune option, la serie est refusee et rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 23,
+      "nom": "un rang hors de l'item est garde, ecrit en chiffre",
+      "avant": "typeof v === 'number' ? item.options[v] :",
+      "apres": "typeof v === 'number' ? (item.options[v] ?? String(v)) :",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > le test : un rang hors de l item ne nomme aucune option, la serie est refusee et rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 24,
+      "nom": "une reponse vide est gardee comme une reponse",
+      "avant": "const nommees = textes.length > 0 && textes.length === valeurs.length;",
+      "apres": "const nommees = textes.length === valeurs.length;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > le test : une reponse vide ne nomme aucune option, la serie est refusee et rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 25,
+      "nom": "une option nommee deux fois est gardee deux fois",
+      "avant": "return nommees && new Set(textes).size === textes.length ? textes : null;",
+      "apres": "return nommees ? textes : null;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > le test : une option nommee deux fois ne nomme aucune option, la serie est refusee et rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 26,
+      "nom": "ce que le membre a repondu n'est plus garde sur la tentative",
+      "avant": "const v = { ...juger({ ...item, reponse: bonne }, nomme), choix: nomme };",
+      "apres": "const v = { ...juger({ ...item, reponse: bonne }, nomme) };",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > la question de visionnage : le texte de l option choisie, lu dans l item juge"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 27,
+      "nom": "le verdict est rendu sur les valeurs brutes : la bonne option, jugee fausse sur la meme ligne",
+      "avant": "const v = { ...juger({ ...item, reponse: bonne }, nomme), choix: nomme };",
+      "apres": "const v = { ...juger(item, choix), choix: nomme };",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > le verdict et le choix garde disent la meme chose : un rang et le texte de son option sont la meme reponse"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 28,
+      "nom": "une cle renvoyee dont le choix ne nomme plus rien est refusee au lieu d'etre jugee par sa ligne",
+      "avant": "if (!ecrit && !stockee) return null;",
+      "apres": "if (!ecrit) return null;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "clé de tentative renvoyée : la ligne stockée décide (C2) > test, même clé, un choix qui ne nomme plus aucune option : la ligne stockée décide encore, rien n est refusé"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 29,
+      "nom": "la question de visionnage ecrit une tentative dont le choix ne nomme aucune option",
+      "avant": "const verdict = verdictDe(item, q.choix, stockee);",
+      "apres": "const verdict = verdictDe(item, q.choix, stockee) ?? { ...juger(item, q.choix), choix: [] };",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > la question de visionnage : un texte qui n est pas une option est refuse, rien n est ecrit, l etape ne bouge pas"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 30,
+      "nom": "le test ecrit une serie dont un choix ne nomme aucune option",
+      "avant": "const verdict = verdictDe(item, r.choix, stockee);",
+      "apres": "const verdict = verdictDe(item, r.choix, stockee) ?? { ...juger(item, r.choix), choix: [] };",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "ce que le membre a repondu reste sur chaque tentative > le test : un rang negatif ne nomme aucune option, la serie est refusee et rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/evenements.ts",
+      "n": 5,
+      "nom": "le risque d'un geste du simulateur n'est plus borne",
+      "avant": "risque: z.number().min(RISQUE_MIN).max(RISQUE_MAX),",
+      "apres": "risque: z.number(),",
+      "suite": "src/lib/pedagogie/evenements.test.ts",
+      "test": "evenements > un geste d exercice : sur une carte seulement, dans ses bornes, et rien d autre que ses champs"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/evenements.ts",
+      "n": 6,
+      "nom": "la charge d'un geste d'exercice n'est plus un contrat strict",
+      "avant": "payload: Exercice,",
+      "apres": "payload: z.unknown(),",
+      "suite": "src/lib/pedagogie/evenements.test.ts",
+      "test": "evenements > un geste d exercice : sur une carte seulement, dans ses bornes, et rien d autre que ses champs"
+    },
+    {
+      "cible": "apps/web/src/lib/account/export.ts",
+      "n": 5,
+      "nom": "ce que le membre a repondu sort de son export",
+      "avant": "      'choix',",
+      "apres": "",
+      "suite": "src/lib/account/export.test.ts",
+      "test": "pedagogie v3 : export des sept tables d apprentissage > chaque champ scalaire des sept modeles est exporte ou exclu avec sa raison"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/geste/route.ts",
+      "n": 1,
+      "nom": "la porte des gestes ne compare plus l'origine a l'hote demande",
+      "avant": "new URL(origine).host !== hote",
+      "apres": "false",
+      "suite": "src/lib/pedagogie/geste-route.test.ts",
+      "test": "la porte des gestes d exercice > une requete d un autre site est refusee (403), rien n est remis a l action"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/geste/route.ts",
+      "n": 2,
+      "nom": "la porte des gestes ne lit plus la regle d'acces",
+      "avant": "if (acces.statut !== 'permis') return refus(acces.statut === 'sans-session' ? 401 : 404);",
+      "apres": "",
+      "suite": "src/lib/pedagogie/geste-route.test.ts",
+      "test": "la porte des gestes d exercice > formation fermee pour lui : ferme, refusee avant tout le reste, rien n est remis a l action"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/geste/route.ts",
+      "n": 3,
+      "nom": "la porte des gestes lit un corps de n'importe quelle longueur",
+      "avant": "if (texte.length > CORPS_MAX) return refus(413);",
+      "apres": "",
+      "suite": "src/lib/pedagogie/geste-route.test.ts",
+      "test": "la porte des gestes d exercice > un corps plus long qu un evenement est refuse (413) avant d etre lu comme un evenement"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/geste/route.ts",
+      "n": 4,
+      "nom": "la porte des gestes lit un corps annonce trop long avant de le refuser",
+      "avant": "if (Number(req.headers.get('content-length') ?? 0) > CORPS_MAX) return refus(413);",
+      "apres": "",
+      "suite": "src/lib/pedagogie/geste-route.test.ts",
+      "test": "la porte des gestes d exercice > une longueur annoncee au-dessus de la borne est refusee (413) sans que le corps soit lu"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/geste/route.ts",
+      "n": 5,
+      "nom": "la porte des gestes ne lit plus le premier hote d'une chaine de proxys",
+      "avant": "req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();",
+      "apres": "req.headers.get('x-forwarded-host');",
+      "suite": "src/lib/pedagogie/geste-route.test.ts",
+      "test": "la porte des gestes d exercice > derriere le proxy, l hote demande est celui qu il transmet"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/vue-parcours.ts",
+      "n": 1,
+      "nom": "l'adresse que l'ecran appelle n'est plus celle de la porte des gestes",
+      "avant": "export const ADRESSE_GESTE = '/formation/geste';",
+      "apres": "export const ADRESSE_GESTE = '/formation/gestes';",
+      "suite": "src/lib/pedagogie/geste-route.test.ts",
+      "test": "la porte des gestes d exercice > son adresse est celle que l ecran appelle"
+    },
+    {
+      "cible": "apps/web/src/lib/account/export.ts",
+      "n": 6,
+      "nom": "l'export remet signaleeAEliott",
+      "avant": "          acquiseLe: acquiseLe(lues),",
+      "apres": "          acquiseLe: acquiseLe(lues), signaleeAEliott: false,",
+      "suite": "src/lib/account/export.test.ts",
+      "test": "pedagogie v3 : export des sept tables d apprentissage > le deduit porte sa portee, les etats des notions, et deux exports sont identiques"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/rapport-erreur.ts",
+      "n": 1,
+      "nom": "le second filtre tourne alors qu'aucune IA ne lit",
+      "avant": "  if (!uneIaLit) return;",
+      "apres": "",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "question libre (E11) > tant qu aucune IA ne lit, le second filtre ne tourne pas : ni calcul ni alerte, le texte gardé, l aide intacte (H2)"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 2,
+      "nom": "l essai a blanc saute les refus de compte",
+      "avant": "      if (refusal) return refuse(refusal);",
+      "apres": "      if (refusal && opts.confirmed) return refuse(refusal);",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "test accounts, given again at each switch, refused the same way dry and confirmed > no list: missing_accounts, dry"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 10,
+      "nom": "la liste de test est heritee",
+      "avant": "        comptesTest: ids,",
+      "apres": "        comptesTest: [...new Set([...(current?.comptesTest ?? []), ...ids])],",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "test accounts, given again at each switch, refused the same way dry and confirmed > replaces the stored list, never inherits it; the seen list only grows"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 11,
+      "nom": "la liste vue retrecit a tester",
+      "avant": "        comptesTestVus: [...new Set([...kept.comptesTestVus, ...ids])],",
+      "apres": "        comptesTestVus: ids,",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "test accounts, given again at each switch, refused the same way dry and confirmed > replaces the stored list, never inherits it; the seen list only grows"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 12,
+      "nom": "la liste vue est perdue a fermer",
+      "avant": "      next = { etat: 'fermee', comptesTest: [], ...kept };",
+      "apres": "      next = { etat: 'fermee', comptesTest: [], comptesTestVus: [], ouverteLe: kept.ouverteLe };",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "closing loses nothing, two writes only > fermer keeps ouverte_le and the seen list, empties the test list"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 13,
+      "nom": "un admin est accepte",
+      "avant": "    if (u.role === 'admin') return { reason: 'account_admin', fields: { position } };",
+      "apres": "",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "test accounts, given again at each switch, refused the same way dry and confirmed > an admin: account_admin, dry"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 14,
+      "nom": "un compte non actif est accepte",
+      "avant": "    if (u.role !== 'member' || u.status !== 'active' || u.deletedAt !== null) {",
+      "apres": "    if (u.role !== 'member' || u.deletedAt !== null) {",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "test accounts, given again at each switch, refused the same way dry and confirmed > a suspended account: account_not_active, dry"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 15,
+      "nom": "onze comptes sont acceptes",
+      "avant": "  if (ids.length > MAX_TEST_ACCOUNTS)",
+      "apres": "  if (ids.length > MAX_TEST_ACCOUNTS + 1)",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "test accounts, given again at each switch, refused the same way dry and confirmed > more than 10: too_many_accounts, dry"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 16,
+      "nom": "la bascule touche une ligne de membre",
+      "avant": "  await tx.auditLog.create({ data: audit });",
+      "apres": "  await tx.auditLog.create({ data: audit });\n  await (tx as unknown as { user: { updateMany(a: object): Promise<unknown> } }).user.updateMany({});",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "closing loses nothing, two writes only > the transaction body touches formation_reglage and audit_logs, nothing else"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 17,
+      "nom": "journal : l identifiant d un compte refuse est recopie",
+      "avant": "    if (!u) return { reason: 'account_unknown', fields: { position } };",
+      "apres": "    if (!u) return { reason: 'account_unknown', fields: { position, id } };",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "test accounts, given again at each switch, refused the same way dry and confirmed > an unknown account: account_unknown, dry"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/champs-erreur.ts",
+      "n": 1,
+      "nom": "journal : le message d erreur est imprime",
+      "avant": "  return { errorName: token(e.name) ?? 'unknown', errorCode: token(e.code) };",
+      "apres": "  return { errorName: token(e.name) ?? 'unknown', errorCode: token(e.code), message: String((error as Error).message) };",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "closing loses nothing, two writes only > a failing read is a crash line with the error name and code, never its message"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ouverture-core.ts",
+      "n": 19,
+      "nom": "la relecture n est jamais verifiee",
+      "avant": "    if (after?.etat !== next.etat || after.ouverteLe?.getTime() !== next.ouverteLe?.getTime()) {",
+      "apres": "    if (false) {",
+      "suite": "src/lib/pedagogie/ouverture-core.test.ts",
+      "test": "closing loses nothing, two writes only > a read-back that disagrees with the write is a crash, not a success"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 1,
+      "nom": "Commencer compte deux fois",
+      "avant": "        ouvrent: ouvrent.size,",
+      "apres": "        ouvrent: (await deps.listEvents()).filter((e) => e.kind === 'unite_deverrouillee' && counted.has(e.userId)).length,",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "the three numbers, distinct members, keys read in the path > counts each number once per member, admins and test accounts (current and former) excluded"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 2,
+      "nom": "l etape d un autre module comptee",
+      "avant": "      if (e.kind === 'unite_completee' && e.unitKey === firstKey) premiereEtape.add(e.userId);",
+      "apres": "      if (e.kind === 'unite_completee' && e.unitKey?.endsWith('.' + first.type)) premiereEtape.add(e.userId);",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "the three numbers, distinct members, keys read in the path > counts each number once per member, admins and test accounts (current and former) excluded"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 3,
+      "nom": "les admins comptes",
+      "avant": "      users.filter((u) => u.role === 'member' && !excluded.has(u.id)).map((u) => u.id),",
+      "apres": "      users.filter((u) => !excluded.has(u.id)).map((u) => u.id),",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "the three numbers, distinct members, keys read in the path > counts each number once per member, admins and test accounts (current and former) excluded"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 4,
+      "nom": "un ancien compte de test compte",
+      "avant": "    const excluded = new Set([...(tests?.comptesTest ?? []), ...(tests?.comptesTestVus ?? [])]);",
+      "apres": "    const excluded = new Set([...(tests?.comptesTest ?? []), ]);",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "the three numbers, distinct members, keys read in the path > counts each number once per member, admins and test accounts (current and former) excluded"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 5,
+      "nom": "la nature de l evenement ignoree pour une ouverture",
+      "avant": "      if (e.kind === 'unite_deverrouillee' && e.unitKey === CLE_ENTREE) ouvrent.add(e.userId);",
+      "apres": "      if (e.unitKey === CLE_ENTREE) ouvrent.add(e.userId);",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "the three numbers, distinct members, keys read in the path > a completed step is not an opening, and an opening is not a completed step"
+    },
+    {
+      "cible": "apps/web/src/app/legal/privacy/page.tsx",
+      "n": 1,
+      "nom": "connection() retire de la page",
+      "avant": "  await connection();",
+      "apres": "",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "the pages read the opening, and never guess it > await connection() first, then read the opening"
+    },
+    {
+      "cible": "apps/web/src/app/legal/privacy/page.tsx",
+      "n": 2,
+      "nom": "un reglage illisible retombe sur les anciens textes",
+      "avant": "  const { ouvert, ouverteLe } = await lireTextesLegaux();",
+      "apres": "  const { ouvert, ouverteLe } = await lireTextesLegaux().catch(() => ({ ouvert: false, ouverteLe: null }));",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "the pages read the opening, and never guess it > fail when the opening cannot be read: no text is guessed"
+    },
+    {
+      "cible": "apps/web/src/app/legal/privacy/page.tsx",
+      "n": 3,
+      "nom": "ferme : un mot change",
+      "avant": "              soft-delete immédiat (PII scrubbée, login bloqué), puis purge définitive sous{' '}",
+      "apres": "              soft-delete immédiat (PII scrubbée, connexion bloquée), puis purge définitive sous{' '}",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "formation closed: each page is the live page > renders the text of github/main word for word, and its markup, bold included"
+    },
+    {
+      "cible": "apps/web/src/app/legal/privacy/page.tsx",
+      "n": 4,
+      "nom": "ferme : le gras de 30 jours retire, texte egal",
+      "avant": "              <strong>30 jours</strong>. Tu peux annuler ta suppression dans les 24h via un lien",
+      "apres": "              30 jours. Tu peux annuler ta suppression dans les 24h via un lien",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "formation closed: each page is the live page > renders the text of github/main word for word, and its markup, bold included"
+    },
+    {
+      "cible": "apps/web/src/app/legal/privacy/page.tsx",
+      "n": 5,
+      "nom": "l apostrophe droite revient",
+      "avant": "        {ouvert ? PRIVACY.purposesCount : 'Trois finalités'}, et c’est tout : (1) faire fonctionner",
+      "apres": "        {ouvert ? PRIVACY.purposesCount : 'Trois finalités'}, et c'est tout : (1) faire fonctionner",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "formation closed: each page is the live page > renders the text of github/main word for word, and its markup, bold included"
+    },
+    {
+      "cible": "apps/web/src/app/legal/privacy/page.tsx",
+      "n": 6,
+      "nom": "le delai allonge revient",
+      "avant": "          à <a href=\"mailto:fxeliott@fxmily.fr\">fxeliott@fxmily.fr</a>, réponse sous 30 jours",
+      "apres": "          à <a href=\"mailto:fxeliott@fxmily.fr\">fxeliott@fxmily.fr</a>, réponse au plus tard un mois",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "formation closed: each page is the live page > renders the text of github/main word for word, and its markup, bold included"
+    },
+    {
+      "cible": "apps/web/src/app/legal/terms/page.tsx",
+      "n": 1,
+      "nom": "ouvert : le gras sur le mauvais mot",
+      "avant": "  const [scopeBefore, scopeAfter] = aroundWord(TERMS.s2Scope, 'uniquement');",
+      "apres": "  const [scopeBefore, scopeAfter] = aroundWord(TERMS.s2Scope, 'portent');",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "formation open (E3) > terms: §1, §2 (« uniquement » still bold), §3, §4 (a line of its own), §5, §7, §10 changed"
+    },
+    {
+      "cible": "apps/web/src/lib/legal/preavis-formation.ts",
+      "n": 1,
+      "nom": "le jour UTC au lieu du jour de Paris",
+      "avant": "  return localDateOf(ouverteLe, 'Europe/Paris');",
+      "apres": "  return ouverteLe.toISOString().slice(0, 10);",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "dates at the top of the pages > shows each page its live date while closed, the Paris day of ouverte_le once open"
+    },
+    {
+      "cible": "apps/web/src/lib/legal/preavis-formation.ts",
+      "n": 2,
+      "nom": "un mot de l ecran d accord change",
+      "avant": "  accept: 'D’accord, j’entre',",
+      "apres": "  accept: 'D’accord, j’y vais',",
+      "suite": "src/lib/legal/preavis-formation.test.tsx",
+      "test": "the tester consent screen > holds the approved words in one constant, the title and the two buttons unchanged"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/regle-ouverture.ts",
+      "n": 1,
+      "nom": "accord ignore : le compte de test entre sans son accord",
+      "avant": "    return faits.accord ? PERMIS : { statut: 'ferme', marque: 'accord' };",
+      "apres": "    return PERMIS;",
+      "suite": "src/lib/pedagogie/regle-ouverture.test.ts",
+      "test": "les trois etats, admin, compte de test, membre > test : le compte de la liste sans accord est ferme avec la marque accord"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/regle-ouverture.ts",
+      "n": 2,
+      "nom": "etat test retire : le compte de test entre aussi formation fermee",
+      "avant": "  if (reglage.etat === 'test' && reglage.comptesTest.includes(compte.userId)) {",
+      "apres": "  if (reglage.comptesTest.includes(compte.userId)) {",
+      "suite": "src/lib/pedagogie/regle-ouverture.test.ts",
+      "test": "les trois etats, admin, compte de test, membre > fermee jamais ouverte : ferme sans marque, pour le membre et pour le compte de test, accord compris"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/acces-formation.ts",
+      "n": 1,
+      "nom": "marque non verifiee : l ecran d accord ouvert a tout membre ferme",
+      "avant": "lu.decision.statut !== 'ferme' || lu.decision.marque !== 'accord'",
+      "apres": "lu.decision.statut !== 'ferme'",
+      "suite": "src/lib/pedagogie/acces-formation.test.ts",
+      "test": "l accord du compte de test, lu dans le journal de la formation > accesAccord ouvre l ecran d accord au seul compte de test qui attend son accord, et a personne d autre"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/acces-formation.ts",
+      "n": 2,
+      "nom": "poignee appelee aussi sur la marque accord : le testeur qui clique est renvoye a /formation sans que son accord s ecrive",
+      "avant": "if (lu?.decision.statut === 'permis' && dejaPermis) dejaPermis();",
+      "apres": "if ((lu?.decision.statut === 'permis' || (lu?.decision.statut === 'ferme' && lu.decision.marque === 'accord')) && dejaPermis) dejaPermis();",
+      "suite": "src/lib/pedagogie/acces-formation.test.ts",
+      "test": "l accord du compte de test, lu dans le journal de la formation > le compte de test sans accord, dejaPermis donnee, ouvre l ecran d accord et la poignee n est jamais appelee"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/parcours.ts",
+      "n": 2,
+      "nom": "chainePubliee ignore son parametre p",
+      "avant": "  return chaineOuverte().filter((m) => p.has(m.id));",
+      "apres": "  return chaineOuverte().filter((m) => PUBLICATION.has(m.id));",
+      "suite": "src/lib/pedagogie/publication.test.ts",
+      "test": "la source unique : l etat reel > la chaine publiee suit la publication passee, dans l ordre de la structure"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/parcours.ts",
+      "n": 3,
+      "nom": "PUBLIES recoit le module 2 : l etat reel n est plus le module 1 seul",
+      "avant": "export const PUBLIES: readonly ModuleId[] = ['independance-education'];",
+      "apres": "export const PUBLIES: readonly ModuleId[] = ['independance-education', 'parametres-tradingview'];",
+      "suite": "src/lib/pedagogie/publication.test.ts",
+      "test": "la source unique : l etat reel > PUBLIES vaut exactement le module 1, et la publication par defaut le suit"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/vue-parcours.ts",
+      "n": 2,
+      "nom": "stationsDuParcours ne transmet pas p a etapesDuModule",
+      "avant": "    const etapes = etapesDuModule(m.id, ou, [], p);",
+      "apres": "    const etapes = etapesDuModule(m.id, ou, []);",
+      "suite": "src/lib/pedagogie/vue-publication.test.ts",
+      "test": "module 1 seul, puis modules 1 et 2 : chaque fonction publique des vues > stationsDuParcours, le membre sur le module 2 publie : ses etapes comptees, la premiere ouverte"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/fin/[module]/page.tsx",
+      "n": 1,
+      "nom": "l ecran de fin reprend moduleSuivant au lieu de moduleSuivantPublie (sa suite vit hors du dossier a parentheses, jouee par muter)",
+      "avant": "  const suivant = moduleSuivantPublie(id);",
+      "apres": "  const suivant = moduleSuivant(id);",
+      "suite": "src/lib/pedagogie/fin-module-publication.test.tsx",
+      "test": "la fin du module 1, le module 1 seul, hors du dossier a parentheses > module 1 fini : la sortie vers la formation et la ligne du module 2 qui arrive, jamais La suite ni un lien vers lui"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/etats.ts",
+      "n": 4,
+      "nom": "moduleOuvert lit le retour attendu : un retour du ouvrirait un module non publie",
+      "avant": "  return p.has(id) && ouvertDansLaStructure(id, actes);",
+      "apres": "  return (p.has(id) || seanceOuverte(id, actes)) && ouvertDansLaStructure(id, actes);",
+      "suite": "src/lib/pedagogie/publication.test.ts",
+      "test": "module 1 seul, puis modules 1 et 2 : chaque fonction touchee > moduleOuvert : le module 2 reste ferme tant qu il n est pas publie"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 31,
+      "nom": "l action des seances accepte pas encore pour un module non publie",
+      "avant": "  if (!publie && d.geste !== 'ligne') return INVALIDE;",
+      "apres": "  if (!publie && d.geste !== 'ligne' && d.geste !== 'pas-encore') return INVALIDE;",
+      "suite": "src/lib/pedagogie/formation-actions-publication.test.ts",
+      "test": "le retour sur sa phrase avant le module 2 non publie > « pas encore trade » est refuse par le serveur, rien n est ecrit"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/etats.ts",
+      "n": 5,
+      "nom": "seanceOuverte dependante de la publication : la ligne du membre serait refusee",
+      "avant": "  return ouvertDansLaStructure(id, actes) && !seancePassee(id, actes);",
+      "apres": "  return moduleOuvert(id, actes) && !seancePassee(id, actes);",
+      "suite": "src/lib/pedagogie/formation-actions-publication.test.ts",
+      "test": "le retour sur sa phrase avant le module 2 non publie > sa ligne est acceptee et gardee : la consigne vue, sous la cle du module 2, avec sa completion"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/[module]/[carte]/page.tsx",
+      "n": 1,
+      "nom": "la garde 404 de la page d une carte d un module non publie retiree",
+      "avant": "  if (!PUBLICATION.has(module as ModuleId)) notFound();",
+      "apres": "",
+      "suite": "src/components/pedagogie/carte/carte-page.test.ts",
+      "test": "le module 1 seul > la carte d un module non publie ne se lit pas par son adresse : 404 ; celle du module 1 se sert"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/parcours-vue.tsx",
+      "n": 1,
+      "nom": "un module ferme ne montre que son fond",
+      "avant": "illustration={fermee(s.etat) ? fondSeul(couvertures[s.id]) : couvertures[s.id]}",
+      "apres": "illustration={couvertures[s.id]}",
+      "suite": "src/components/pedagogie/parcours-vue.test.tsx",
+      "test": "les couvertures des stations : chaque module montre son objet, eteint tant qu il n est pas ouvert > le module 1 seul (l etat reel) : sa station porte sa couverture et son calque, les six autres leur seul fond"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/etats.ts",
+      "n": 6,
+      "nom": "la production nomme PUBLIES : temoin de la lecture du code",
+      "avant": "function ouvertDansLaStructure(",
+      "apres": "function ouvertDansLaStructure( // PUBLIES",
+      "suite": "src/lib/pedagogie/publication.test.ts",
+      "test": "lecture du code : une seule source > ni PUBLIES ni publication( hors de parcours.ts et des fichiers de test : la production ne passe jamais p"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 5,
+      "nom": "une illustration d un module non publie est servie par son adresse",
+      "avant": "  if (duModule === undefined || (!PUBLICATION.has(duModule) && !fondDeCouverture))",
+      "apres": "  if (duModule === undefined)",
+      "suite": "src/lib/pedagogie/media-route-publication.test.ts",
+      "test": "route media-pedagogie, le module 1 seul > une illustration du module 2 non publie, nommee par l index et presente sur le disque : le meme 404 qu une cle inconnue"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 6,
+      "nom": "la miniature d une video d un module non publie est servie : chaque id de video est lu comme celui du module 1",
+      "avant": "MODULES.find((m) => moduleParcours(m).videos.some((v) => v.vimeoId === video))",
+      "apres": "MODULES[0]",
+      "suite": "src/lib/pedagogie/media-route-publication.test.ts",
+      "test": "route media-pedagogie, la miniature et la capture d une video, par le module que parcours.ts lui donne > la miniature d une video du module 2 non publie, nommee par l index et presente sur le disque : le meme 404, avant la lecture de l index"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 7,
+      "nom": "une capture d un module publie est refusee : la garde ne lit plus l id d une capture",
+      "avant": "/^(?:captures[/]|illustrations[/])",
+      "apres": "/^(?:illustrations[/])",
+      "suite": "src/lib/pedagogie/media-route-publication.test.ts",
+      "test": "route media-pedagogie, la miniature et la capture d une video, par le module que parcours.ts lui donne > une capture de la video du module 1 est servie, a l octet"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 6,
+      "nom": "un compte hors de la liste des statuts compte dans les numerateurs : un rapport depasserait 100 %",
+      "avant": "      if (!counted.has(e.userId) || !actifs.has(e.userId)) continue;",
+      "apres": "      if (!counted.has(e.userId)) continue;",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "the three numbers, distinct members, keys read in the path > a suspended, a deleted or an unknown status who opened, did the first step and finished module 1 is counted nowhere: no number counts an account the denominator never counts"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 8,
+      "nom": "l image d une video qu aucun module ne porte est servie : la regle redevient une exclusion",
+      "avant": "duModule === undefined || (!PUBLICATION.has(duModule) && !fondDeCouverture)",
+      "apres": "duModule !== undefined && !PUBLICATION.has(duModule) && !fondDeCouverture",
+      "suite": "src/lib/pedagogie/media-route-publication.test.ts",
+      "test": "route media-pedagogie, une inclusion : l image d une video n est servie que si un module publie la porte (restes 3, m1) > la miniature et la capture d une video qu aucun module ne porte, nommees par l index et presentes sur le disque : le meme 404, avant la lecture de l index"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 7,
+      "nom": "un compte dont la suppression est programmee compte dans les nombres, alors que le preavis ne lui ecrit pas",
+      "avant": " && u.deletedAt === null",
+      "apres": "",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "the three numbers, distinct members, keys read in the path > an active account whose deletion is scheduled, who opened and finished module 1, is never asked nor counted: no deletion may be scheduled"
+    },
+    {
+      "cible": "scripts/pedagogie/chargeur.mjs",
+      "n": 5,
+      "nom": "le chargeur laisse entrer une banque dont deux options portent le meme texte",
+      "avant": "refuser('option-en-double');",
+      "apres": "void 'option-en-double';",
+      "suite": "src/lib/pedagogie/banques.test.ts",
+      "test": "le chargeur refuse une banque fautive > deux options du même texte, à un espace près, sont refusées : option-en-double"
+    },
+    {
+      "cible": "scripts/pedagogie/chargeur.mjs",
+      "n": 6,
+      "nom": "le chargeur laisse entrer une banque dont une bonne reponse ne nomme aucune option",
+      "avant": "refuser('reponse-hors-options');",
+      "apres": "void 'reponse-hors-options';",
+      "suite": "src/lib/pedagogie/banques.test.ts",
+      "test": "le chargeur refuse une banque fautive > une bonne réponse qui ne nomme aucune option, lue comme l action la lit, est refusée : reponse-hors-options"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 9,
+      "nom": "une largeur demandee sur une capture passe la regle des modules : le refus dit ce qui existe",
+      "avant": "  if (recherche.has('l')) return refuse();",
+      "apres": "  if (recherche.has('l') && !cle.startsWith('captures/')) return refuse();",
+      "suite": "src/lib/pedagogie/media-route.test.ts",
+      "test": "route media-pedagogie, les plaques de la phase 02 ne sont plus servies (REGLES l.536) > largeur-sans-oracle : une largeur recoit le meme 400 pour une capture servie, d un module non publie ou d aucun module"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 10,
+      "nom": "le disque est lu avant la regle des modules",
+      "avant": "  if (duModule === undefined || (!PUBLICATION.has(duModule) && !fondDeCouverture))",
+      "apres": "  if ((await realpath(racine).catch(() => '')) === '' || duModule === undefined || (!PUBLICATION.has(duModule) && !fondDeCouverture))",
+      "suite": "src/lib/pedagogie/media-route.test.ts",
+      "test": "route media-pedagogie > capture-sans-module-publie : presente sur le disque, video d aucun module ou d un module non publie, le meme 404 sans aucun acces au disque"
+    },
+    {
+      "cible": "apps/web/src/app/api/media-pedagogie/[...chemin]/route.ts",
+      "n": 11,
+      "nom": "le chiffre d un moment (carte-8) est lu comme l id d une video : l illustration du module 1 est refusee",
+      "avant": "illustrations[/])([0-9]+)",
+      "apres": "illustrations[/](?:[a-z-]+-)?)([0-9]+)",
+      "suite": "src/lib/pedagogie/media-route-publication.test.ts",
+      "test": "route media-pedagogie, le module 1 seul > les illustrations du module 1 sont servies"
+    },
+    {
+      "cible": "scripts/pedagogie/chargeur.mjs",
+      "n": 7,
+      "nom": "le chargeur ne juge plus un item ancre (servi ou non) : une banque fautive entre, et une video desarchivee servirait un item jamais juge",
+      "avant": "(Array.isArray(doc.items) ? doc.items : []).filter(servable);",
+      "apres": "(Array.isArray(doc.items) ? doc.items : []).filter((i) => servable(i) && i.ancre === null);",
+      "suite": "src/lib/pedagogie/banques.test.ts",
+      "test": "le chargeur refuse une banque fautive > un item fautif que l app ne sert pas aujourd hui (ancré dans une vidéo archivée) fait refuser la banque quand même"
+    },
+    {
+      "cible": "apps/web/src/components/nav/app-shell.tsx",
+      "n": 1,
+      "nom": "le Menu reste ouvert quand la page change sous lui (retour arriere, lien suivi)",
+      "avant": "    setMenuOpen(false);",
+      "apres": "    void 0;",
+      "suite": "src/components/nav/menu-du-telephone.test.tsx",
+      "test": "le Menu du telephone : ce qui le ferme, ce qui ne le ferme pas > la page qui change sous lui le ferme (le retour arriere, un lien suivi)"
+    },
+    {
+      "cible": "apps/web/src/components/nav/app-shell.tsx",
+      "n": 2,
+      "nom": "une ligne touchee ne ferme plus le Menu : il reste pose sur la page ou l on arrive",
+      "avant": "const closeMenu = () => setMenuOpen(false);",
+      "apres": "const closeMenu = () => {};",
+      "suite": "src/components/nav/menu-du-telephone.test.tsx",
+      "test": "le Menu du telephone : ce qui le ferme, ce qui ne le ferme pas > une ligne touchee le ferme, meme celle de la page ou l on est deja"
+    },
+    {
+      "cible": "apps/web/src/components/nav/app-shell.tsx",
+      "n": 3,
+      "nom": "le Menu devient modal : le clavier est pris au piege, la barre du bas n est plus a portee",
+      "avant": "modal={false}",
+      "apres": "modal={true}",
+      "suite": "src/components/nav/menu-du-telephone.test.tsx",
+      "test": "le Menu du telephone : ce qui le ferme, ce qui ne le ferme pas > un foyer pose hors du Menu (un toucher, une souris sur la barre) ne le ferme pas"
+    },
+    {
+      "cible": "apps/web/src/app/globals.css",
+      "n": 1,
+      "nom": "le panneau du Menu passe devant la barre du bas",
+      "avant": "z-index: 29;",
+      "apres": "z-index: 31;",
+      "suite": "src/components/nav/menu.test.ts",
+      "test": "le Menu du telephone > une page entiere posee sur l ecran, qui passe SOUS la barre en verre comme sur un iPhone ; elle defile seule, et sa derniere carte finit au-dessus de la barre"
+    },
+    {
+      "cible": "apps/web/src/app/globals.css",
+      "n": 2,
+      "nom": "sous un Menu ouvert, la page reste en vue et a portee du clavier",
+      "avant": "visibility: hidden;",
+      "apres": "visibility: visible;",
+      "suite": "src/components/nav/menu.test.ts",
+      "test": "le Menu du telephone > sous un Menu ouvert, la page est hors de vue et hors de portee, la ou le Menu se montre"
+    },
+    {
+      "cible": "apps/web/src/components/theme-provider.tsx",
+      "n": 1,
+      "nom": "le choix « Auto » ne suit plus l appareil",
+      "avant": "      enableSystem",
+      "apres": "      enableSystem={false}",
+      "suite": "src/components/theme-segments.test.tsx",
+      "test": "l apparence en trois segments (A16) > Auto suit l appareil : sombre sur un appareil sombre, clair sur un appareil clair"
+    },
+    {
+      "cible": "apps/web/src/components/nav/app-shell.tsx",
+      "n": 4,
+      "nom": "un lien suivi depuis le Menu ne le ferme plus : il reste pose sur la page ou l on est deja",
+      "avant": "            if ((event.target as Element).closest('a[href]')) closeMenu();",
+      "apres": "            void event;",
+      "suite": "src/components/nav/menu-du-telephone.test.tsx",
+      "test": "le Menu du telephone : ce qui le ferme, ce qui ne le ferme pas > le bloc de la formation touche le ferme, meme sur la page de la formation"
+    },
+    {
+      "cible": "apps/web/src/components/nav/app-shell.tsx",
+      "n": 5,
+      "nom": "le Menu reste ouvert, sans se voir, quand l ecran s elargit jusqu a la colonne",
+      "avant": "      if (e.matches) setMenuOpen(false);",
+      "apres": "      void e;",
+      "suite": "src/components/nav/menu-du-telephone.test.tsx",
+      "test": "le Menu du telephone : ce qui le ferme, ce qui ne le ferme pas > l ecran qui s elargit jusqu a la colonne (une tablette qu on tourne) le ferme"
+    },
+    {
+      "cible": "apps/web/src/components/nav/app-shell.tsx",
+      "n": 6,
+      "nom": "sous un Menu ouvert, la page reste a portee du clavier et d un lecteur d ecran",
+      "avant": "inert={menuOpen}",
+      "apres": "inert={false}",
+      "suite": "src/components/nav/menu-du-telephone.test.tsx",
+      "test": "le Menu du telephone : ce qui l ouvre, ce qu il est (A16 b) > ferme, il n est pas dans la page ; un toucher sur Menu ouvre une page nommee Menu, non modale, et y pose le focus"
+    },
+    {
+      "cible": "apps/web/src/app/globals.css",
+      "n": 3,
+      "nom": "sous un Menu ouvert, la barre du bas est cachee avec la page : plus rien ne ferme le Menu",
+      "avant": "      [data-slot='evitement'],",
+      "apres": "      [data-slot='evitement'], [data-slot='app-bottom-nav'],",
+      "suite": "src/components/nav/menu.test.ts",
+      "test": "le Menu du telephone > sous un Menu ouvert, la page est hors de vue et hors de portee, la ou le Menu se montre"
+    },
+    {
+      "cible": "apps/web/src/app/globals.css",
+      "n": 4,
+      "nom": "la seconde ligne du bloc de la formation retombe sous 4,5:1 sur la teinte de la page en cours",
+      "avant": "  [data-slot='formation-bloc-ligne'] {",
+      "apres": "  [data-slot='formation-bloc-titre'] {",
+      "suite": "src/components/nav/menu.test.ts",
+      "test": "le Menu, ses couleurs (A16 b et c) > chaque texte tient 4,5:1 sur le fond ou il se pose, en clair et en sombre (WCAG 1.4.3) ; chaque icone et chaque etat 3:1 (1.4.11)"
+    },
+    {
+      "cible": "apps/web/src/app/globals.css",
+      "n": 5,
+      "nom": "une regle voisine fait passer le Menu clair devant la barre du bas sans toucher sa regle",
+      "avant": "[data-slot='app-menu'] [data-slot='rank-footer'] {",
+      "apres": ".light [data-slot='app-menu'] { z-index: 31; } [data-slot='app-menu'] [data-slot='rank-footer'] {",
+      "suite": "src/components/nav/menu.test.ts",
+      "test": "le Menu, ce qui vaut pour ses deux ecrans > ce qui pose le Menu et la colonne sur l ecran n est declare que par les regles connues"
+    },
+    {
+      "cible": "apps/web/src/app/globals.css",
+      "n": 6,
+      "nom": "un encart epingle au titre long sort de la colonne et passe sur la page",
+      "avant": "  grid-template-columns: minmax(0, 1fr);",
+      "apres": "",
+      "suite": "src/components/nav/menu.test.ts",
+      "test": "le Menu, ce qui vaut pour ses deux ecrans > les encarts epingles prennent la boite de l ecran, et rien ne s affiche quand le membre n en a aucun"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/constants.ts",
+      "n": 3,
+      "nom": "un lien ou une marque d affiliation n est plus retenu dans un texte adresse au membre",
+      "avant": "  { id: 'lien-ou-affiliation', motif: LIEN_OU_AFFILIATION },",
+      "apres": "",
+      "suite": "src/lib/pedagogie/droit-affiliation.test.ts",
+      "test": "un lien, une affiliation, un prestataire nomme sont des formules du crible > tout lien est retenu, avec ou sans protocole, comme les adresses courtes des messageries"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/constants.ts",
+      "n": 4,
+      "nom": "un courtier ou une societe de financement nomme n est plus retenu",
+      "avant": "  { id: 'prestataire-nomme', motif: PRESTATAIRE_NOMME },",
+      "apres": "",
+      "suite": "src/lib/pedagogie/droit-affiliation.test.ts",
+      "test": "un lien, une affiliation, un prestataire nomme sont des formules du crible > un courtier ou une societe de financement nomme est retenu, par mot entier, quelle que soit la casse"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/copy.ts",
+      "n": 3,
+      "nom": "l'entree redit qu'une IA lit, traite et repond, alors qu'aucune n'est branchee",
+      "avant": "    \"Ce que tu envoies est enregistré. Eliott peut le lire, aucun autre membre ne le voit. Personne ne te répond ici pour l'instant.\",",
+      "apres": "    \"Ce que tu écris est enregistré. L'accompagnement Fxmily, une IA, le lit, le traite et te répond. Eliott le voit.\",",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > la phrase dit ce qui existe : enregistré, lu par Eliott, sans réponse, sans IA"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/copy.ts",
+      "n": 4,
+      "nom": "la lettre renomme une IA que l'entree n'annonce plus",
+      "avant": "    'Facultatif. Tu reliras cette phrase à la fin de la formation. Eliott peut la lire, aucun autre membre ne la voit.',",
+      "apres": "    \"Facultatif. Tu reliras cette phrase à la fin de la formation. Eliott peut la lire, l'IA non.\",",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > miroir.lettre.aide : Eliott peut la lire, sans nommer une IA que l'entrée n'annonce plus"
+    },
+    {
+      "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
+      "n": 1,
+      "nom": "la pre-question d'une carte (le texte d'une option, pas ses mots) entre dans le fil de l'administrateur",
+      "avant": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } } },",
+      "apres": "    where: { user: { status: { not: 'deleted' } } },",
+      "suite": "src/lib/admin/formation-answers-service.test.ts",
+      "test": "listFormationAnswersForAdmin > leaves out the one-touch pre-question: the text of an option, not his words"
+    },
+    {
+      "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
+      "n": 2,
+      "nom": "le fil des reponses part du plus ancien",
+      "avant": "    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],",
+      "apres": "    orderBy: [{ createdAt: 'asc' }, { id: 'desc' }],",
+      "suite": "src/lib/admin/formation-answers-service.test.ts",
+      "test": "listFormationAnswersForAdmin > reads every member, newest first, with a total order and one row more than the page"
+    },
+    {
+      "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
+      "n": 3,
+      "nom": "la page suivante des reponses ne se propose plus",
+      "avant": "    nextCursor: rows.length > limit ? (pageRows[pageRows.length - 1]?.id ?? null) : null,",
+      "apres": "    nextCursor: null,",
+      "suite": "src/lib/admin/formation-answers-service.test.ts",
+      "test": "listFormationAnswersForAdmin > cuts the page at the limit and hands the last id shown as the next cursor"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 1,
+      "nom": "un membre connecte lit les reponses de tous les membres",
+      "avant": "  if (!session?.user || session.user.role !== 'admin' || session.user.status !== 'active') {",
+      "apres": "  if (!session?.user || session.user.status !== 'active') {",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "qui entre > un membre est renvoyé à la connexion, sans qu’une réponse soit lue ni tracée"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 2,
+      "nom": "la trace d'audit emporte les mots d'un membre",
+      "avant": "    metadata: { count: page.items.length, ...(cursor ? { cursor } : {}) },",
+      "apres": "    metadata: { count: page.items.length, premier: page.items[0]?.answerText, ...(cursor ? { cursor } : {}) },",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "la trace > une ligne par affichage : qui, combien, le curseur ; jamais un mot d’un membre"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 3,
+      "nom": "un curseur forge dans l'adresse atteint la requete",
+      "avant": "  return value && /^[a-z0-9]{20,40}$/i.test(value) ? value : undefined;",
+      "apres": "  return value;",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "le curseur de l’adresse > un curseur forgé retombe sur la première page, jamais dans la requête"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 4,
+      "nom": "un moment que la page ne connait pas s'affiche vide",
+      "avant": "  return MOMENTS[reponse.moment] ?? reponse.moment;",
+      "apres": "  return MOMENTS[reponse.moment] ?? '';",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > un moment inconnu s’affiche tel quel, jamais une page cassée"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/copy.ts",
+      "n": 5,
+      "nom": "la lettre gardee renomme une IA que l'entree n'annonce plus",
+      "avant": "    'Ta phrase est gardée. Tu la reliras à la fin de la formation. Eliott peut la lire, aucun autre membre ne la voit.',",
+      "apres": "    \"Ta phrase est gardée. Tu la reliras à la fin de la formation. Eliott peut la lire, l'IA non.\",",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > miroir.lettre.gardee : Eliott peut la lire, sans nommer une IA que l'entrée n'annonce plus"
+    },
+    {
+      "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
+      "n": 4,
+      "nom": "les reponses d'un compte efface restent lisibles jusqu'a la purge",
+      "avant": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } } },",
+      "apres": "    where: { moment: { not: 'pre' } },",
+      "suite": "src/lib/admin/formation-answers-service.test.ts",
+      "test": "listFormationAnswersForAdmin > leaves out the answers of a deleted account, as the other admin views do"
+    },
+    {
+      "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
+      "n": 5,
+      "nom": "la reponse d'une IA est lue par le service alors qu'aucune n'existe",
+      "avant": "      createdAt: true,",
+      "apres": "      createdAt: true, aiResponse: true,",
+      "suite": "src/lib/admin/formation-answers-service.test.ts",
+      "test": "listFormationAnswersForAdmin > selects his words, the question, the moment and his name ; never the answer of an AI: none exists"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 5,
+      "nom": "un administrateur suspendu lit encore les reponses",
+      "avant": "  if (!session?.user || session.user.role !== 'admin' || session.user.status !== 'active') {",
+      "apres": "  if (!session?.user || session.user.role !== 'admin') {",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "qui entre > un administrateur suspendu est renvoyé à la connexion, sans qu’une réponse soit lue ni tracée"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 6,
+      "nom": "l'adresse ecrite par un membre devient un lien a suivre",
+      "avant": "                    {reponse.answerText}",
+      "apres": "                    <a href={reponse.answerText}>{reponse.answerText}</a>",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > une adresse écrite par un membre reste du texte, jamais un lien à suivre"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 7,
+      "nom": "une panne de la base sans curseur boucle sur la meme adresse",
+      "avant": "    if (!cursor) throw err;",
+      "apres": "",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "le curseur de l’adresse > une vraie panne de la base, sans curseur, remonte"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 8,
+      "nom": "la page marque un texte selon ce qu'il dit",
+      "avant": "                  <p className=\"t-body break-words whitespace-pre-wrap text-[var(--t-1)]\">",
+      "apres": "                  <p className={/mourir/.test(reponse.answerText) ? 'alerte' : 't-body break-words whitespace-pre-wrap text-[var(--t-1)]'}>",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > rien n’est marqué selon ce qu’un texte dit : la même page pour des mots de détresse"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 9,
+      "nom": "le bouton « Pas encore trade » passe pour un texte ecrit par le membre",
+      "avant": "  if (reponse.moment === 'seance' && reponse.answerText === COPY['seance.pas-encore.reponse']) {",
+      "apres": "  if (reponse.moment === null) {",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > « Pas encore tradé » est un bouton touché, pas un texte écrit : la page le dit"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 1,
+      "nom": "un ecran rend une promesse de reponse ecrite entre guillemets doubles, comme un attribut",
+      "avant": "      setMessage(COPY['test.envoye']);",
+      "apres": "      setMessage(COPY['test.envoye'] + COPY[\"ia.divulgation\"]);",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > aucun écran ne rend une phrase qui promet une réponse"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 2,
+      "nom": "un ecran rend une promesse de reponse par une cle batie",
+      "avant": "      setMessage(COPY['test.envoye']);",
+      "apres": "      setMessage(COPY['test.envoye'] + COPY[`glossaire.${'passage'}`]);",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > aucun écran ne rend une phrase qui promet une réponse"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/vue-parcours.ts",
+      "n": 3,
+      "nom": "un texte bati sous lib porte une promesse de reponse",
+      "avant": "        ? COPY['etat-ecran.module-a-venir.titre']",
+      "apres": "        ? COPY['etat-ecran.module-a-venir.titre'] + COPY['etat-ecran.reponse-a-venir.titre']",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > aucun écran ne rend une phrase qui promet une réponse"
+    },
+    {
+      "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
+      "n": 6,
+      "nom": "le service ecarte des reponses selon ce que leur texte dit",
+      "avant": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } } },",
+      "apres": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } }, answerText: { not: { contains: 'mourir' } } },",
+      "suite": "src/lib/admin/formation-answers-service.test.ts",
+      "test": "listFormationAnswersForAdmin > filters on nothing else, never on what a text says"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 10,
+      "nom": "la marque « bouton touche » se pose hors de la seance, sur un texte ecrit",
+      "avant": "  if (reponse.moment === 'seance' && reponse.answerText === COPY['seance.pas-encore.reponse']) {",
+      "apres": "  if (reponse.answerText === COPY['seance.pas-encore.reponse']) {",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > « Pas encore tradé » est un bouton touché, pas un texte écrit : la page le dit"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 11,
+      "nom": "l'affichage d'une page vide n'est plus trace",
+      "avant": "  await logAudit({",
+      "apres": "  if (page.items.length > 0) await logAudit({",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > rien : la page le dit, sans liste"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 12,
+      "nom": "le pied ecrit « 1 reponses »",
+      "avant": "              Affichage de {page.items.length} réponse{page.items.length > 1 ? 's' : ''}",
+      "apres": "              Affichage de {page.items.length} réponse{page.items.length > 0 ? 's' : ''}",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > le pied dit combien de réponses sont montrées, et ramène au début quand on est plus bas"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 13,
+      "nom": "les retours a la ligne du membre ne sont plus gardes",
+      "avant": "                  <p className=\"t-body break-words whitespace-pre-wrap text-[var(--t-1)]\">",
+      "apres": "                  <p className=\"t-body break-words text-[var(--t-1)]\">",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > ses mots tels quels, la question qu’il a vue, qui il est et quand"
+    },
+    {
+      "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
+      "n": 14,
+      "nom": "un nom long (une adresse) pousse la page hors d'un petit telephone",
+      "avant": "                      <span className=\"t-eyebrow-lg [overflow-wrap:anywhere]\">",
+      "apres": "                      <span className=\"t-eyebrow-lg\">",
+      "suite": "src/app/admin/formation/reponses/page.test.tsx",
+      "test": "ce que la page montre > ses mots tels quels, la question qu’il a vue, qui il est et quand"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 3,
+      "nom": "un ecran rend la divulgation par la constante du contrat",
+      "avant": "      setMessage(COPY['test.envoye']);",
+      "apres": "      setMessage(COPY['test.envoye'] + String(CLE_DIVULGATION));",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > aucun écran ne rend une phrase qui promet une réponse"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 4,
+      "nom": "un ecran rend une promesse ecrite entre accents graves",
+      "avant": "      setMessage(COPY['test.envoye']);",
+      "apres": "      setMessage(COPY['test.envoye'] + COPY[`ia.divulgation`]);",
+      "suite": "src/lib/pedagogie/copy.test.ts",
+      "test": "qui lit, à l'ouverture du module 1 > aucun écran ne rend une phrase qui promet une réponse"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 5,
+      "nom": "la lettre rangee, le miroir reste fige sans filet",
+      "avant": "      else if (r.ok) armerLettre();",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-du-module.test.tsx",
+      "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > sa lettre rangée, le miroir attend toujours sa lettre : un seul rechargement, au bout du délai et pas avant"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 6,
+      "nom": "la phrase « si... alors » rangee, le miroir reste fige sans filet",
+      "avant": "      else if (r.ok) armerSiAlors();",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-du-module.test.tsx",
+      "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > sa phrase « si... alors » : le même filet, levé dès que le miroir attend la suite"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 7,
+      "nom": "le filet recharge la page alors que l'aide de crise vient de s'afficher",
+      "avant": "      else if (r.ok) armerLettre();",
+      "apres": "      if (r.ok) armerLettre();",
+      "suite": "src/components/pedagogie/fin-du-module.test.tsx",
+      "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > une réponse revenue avec un niveau de crise : jamais de rechargement, l’aide ne vit que sur cette page"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 8,
+      "nom": "le filet du miroir recharge a chaque lettre : il lit « encore monte » au lieu de ce que le serveur a dit",
+      "avant": "      () => document.querySelector('.fx-miroir')?.getAttribute('data-attend') === moi,",
+      "apres": "      () => document.querySelector('.fx-miroir') !== null,",
+      "suite": "src/components/pedagogie/fin-du-module.test.tsx",
+      "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > le miroir du serveur est revenu avant le délai : aucun rechargement, même si son champ reste à l’écran"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 4,
+      "nom": "la note du premier champ reste sous l aide en cas de detresse",
+      "avant": "        {note && !aide ? (",
+      "apres": "        {note ? (",
+      "suite": "src/components/pedagogie/porte-video.test.tsx",
+      "test": "question avant de l ouverture > A9 : envoi refuse avec un niveau de crise : l aide, et plus la note"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 5,
+      "nom": "la zone nomme la note du premier champ meme quand l aide de detresse l a retiree",
+      "avant": "          aria-describedby={note && !aide ? `${base}-note` : undefined}",
+      "apres": "          aria-describedby={note ? `${base}-note` : undefined}",
+      "suite": "src/components/pedagogie/porte-video.test.tsx",
+      "test": "question avant de l ouverture > A9 : envoi refuse avec un niveau de crise : l aide, et plus la note"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ouverture-module.tsx",
+      "n": 1,
+      "nom": "le lien de la note montre alors que les textes legaux sont fermes",
+      "avant": "            {lienTextes ? (",
+      "apres": "            {true ? (",
+      "suite": "src/components/pedagogie/porte-video.test.tsx",
+      "test": "question avant de l ouverture > textes legaux encore fermes (un testeur avant l ouverture) : la phrase reste, le lien non"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/page.tsx",
+      "n": 1,
+      "nom": "la page pose le lien de la note sans lire les textes legaux",
+      "avant": "    return (await lireTextesLegaux()).ouvert;",
+      "apres": "    return true;",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "porte de l etape video et ouverture du module, donnees fictives > A9 : textes legaux fermes : la note sous la question avant, son lien seulement s ils sont ouverts"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/effacer-reponse-core.ts",
+      "n": 1,
+      "nom": "le filtre par membre perdu dans la requete : la reponse d un autre membre a la meme cle part aussi",
+      "avant": "      const { count } = await tx.deleteAnswers(slot);",
+      "apres": "      const { count } = await tx.deleteAnswers({ questionKey: slot.questionKey, moment: slot.moment });",
+      "suite": "src/lib/pedagogie/effacer-reponse-core.test.ts",
+      "test": "confirmed, one transaction erases the row and writes the audit and the journal > the row is gone, the other member keeps theirs, the audit and the journal carry no text"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/effacer-reponse-core.ts",
+      "n": 2,
+      "nom": "les fichiers de la demande (adresse, passage) restent sur le serveur apres un effacement confirme",
+      "avant": "      for (const path of inputFiles(opts)) await deps.removeFile(path);",
+      "apres": "",
+      "suite": "src/lib/pedagogie/effacer-reponse-core.test.ts",
+      "test": "the address and the passage files leave with the answer, and only then > a confirmed erasure removes both request files, and no other file"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/limite-textes.ts",
+      "n": 1,
+      "nom": "la limite des envois de texte libre ne refuse plus rien",
+      "avant": "  return !limite.consume(userId).allowed;",
+      "apres": "  return false;",
+      "suite": "src/lib/pedagogie/limite-textes.test.ts",
+      "test": "limite des envois de textes libres > 20 envois en rafale passent, le 21e est refuse"
+    },
+    {
+      "cible": "apps/web/src/app/api/formation/erreur/route.ts",
+      "n": 1,
+      "nom": "la route des erreurs par appareil ecrit sans limite par membre",
+      "avant": "  if (!limiteur.consume(acces.userId).allowed) return vide(429);",
+      "apres": "",
+      "suite": "src/lib/pedagogie/erreur-route.test.ts",
+      "test": "la porte des erreurs du navigateur > la limite est a lui : au-dela de son seau, 429 et rien d ecrit ; un autre membre garde le sien ; le seau se remplit"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/filet-ecran.ts",
+      "n": 1,
+      "nom": "le meme bouton presse encore repousse le rechargement",
+      "avant": "    if (filet.current?.bouton === bouton) return;",
+      "apres": "",
+      "suite": "src/components/pedagogie/filet-continuer.test.tsx",
+      "test": "useFiletDuContinuer, le bouton presse pour predicat > le meme bouton presse encore : un seul filet, compte depuis la premiere pression"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/filet-ecran.ts",
+      "n": 2,
+      "nom": "un autre bouton presse laisse le filet d avant arme",
+      "avant": "    filet.current?.annuler();",
+      "apres": "",
+      "suite": "src/components/pedagogie/filet-continuer.test.tsx",
+      "test": "useFiletDuContinuer, le bouton presse pour predicat > un autre bouton presse : le filet d avant est annule, le neuf compte depuis sa pression"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 1,
+      "nom": "la porte de la video sans filet sur son « Continuer »",
+      "avant": "        filet(bouton);",
+      "apres": "",
+      "suite": "src/components/pedagogie/filet-continuer.test.tsx",
+      "test": "le filet du « Continuer » de la porte de la video > la page ne vient pas : son « Continuer » reste, un seul rechargement au bout du delai, et pas avant"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/garde-erreurs.tsx",
+      "n": 1,
+      "nom": "le garde compte une erreur sans son erreur (extension, autre origine)",
+      "avant": "    if (e.error != null) signalerErreur(e.error);",
+      "apres": "    signalerErreur(e.error);",
+      "suite": "src/components/pedagogie/garde-erreurs.test.tsx",
+      "test": "le garde des erreurs de la formation > une erreur de fenetre sans son erreur (autre origine, extension) : aucun signal ; la vraie suivante envoie le sien"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/chiffres-core.ts",
+      "n": 8,
+      "nom": "le quatrieme chiffre redevient une seule somme de tous les jours",
+      "avant": "        const jour = r.jour.toISOString().slice(0, 10);",
+      "apres": "        const jour = 'tous';",
+      "suite": "src/lib/pedagogie/chiffres-core.test.ts",
+      "test": "P15 (C): the fourth number, the browser errors of the formation per day and device class > never one sum: a day of the closed phase stays its own, apart from the days of the opening"
+    },
+    {
+      "cible": "apps/web/src/app/api/formation/erreur/route.ts",
+      "n": 2,
+      "nom": "la route des erreurs ecrit dans la console (balayage du rapport d erreur)",
+      "avant": "  if (!classe) return vide(400);",
+      "apres": "  if (!classe) return (console.warn('classe absente'), vide(400));",
+      "suite": "src/lib/pedagogie/rapport-erreur.test.ts",
+      "test": "une seule porte vers le service d erreurs et le journal (9c-G2) > hors de la barriere, aucun fichier de la formation n appelle reportError, la console ni le service d erreurs"
+    },
+    {
+      "cible": "apps/web/src/app/api/formation/erreur/route.ts",
+      "n": 3,
+      "nom": "la route des erreurs attend autre chose avant la regle d acces",
+      "avant": "  const acces = await lireAccesFormation();",
+      "apres": "  await Promise.resolve();\n  const acces = await lireAccesFormation();",
+      "suite": "src/lib/pedagogie/acces-formation.test.ts",
+      "test": "une seule regle d acces dans tout le code de la formation > chaque handler de route lit la regle, aucun layout n attend une lecture"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ouverture-module.tsx",
+      "n": 2,
+      "nom": "la ligne rangee ne prend plus le focus",
+      "avant": "    if (issue === 'rangee') statut.current?.focus();",
+      "apres": "    if (issue === 'rangee') void statut.current;",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "l ecran d attente, le module 1 seul > B1 : sa ligne rangee puis la page rendue sans retour attendu ; « C est noté. » et le focus restent, sans detresse, aucune aide"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ouverture-module.tsx",
+      "n": 5,
+      "nom": "la ligne rangee ne prend plus le focus",
+      "avant": "    if (issue === 'rangee') statut.current?.focus();",
+      "apres": "    if (issue === 'rangee') void statut.current;",
+      "suite": "src/components/pedagogie/retour-de-seance.test.tsx",
+      "test": "le retour sur sa phrase, premier ecran du module 2 > « Pas encore trade » : son geste, sans aucun texte, puis la ligne rangee qui prend le focus"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 32,
+      "nom": "une action n envoie pas au suivi le deroule valide de la reponse",
+      "avant": "  return deroule ? { ...reponse, deroule } : null;",
+      "apres": "  return null;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "le deroule de chaque reponse : au suivi apres la reponse, jamais dans sa ligne, jamais un refus > deposerQuestionLibreAction : un deroule valide part au suivi apres la reponse, jamais dans sa ligne"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/deroule.ts",
+      "n": 1,
+      "nom": "un deroule mal forme fait refuser la reponse",
+      "avant": "  return lu.success ? lu.data : null;",
+      "apres": "  if (!lu.success) throw new Error('deroule');\n  return lu.data;",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "le deroule de chaque reponse : range s il est valide, jamais un refus > deposerQuestionLibreAction : un deroule mal forme laisse la reponse rangee, sans deroule"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/deroule-mesure.ts",
+      "n": 1,
+      "nom": "la baisse de longueur n est plus comptee comme effacement",
+      "avant": "      if (type.startsWith('delete') || apres < avant) {",
+      "apres": "      if (type.startsWith('delete')) {",
+      "suite": "src/lib/pedagogie/deroule-mesure.test.ts",
+      "test": "le deroule d une reponse ecrite (mesure du navigateur) > une baisse de longueur sans type d entree compte un effacement et ses caracteres"
+    },
+    {
+      "cible": "apps/web/src/lib/account/export.ts",
+      "n": 7,
+      "nom": "l export oublie le deroule des reponses ecrites",
+      "avant": "  formationFreeAnswer: choix(CHAMPS_PEDAGOGIE.formationFreeAnswer.exportes),",
+      "apres": "  formationFreeAnswer: choix(CHAMPS_PEDAGOGIE.formationFreeAnswer.exportes.filter((c) => c !== 'deroule')),",
+      "suite": "src/lib/account/export.test.ts",
+      "test": "pedagogie v3 : export des sept tables d apprentissage > le deroule de ses reponses ecrites et de ses tentatives sort dans l export"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/deroule.ts",
+      "n": 2,
+      "nom": "le schema du deroule ecrit cesse d etre strict",
+      "avant": "export const DerouleEcritSchema = z.strictObject({",
+      "apres": "export const DerouleEcritSchema = z.object({",
+      "suite": "src/lib/pedagogie/deroule.test.ts",
+      "test": "lireDeroule (serveur) : des nombres et des booleens, ou rien > une cle inconnue : null (schema strict)"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 9,
+      "nom": "le test ouvert page cachee ne compte plus sa sortie a l affichage",
+      "avant": "    if (document.visibilityState === 'hidden') surVisibilite();",
+      "apres": "    // (mutant m3a)",
+      "suite": "src/components/pedagogie/fin-du-module.test.tsx",
+      "test": "L4C-5, the notion test: every served item, nothing of an answer before the attempt > a test opened hidden (a background tab): each item counts one exit from the display"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 2,
+      "nom": "la question montree page cachee ne compte plus sa sortie a l affichage",
+      "avant": "    if (document.visibilityState === 'hidden') mesure.current?.visibilite(true);",
+      "apres": "    // (mutant m3b)",
+      "suite": "src/components/pedagogie/porte-video.test.tsx",
+      "test": "porte de l etape video > la question suivante d une reponse ratee, montree page cachee, compte une sortie des son affichage"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 33,
+      "nom": "une question a deux options garde son deroule (la regle)",
+      "avant": "  return binaire ? null : lireDeroule(DerouleChoixSchema, brut);",
+      "apres": "  return lireDeroule(DerouleChoixSchema, brut);",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "le deroule de chaque reponse : range s il est valide, jamais un refus > test du module : une question a deux options ne range aucun deroule, celle a trois le sien"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 34,
+      "nom": "la question de la video a deux options garde son deroule (son appel)",
+      "avant": "    derouleDe(derouleDuChoix(verdict.binaire, q.deroule), {",
+      "apres": "    derouleDe(lireDeroule(DerouleChoixSchema, q.deroule), {",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "le deroule de chaque reponse : au suivi apres la reponse, jamais dans sa ligne, jamais un refus > question de la video a deux options : aucun deroule envoye, la reponse oui"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 35,
+      "nom": "le test du module garde le deroule d une question a deux options (son appel)",
+      "avant": "      derouleDe(derouleDuChoix(verdict.binaire, r.deroule), {",
+      "apres": "      derouleDe(lireDeroule(DerouleChoixSchema, r.deroule), {",
+      "suite": "src/lib/pedagogie/formation-actions.test.ts",
+      "test": "le deroule de chaque reponse : au suivi apres la reponse, jamais dans sa ligne, jamais un refus > test du module : une question a deux options n envoie aucun deroule, celle a trois le sien"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/avant-test-actions.ts",
+      "n": 1,
+      "nom": "avant-test : le second choix sur la meme question n est plus refuse",
+      "avant": "if (count === 0) return { ok: false, error: 'already_answered' };",
+      "apres": "if (count < 0) return { ok: false, error: 'already_answered' };",
+      "suite": "src/lib/pedagogie/avant-test.test.ts",
+      "test": "deposerAvantTestAction > a second choice on the same question is refused, the first holds"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/banques.ts",
+      "n": 1,
+      "nom": "avant-test : la bonne reponse part au navigateur avec les items servis",
+      "avant": "    ? servis\n    : [];",
+      "apres": "    ? servis.map((s, k) => ({ ...s, reponse: items[k]?.reponse }))\n    : [];",
+      "suite": "src/lib/pedagogie/avant-test.test.ts",
+      "test": "the row of the before-test > serves the named items of the test, in the order of the row, without answer nor explanation"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/avant-test.ts",
+      "n": 1,
+      "nom": "avant-test : le bloc s affiche quand l etape video est faite",
+      "avant": "e.type === 'video' && e.etat === 'ouverte'",
+      "apres": "e.type === 'video' && e.etat !== 'fermee'",
+      "suite": "src/lib/pedagogie/avant-test.test.ts",
+      "test": "the module screen (avantTestAPoser) > the video step faite: no block"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/avant-test-actions.ts",
+      "n": 2,
+      "nom": "avant-test : une tentative est ecrite dans learning_quiz_attempts",
+      "avant": "const { count } = await db.formationFreeAnswer.createMany({",
+      "apres": "await db.learningQuizAttempt.createMany({ data: [] });\n    const { count } = await db.formationFreeAnswer.createMany({",
+      "suite": "src/lib/pedagogie/avant-test.test.ts",
+      "test": "deposerAvantTestAction > never writes an attempt, an event nor a gain, right or wrong"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/avant-test.ts",
+      "n": 2,
+      "nom": "avant-test : le juste d avant est calcule sans relire la banque",
+      "avant": "avantJuste: choixJuste(item, a),",
+      "apres": "avantJuste: a === b.texte && b.reussie,",
+      "suite": "src/lib/pedagogie/avant-test.test.ts",
+      "test": "the end of the module (lireAvantApres) > right or not is read in the bank served at display, never kept"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/dernier-test.ts",
+      "n": 1,
+      "nom": "derniere serie du test : une serie de revision compte comme le test (exclusion des revisions)",
+      "avant": "      NOT: { seriesId: { startsWith: PREFIXE_REVISION } },\n",
+      "apres": "",
+      "suite": "src/lib/pedagogie/avant-test.test.ts",
+      "test": "the end of the module (lireAvantApres) > a review series more recent than the test never counts as the after"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/dernier-test.ts",
+      "n": 2,
+      "nom": "derniere serie du test : une serie d un autre module compte comme le test (filtre du module)",
+      "avant": "      notionId: { startsWith: `${module}.` },\n",
+      "apres": "",
+      "suite": "src/lib/pedagogie/avant-test.test.ts",
+      "test": "the end of the module (lireAvantApres) > a series of another module on the same item id never counts as the after"
+    }
+  ]
+}

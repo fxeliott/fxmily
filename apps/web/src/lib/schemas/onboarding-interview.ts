@@ -4,7 +4,7 @@ import { normalizeAiTypography } from '@/lib/text/normalize-typography';
 import { containsBidiOrZeroWidth, safeFreeText } from '@/lib/text/safe';
 
 /**
- * V2.4 — `OnboardingInterviewAnswer` Zod schema (Session α, M3 directive 2026-05-27).
+ * V2.4 — `OnboardingInterviewAnswer` Zod schema.
  *
  * Single source of truth for the onboarding interview wizard's per-step
  * validation AND the Server Action re-validation. Server is the only authority.

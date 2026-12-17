@@ -1,0 +1,192 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "notions/<id>.json ou notions/cours-ecrit-<module>.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "if": {
+    "$comment": "A written course (no video) has videoId null, and nothing a video gives: no claim, statement, anchor, timed reference or set-aside claim. The loader ties videoId null to the notions/cours-ecrit-*.json name (chargeur.mjs).",
+    "properties": { "videoId": { "type": "null" } }
+  },
+  "then": {
+    "properties": {
+      "notions": {
+        "items": {
+          "properties": {
+            "claims": { "items": false },
+            "enonces": { "items": false },
+            "ancres": { "items": false },
+            "referenceMinutee": { "type": "null" }
+          }
+        }
+      },
+      "ecartes": { "items": false }
+    }
+  },
+  "else": {
+    "properties": {
+      "notions": { "items": { "properties": { "referenceMinutee": { "type": "object" } } } }
+    }
+  },
+  "additionalProperties": false,
+  "required": ["videoId", "module", "produitPar", "notions", "ecartes"],
+  "properties": {
+    "videoId": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]+$"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "notions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notionId",
+          "libelle",
+          "cadre",
+          "claims",
+          "enonces",
+          "alias",
+          "ancres",
+          "referenceMinutee",
+          "relations",
+          "statut"
+        ],
+        "properties": {
+          "notionId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "libelle": {
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "cadre": {
+            "type": ["string", "null"],
+            "enum": ["biais", "technique", "autre", null]
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+-c[0-9]{3,}$"
+            }
+          },
+          "enonces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["claimId", "texte", "marque"],
+              "properties": {
+                "claimId": {
+                  "type": "string",
+                  "pattern": "^[0-9]+-c[0-9]{3,}$"
+                },
+                "texte": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "marque": {
+                  "type": "string",
+                  "enum": ["FAIT", "CADRE", "OPINION", "CONSIGNE", "BIOGRAPHIE"]
+                }
+              }
+            }
+          },
+          "alias": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "ancres": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["debutMs", "finMs"],
+              "properties": {
+                "debutMs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "finMs": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "referenceMinutee": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["claimId", "debutMs"],
+            "properties": {
+              "claimId": {
+                "type": "string",
+                "pattern": "^[0-9]+-c[0-9]{3,}$"
+              },
+              "debutMs": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "relations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "cible", "statut"],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": ["prerequis", "precise", "contredit", "remplace"]
+                },
+                "cible": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "statut": {
+                  "type": "string",
+                  "enum": ["candidat"]
+                }
+              }
+            }
+          },
+          "statut": {
+            "type": "string",
+            "enum": ["active", "retenue", "retiree"]
+          }
+        }
+      }
+    },
+    "ecartes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claimId", "raison"],
+        "properties": {
+          "claimId": {
+            "type": "string",
+            "pattern": "^[0-9]+-c[0-9]{3,}$"
+          },
+          "raison": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

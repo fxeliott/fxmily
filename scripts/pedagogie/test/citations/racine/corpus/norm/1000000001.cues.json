@@ -1,0 +1,61 @@
+{
+  "cues": [
+    {
+      "i": 0,
+      "debutMs": 0,
+      "finMs": 4000,
+      "texte": "Bonjour à tous, aujourd'hui on parle de la lecture du marché."
+    },
+    {
+      "i": 1,
+      "debutMs": 4000,
+      "finMs": 9000,
+      "texte": "Le marché avance comme une vague, il pousse puis il se repose."
+    },
+    {
+      "i": 2,
+      "debutMs": 9000,
+      "finMs": 15000,
+      "texte": "Une vague qui pousse fort laisse une trace sur le graphique."
+    },
+    {
+      "i": 3,
+      "debutMs": 15000,
+      "finMs": 21000,
+      "texte": "On regarde toujours qui gagne entre la foule qui achète et la foule qui vend."
+    },
+    {
+      "i": 4,
+      "debutMs": 21000,
+      "finMs": 28000,
+      "texte": "Quand la foule qui vend recule, le prix remonte doucement."
+    },
+    {
+      "i": 5,
+      "debutMs": 60000,
+      "finMs": 66000,
+      "texte": "Passons maintenant au carnet de bord du trader."
+    },
+    {
+      "i": 6,
+      "debutMs": 66000,
+      "finMs": 72000,
+      "texte": "Le carnet de bord se remplit après chaque séance, jamais pendant."
+    },
+    {
+      "i": 7,
+      "debutMs": 72000,
+      "finMs": 80000,
+      "texte": "On y note le processus suivi, pas le gain ni la perte."
+    },
+    {
+      "i": 8,
+      "debutMs": 80000,
+      "finMs": 90000,
+      "texte": "Relire son carnet le dimanche aide à voir ses habitudes."
+    }
+  ],
+  "origine": "asr-local",
+  "produitPar": "fixture fictive",
+  "videoId": "1000000001"
+}

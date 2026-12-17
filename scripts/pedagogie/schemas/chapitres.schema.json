@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "chapitres/<id>.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["videoId", "patron", "produitPar", "chapitres"],
+  "properties": {
+    "videoId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "patron": {
+      "type": "string",
+      "enum": ["chapitreur"]
+    },
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chapitres": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "cueDebut",
+          "cueFin",
+          "debutMs",
+          "finMs",
+          "titre",
+          "gestes",
+          "couche",
+          "notions",
+          "claimIds"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "cueDebut": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cueFin": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "debutMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "titre": {
+            "type": "string",
+            "minLength": 1
+          },
+          "gestes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "couche": {
+            "type": "string",
+            "enum": [
+              "enseignable",
+              "contextuel-jete",
+              "correction-en-direct-avant",
+              "correction-en-direct-apres"
+            ]
+          },
+          "notions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          "claimIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+-c[0-9]{3,}$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

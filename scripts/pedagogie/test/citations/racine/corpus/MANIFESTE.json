@@ -1,0 +1,79 @@
+{
+  "ids": {
+    "1000000001": {
+      "alias": null,
+      "dureeSec": 90,
+      "lexical": [
+        {
+          "fichier": "corpus/sources/1000000001.txt",
+          "origine": "whisper-eliott",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "brut": {
+            "fichier": "sources/1000000001.brut.txt",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      ],
+      "module": "comprehension-de-marche",
+      "pistes": [
+        {
+          "fichier": "corpus/vtt/1000000001.vtt",
+          "langueMesuree": "fr",
+          "nbCues": 6,
+          "origine": "vimeo-fr-x-autogen",
+          "role": "temoin",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "brut": {
+            "fichier": "vimeo/1000000001.fr-x-autogen.vtt",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "fichier": "corpus/norm/1000000001.cues.json",
+          "langueMesuree": "fr",
+          "nbCues": 9,
+          "origine": "asr-local",
+          "role": "reference",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "rendu": null,
+      "role": "principale",
+      "servi": true,
+      "zonesCassees": [
+        {
+          "debutMs": 60000,
+          "finMs": 90000,
+          "origine": "vimeo-fr-x-autogen"
+        }
+      ],
+      "asr": {
+        "fichier": "1000000001.asr.json",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "1000000002": {
+      "alias": null,
+      "dureeSec": 30,
+      "lexical": [],
+      "module": null,
+      "pistes": [
+        {
+          "fichier": "corpus/norm/absent.cues.json",
+          "langueMesuree": "fr",
+          "nbCues": 0,
+          "origine": "asr-local",
+          "role": "reference",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "rendu": null,
+      "role": "archive",
+      "servi": false,
+      "zonesCassees": [],
+      "asr": null
+    }
+  },
+  "produitPar": "fixture fictive",
+  "abri": "/abri-fictif"
+}

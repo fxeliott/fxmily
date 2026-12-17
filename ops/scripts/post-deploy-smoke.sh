@@ -98,6 +98,30 @@ echo "$HEADERS" | grep -qi 'x-frame-options' && ok "X-Frame-Options present" || 
 echo "$HEADERS" | grep -qi 'x-content-type-options' && ok "X-Content-Type-Options present" || ko "X-Content-Type-Options missing"
 echo "$HEADERS" | grep -qi 'content-security-policy' && ok "CSP present" || ko "CSP missing"
 
+# Step F1 — formation, no account. The proxy sends an anonymous visitor to the
+# sign-in page (auth.config.ts `authorized` → pages.signIn), whatever the
+# formation's opening state: a redirect to /login, never a page, never a 5xx.
+# `|| true`: a timeout prints 000 and reports here instead of aborting the run.
+RES=$(curl -s -o /dev/null --max-time 10 -w '%{http_code} %{redirect_url}' "$APP_URL/formation" || true)
+HTTP="${RES%% *}"
+LOC="${RES#* }"
+if [[ "$HTTP" =~ ^30[1278]$ && "$LOC" =~ ^https?://[^/]+/login([?#]|$) ]]; then
+  ok "GET /formation (no session) → $HTTP to /login"
+else
+  ko "GET /formation (no session) → $HTTP ${LOC:-no redirect} (expected a redirect to /login)"
+fi
+
+# Step F2 — course images, no account, invented key. `/api` is outside the
+# proxy: the route itself answers 401 without a session (404 to a member the
+# formation is closed to, the same 404 as an unknown key). 200 would serve a
+# course image to anyone; 5xx is a broken route.
+HTTP=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' \
+  "$APP_URL/api/media-pedagogie/controle-fumee/cle-inventee-0000.webp" || true)
+case "$HTTP" in
+  401 | 403 | 404) ok "GET /api/media-pedagogie/<invented key> → $HTTP" ;;
+  *) ko "GET /api/media-pedagogie/<invented key> → $HTTP (expected 401, 403 or 404)" ;;
+esac
+
 echo "─────────────────────────"
 echo "Pass: $pass  Fail: $fail"
 

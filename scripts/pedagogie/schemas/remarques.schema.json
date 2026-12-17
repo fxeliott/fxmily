@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "banques/remarques-eliott.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["remarques"],
+  "properties": {
+    "remarques": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "claimId", "videoId", "debutMs", "texte"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "claimId": {
+            "type": "string",
+            "pattern": "^[0-9]+-c[0-9]{3,}$"
+          },
+          "videoId": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "debutMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "texte": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

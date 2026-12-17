@@ -71,7 +71,7 @@ let syntheticCallerSeq = 0;
  * vit dans le serveur. Contre un serveur de longue durée (le cas en local :
  * un `next start` gardé ouvert entre deux séries), le 1er login du 11ᵉ run
  * réutilise `10.0.0.1` pour la 11ᵉ fois et se fait refuser — un échec qui
- * ressemble à un bug du produit et n'en est pas. Mesuré le 2026-07-31 : c'est
+ * ressemble à un bug du produit et n'en est pas. Mesuré : c'est
  * ainsi que le spec du harnais a rougi sur un login pourtant légitime.
  *
  * En CI le serveur est neuf à chaque job, donc le problème ne s'y voyait pas —
@@ -112,7 +112,7 @@ async function requestWithRetry<T>(label: string, fn: () => Promise<T>, attempts
       // le test (dépassement de budget, le plus souvent). Réessayer ajoute une
       // seconde d'attente ET, pire, coiffe la vraie cause — « Test timeout of
       // 60000ms exceeded » — d'un message d'échec réseau qui envoie chercher
-      // au mauvais endroit. Vu en CI le 2026-07-31.
+      // au mauvais endroit. Vu en CI.
       if (/has been closed/.test(String(err))) break;
       if (attempt < attempts) {
         await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
@@ -150,7 +150,7 @@ export async function loginAs(
   email: string,
   password: string,
 ): Promise<LoginResult> {
-  // V1.9 hygiène 2026-05-15 — root cause of smoke-tour-j6 e2e.yml first-run
+  // V1.9 hygiène — root cause of smoke-tour-j6 e2e.yml first-run
   // failure : `page.context().pages()[0]?.url()` returns `'about:blank'`
   // (truthy string) when the browser context is fresh, so the
   // `?? 'http://localhost:3000'` fallback is bypassed. `new URL('about:blank').origin`
@@ -176,7 +176,7 @@ export async function loginAs(
   // à apprendre dans ce cas, et il n'est fait que lorsqu'il peut servir.
   //
   // Ce n'est pas une économie de confort : `smoke-tour-j6` a explosé son
-  // budget de 60 s en CI le 2026-07-31, et un aller-retour de plus sur un test
+  // budget de 60 s en CI, et un aller-retour de plus sur un test
   // déjà au bord n'a pas sa place quand il ne prouve rien.
   const jarHadSession = (await request.storageState()).cookies.some((c) =>
     isSessionCookieName(c.name),
@@ -235,7 +235,7 @@ export async function loginAs(
   // erreur — et la requête suivie fait tourner le JWT, donc **la valeur du
   // cookie CHANGE**. Un contrôle sur l'URL ne voit rien ; un contrôle sur
   // « la valeur a-t-elle changé ? » ne voit rien non plus. Les deux étaient
-  // des filets à trous, et c'est le runtime qui l'a dit, pas une relecture.
+  // des filets à trous, et c'est le runtime qui l'a dit.
   //
   // Quand ce contrôle a lieu, il passe AVANT celui de l'URL, et l'ordre est
   // délibéré : l'URL finale appartient à l'APPLICATION (ce sont ses

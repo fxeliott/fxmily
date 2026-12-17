@@ -11,9 +11,10 @@ import { BASE_URL, SESSION_COOKIE } from './config.js';
 /**
  * Log a member in. Returns the session-cookie value string, or null on failure.
  * Call from setup() to build a token pool shared across VUs.
+ * `headers`: sent with both requests; S5 gives each VU its own X-Forwarded-For (see s5-formation-apres-reunion.js).
  */
-export function login(email, password, baseUrl = BASE_URL) {
-  const csrfRes = http.get(`${baseUrl}/api/auth/csrf`, { tags: { name: 'auth_csrf' } });
+export function login(email, password, baseUrl = BASE_URL, headers = {}) {
+  const csrfRes = http.get(`${baseUrl}/api/auth/csrf`, { headers, tags: { name: 'auth_csrf' } });
   if (csrfRes.status !== 200) return null;
   const csrfToken = csrfRes.json('csrfToken');
   if (!csrfToken) return null;
@@ -23,7 +24,7 @@ export function login(email, password, baseUrl = BASE_URL) {
   http.post(
     `${baseUrl}/api/auth/callback/credentials`,
     { csrfToken, email, password, callbackUrl: baseUrl, json: 'true' },
-    { redirects: 0, tags: { name: 'auth_callback' } },
+    { headers, redirects: 0, tags: { name: 'auth_callback' } },
   );
 
   const cookies = http.cookieJar().cookiesForURL(baseUrl);

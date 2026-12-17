@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "verdicts/<id>.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["videoId", "produitPar", "contreEpreuve", "verdicts"],
+  "properties": {
+    "videoId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contreEpreuve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["semes", "rejetes", "familles"],
+      "properties": {
+        "semes": {
+          "type": "integer",
+          "enum": [5]
+        },
+        "rejetes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "familles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "negation": {
+              "type": "string",
+              "enum": ["rejete", "accepte", "absente"]
+            },
+            "chiffre": {
+              "type": "string",
+              "enum": ["rejete", "accepte", "absente"]
+            },
+            "entite": {
+              "type": "string",
+              "enum": ["rejete", "accepte", "absente"]
+            },
+            "ajout": {
+              "type": "string",
+              "enum": ["rejete", "accepte", "absente"]
+            },
+            "direction": {
+              "type": "string",
+              "enum": ["rejete", "accepte", "absente"]
+            }
+          }
+        }
+      }
+    },
+    "verdicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claimId", "A", "B", "final", "couche"],
+        "properties": {
+          "claimId": {
+            "type": "string",
+            "pattern": "^[0-9]+-c[0-9]{3,}$"
+          },
+          "A": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["verdict", "raisons"],
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": ["SOUTENU", "DIVERGENT"]
+              },
+              "raisons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "B": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["verdict", "preuve", "motif"],
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": ["SOUTENU", "DIVERGENT", "INCERTAIN"]
+              },
+              "preuve": {
+                "type": "string"
+              },
+              "motif": {
+                "type": "string"
+              }
+            }
+          },
+          "final": {
+            "type": "string",
+            "enum": ["SOUTENU", "DIVERGENT", "INCERTAIN"]
+          },
+          "couche": {
+            "type": ["string", "null"],
+            "enum": [
+              "enseignable",
+              "contextuel-jete",
+              "correction-en-direct-avant",
+              "correction-en-direct-apres",
+              null
+            ]
+          }
+        }
+      }
+    }
+  }
+}

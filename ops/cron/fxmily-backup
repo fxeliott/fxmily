@@ -9,9 +9,20 @@
 #   - encrypt fail  → exit 2, leaves un-encrypted dump on disk for ops
 #   - upload fail   → exit 3, encrypted dump preserved locally (R2 retry
 #                     by hand or wait for the next 02:30 cycle)
+#   - retention     → exit 5 (step 4a): the listing holds no dump or an
+#                     unreadable date, or the oldest dump is older than
+#                     BACKUP_REMOTE_MAX_AGE_DAYS (default 32). Local rotation
+#                     already ran; no heartbeat, no ping.
+#   - unmeasured    → exit 6, at the very end: the bucket could not be LISTED
+#                     (the key lacks the list right?). The dump was uploaded, so
+#                     the heartbeat and the ping are kept; the log line says
+#                     "remote retention NOT MEASURED". After a deploy of this
+#                     version, one forced run with its log read tells 0 from 6.
 #
 # Local retention : 7 days (`-mtime +7 -delete`).
-# Remote retention : 30 days (R2 lifecycle policy applied bucket-side).
+# Remote retention : a 30-day R2 lifecycle rule is SET bucket-side. It is
+# not taken on trust: step 4a lists the bucket after each upload, logs the
+# age of the oldest dump and fails past 32 days.
 
 set -euo pipefail
 
@@ -25,7 +36,7 @@ DUMP_FILE="${BACKUP_DIR}/fxmily-${TS}.sql.gz"
 ENCRYPTED_FILE="${DUMP_FILE}.gpg"
 
 # Version travels in the app heartbeat (step 4b) for fleet drift visibility.
-SCRIPT_VERSION="1.1.0"
+SCRIPT_VERSION="1.2.0"
 SCRIPT_START_SECS=$(date +%s)
 
 mkdir -p "$BACKUP_DIR"
@@ -33,6 +44,56 @@ mkdir -p "$(dirname "$CRON_LOG")"
 
 ts() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
 log() { echo "[$(ts)] [fxmily-backup] $*" >> "$CRON_LOG"; }
+
+# >>> remote-retention-verdict (sliced and executed by fxmily-backup.age.test.sh)
+# Judges an `aws s3 ls s3://<bucket>/` listing read on stdin. Only the pg dumps
+# this script uploads count (fxmily-YYYYMMDD-HHMM.sql.gz.gpg at the bucket
+# root); `PRE uploads/` lines and any other object are ignored. Prints ONE line,
+# `PASS oldest=<n>d copies=<k> limit=<max>d` or `FAIL <reason>`, and returns 0
+# on PASS, 1 on FAIL. Fails closed: an empty listing (the dump just uploaded
+# must be in it), a dump line whose date cannot be read, or a bad argument is
+# a FAIL, never a silent pass. The listing prints LastModified in the host's
+# local time and `date -d` reads it in the same zone. Age = whole days.
+# $1 = now (epoch seconds), $2 = max age in days.
+REMOTE_MAX_AGE_DAYS="${BACKUP_REMOTE_MAX_AGE_DAYS:-32}"
+remote_retention_verdict() {
+  local now="$1" max="$2" line name stamp epoch age oldest=0 copies=0
+  local name_re='^fxmily-[0-9]{8}-[0-9]{4}[.]sql[.]gz[.]gpg$'
+  local line_re='^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) +[0-9]+ +fxmily-'
+  # No leading zero: bash reads 08 as base 8, the comparison errors out and
+  # would let any age pass.
+  local max_re='^(0|[1-9][0-9]*)$'
+  if [[ ! "$now" =~ ^[0-9]+$ || ! "$max" =~ $max_re ]]; then
+    echo "FAIL bad arguments (now=<$now> limit=<$max>)"
+    return 1
+  fi
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    name="${line##* }"
+    [[ "$name" =~ $name_re ]] || continue
+    if [[ ! "$line" =~ $line_re ]]; then
+      echo "FAIL unreadable listing line for ${name}"
+      return 1
+    fi
+    stamp="${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+    if ! epoch="$(date -d "$stamp" +%s 2>/dev/null)" || [[ ! "$epoch" =~ ^[0-9]+$ ]]; then
+      echo "FAIL unreadable date <${stamp}> for ${name}"
+      return 1
+    fi
+    age=$(( (now - epoch) / 86400 ))
+    if (( age > oldest )); then oldest=$age; fi
+    copies=$((copies + 1))
+  done
+  if (( copies == 0 )); then
+    echo "FAIL no dump listed in the bucket (the dump just uploaded should be there)"
+    return 1
+  fi
+  if (( oldest > max )); then
+    echo "FAIL oldest dump is ${oldest} days old, limit ${max}d: the lifecycle rule is not purging"
+    return 1
+  fi
+  echo "PASS oldest=${oldest}d copies=${copies} limit=${max}d"
+}
+# <<< remote-retention-verdict
 
 log "starting → $DUMP_FILE"
 
@@ -126,9 +187,37 @@ else
 fi
 
 # ---- 4. Local retention ----------------------------------------------------
-# 7 days local. Older files were already on R2 (30-day lifecycle there).
+# 7 days local. Older files were already on R2 (30-day lifecycle there,
+# measured by step 4a).
 find "$BACKUP_DIR" -name 'fxmily-*.sql.gz.gpg' -mtime +7 -delete
 log "rotation OK (kept 7 days local)"
+
+# >>> step-4a remote-retention (sliced and executed by fxmily-backup.age.test.sh)
+# ---- 4a. Remote retention, measured (only when this run uploaded) ----------
+# The lifecycle rule is a bucket-side setting nobody re-reads, so its effect is
+# read instead: list the bucket root, log the age of the oldest dump, and past
+# REMOTE_MAX_AGE_DAYS (32 = the 30-day rule + 2 days for its own purge lag)
+# fail like every other step: exit 5 BEFORE the heartbeat and the ping, so the
+# missing ping is the alarm. Placed after the local rotation on purpose: a
+# retention alarm must not also stop the 7-day local cleanup on a 40 GB disk.
+# A listing REFUSED is not a too-old copy: the dump above is off-site, only the
+# measure is missing (the key may lack the list right). It keeps the heartbeat
+# and the ping, and the run ends with its own code 6 (final-exit block).
+RETENTION_UNMEASURED=0
+if [[ "$OFFSITE_OK" == "1" ]]; then
+  if ! remote_listing="$(aws s3 ls "s3://${R2_BUCKET}/" \
+      --endpoint-url "$R2_ENDPOINT" \
+      --profile fxmily-backup)"; then
+    RETENTION_UNMEASURED=1
+    log "WARNING remote retention NOT MEASURED: could not list s3://${R2_BUCKET}/ (list right of the fxmily-backup key?) ; dump uploaded, heartbeat and ping kept, exit 6 at the end"
+  elif ! retention="$(remote_retention_verdict "$(date +%s)" "$REMOTE_MAX_AGE_DAYS" <<<"$remote_listing")"; then
+    log "FAIL remote retention: ${retention} ; no heartbeat, no ping"
+    exit 5
+  else
+    log "remote retention OK: ${retention}"
+  fi
+fi
+# <<< step-4a remote-retention
 
 # ---- 4b. App heartbeat (best-effort) ---------------------------------------
 # POST a counts-only heartbeat to the app AFTER the offsite upload + rotation,
@@ -196,4 +285,10 @@ if [[ -n "$PING_URL" ]]; then
   fi
 fi
 
+# >>> final-exit (sliced and executed by fxmily-backup.age.test.sh)
+if [[ "$RETENTION_UNMEASURED" == "1" ]]; then
+  log "done, but remote retention NOT MEASURED (bucket listing refused) ; exit 6"
+  exit 6
+fi
 log "done"
+# <<< final-exit

@@ -42,6 +42,24 @@ export const S4 = {
   memberVus: Number(__ENV.S4_MEMBER_VUS || 50),
   loginPool: Number(__ENV.S4_POOL || 50),
 };
+// S5 — the formation after the meeting. The card and the captured sends are
+// read off the rehearsal's own build (README § S5); neither has a default.
+export const S5 = {
+  vus: Number(__ENV.S5_VUS || 150),
+  ramp: __ENV.S5_RAMP || '10m',
+  hold: __ENV.S5_HOLD || '2m',
+  // First seeded member of the run: a member who already chose the tracking is
+  // never new again, so a second run on the same base starts further (e.g. S5_OFFSET=150).
+  offset: Number(__ENV.S5_OFFSET || 0),
+  carte: __ENV.S5_CARTE || '',
+  // ABSOLUTE path of the captured sends (JSON, gitignored .results/): texte_libre, video, production, in the order a
+  // new member makes them, each with its page, its Next-Action, its body, and optionally its Next-Router-State-Tree.
+  etapesFichier: __ENV.S5_ETAPES || '',
+  // The fixed draw of who accepts the tracking and who refuses it (half each), and of the trace keys.
+  graine: Number(__ENV.S5_GRAINE || 20261205),
+  // Seconds between two reading rounds after the path: 1 = the capacity margin ; about 20 = a member who reads.
+  pause: Number(__ENV.S5_PAUSE || 1),
+};
 
 // ---- shared thresholds ------------------------------------------------------
 // p95 < 800ms on member-facing reads, < 1% failed (any 4xx/5xx counts as failed

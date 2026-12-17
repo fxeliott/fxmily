@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "banques/cas/<slug>.json : la reserve de questions de cas, posees par les seules revisions",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "notionId",
+          "claimId",
+          "forme",
+          "enonce",
+          "options",
+          "reponse",
+          "explication",
+          "ancre",
+          "abstention",
+          "difficulte",
+          "pieges"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notionId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "claimId": {
+            "type": ["string", "null"]
+          },
+          "forme": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enonce": {
+            "type": "string",
+            "minLength": 1
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "reponse": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "explication": {
+            "type": ["string", "null"]
+          },
+          "ancre": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["videoId", "debutMs"],
+            "properties": {
+              "videoId": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "debutMs": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "abstention": {
+            "type": "boolean"
+          },
+          "image": {
+            "type": "string",
+            "pattern": "^[0-9]{6,12}_[0-9]{1,4}$"
+          },
+          "imageFacultative": {
+            "type": "boolean"
+          },
+          "difficulte": {
+            "type": "integer",
+            "enum": [1, 2, 3]
+          },
+          "pieges": {
+            "type": "array",
+            "items": {
+              "type": ["string", "null"],
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

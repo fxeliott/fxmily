@@ -20,6 +20,12 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['node_modules', '.next', 'src/generated', 'tests/e2e/**'],
     /**
+     * The default, 5 s, is also what the heaviest renders take on a slow CI
+     * runner with coverage on: the same test took 3.8 s on one and 5.07 s on
+     * the next. The limit is there to end a test that hangs, not to time one.
+     */
+    testTimeout: 20_000,
+    /**
      * Stub env vars so any module that transitively imports `@/lib/env` does
      * not crash Zod validation at module-load time. The unit tests in this
      * suite never actually open a Postgres connection — Prisma clients are

@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["videoId", "verificateur", "verdicts"],
+  "properties": {
+    "videoId": {
+      "type": "string"
+    },
+    "verificateur": {
+      "type": "string",
+      "enum": ["B"]
+    },
+    "verdicts": {
+      "description": "Une entree par claimId recu, aucun autre.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claimId", "verdict", "preuve", "motif"],
+        "properties": {
+          "claimId": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": ["SOUTENU", "DIVERGENT", "INCERTAIN"]
+          },
+          "preuve": {
+            "description": "Passage exact des cues lus, 60 mots au plus, ou : absent de la source lue.",
+            "type": "string"
+          },
+          "motif": {
+            "description": "Une phrase : pourquoi ce verdict.",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

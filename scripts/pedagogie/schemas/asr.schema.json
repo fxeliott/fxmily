@@ -1,0 +1,121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "corpus/norm/<id>.asr.json (sortie de asr-local.py)",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs ; R1-m5 (2026-09-25) : exige tout ce que asr-local.py ecrit toujours (snapshot, resegment, sha256Entree, sha256Termes car --termes est toujours passe en U4, device, computeType), modele epingle large-v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "produitPar",
+    "modele",
+    "parametres",
+    "langueDetectee",
+    "dureeMs",
+    "cues",
+    "mots",
+    "snapshot",
+    "resegment",
+    "sha256Entree",
+    "sha256Termes",
+    "device",
+    "computeType"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "modele": {
+      "type": "string",
+      "enum": ["large-v3"]
+    },
+    "device": {
+      "type": "string",
+      "minLength": 1
+    },
+    "computeType": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parametres": {
+      "type": "object"
+    },
+    "langueDetectee": {
+      "type": ["string", "null"]
+    },
+    "dureeMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["i", "debutMs", "finMs", "texte"],
+        "properties": {
+          "i": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "debutMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "texte": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "mots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["w", "debutMs", "finMs", "p"],
+        "properties": {
+          "w": {
+            "type": "string"
+          },
+          "debutMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "p": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "snapshot": {
+      "type": "string",
+      "minLength": 1
+    },
+    "resegment": {
+      "type": "boolean",
+      "enum": [true]
+    },
+    "sha256Entree": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sha256Termes": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

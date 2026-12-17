@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "attendus.schema.json",
+  "title": "Attendus prives d'une question libre (suite v3, L1b etape 9)",
+  "$comment": "Contrat : L1B-DECISION Q5, REGLES §8 ter (Questions libres). Fichier attendus/<module>/<id>.json, cle <module>.<id> (celle de la question), charge par chargeur.mjs, lu par apps/web/src/lib/pedagogie/attendus.ts, jamais projete au membre. Ferme : aucune cle hors liste, aucun champ adresse au modele, longueurs bornees ; ni exemple note, ni poids, ni total, ni reponse modele en prose. Ecrit dans les treize mots-cles de lib/schema.mjs (audit Y3 n.4) ; ce qu'ils ne savent pas dire (deux a quatre criteres, un identifiant une seule fois, le critere de l'erreur typique porte par l'attendu, la minute dans une video servie du module et avant sa fin, nulle seulement sans video) est juge par le chargeur, chacun avec son motif. Un critere dit l'idee, jamais un mot exige, et aucun ne juge la forme ; un identifiant c1 a c4 n'est jamais renumerote.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enonceSha256", "criteres", "erreurTypique"],
+  "properties": {
+    "enonceSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "criteres": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "idee", "etats", "pointeur"],
+        "properties": {
+          "id": { "enum": ["c1", "c2", "c3", "c4"] },
+          "idee": { "type": "string", "maxLength": 300, "pattern": "\\S" },
+          "etats": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["present", "absent"],
+            "properties": {
+              "present": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+              "partiel": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+              "absent": { "type": "string", "maxLength": 400, "pattern": "\\S" }
+            }
+          },
+          "pointeur": {
+            "type": ["string", "null"],
+            "pattern": "^vimeo:[0-9]+ [0-9]{2}:[0-5][0-9]:[0-5][0-9]$"
+          }
+        }
+      }
+    },
+    "erreurTypique": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["critere", "descripteur"],
+      "properties": {
+        "critere": { "enum": ["c1", "c2", "c3", "c4"] },
+        "descripteur": { "type": "string", "maxLength": 400, "pattern": "\\S" }
+      }
+    }
+  }
+}

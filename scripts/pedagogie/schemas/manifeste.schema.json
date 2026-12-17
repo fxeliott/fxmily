@@ -1,0 +1,246 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "corpus/MANIFESTE.json",
+  "$comment": "contract: the generators section of the rules ; a closed subset of lib/schema.mjs, if/then/else included. The raw files (renders, raw Vimeo tracks, raw transcripts, speech recognition outputs) stay in the local shelter, never in the content repository ; every path of a raw file is relative to the shelter and carries its sha256. A file field is a relative path (never a drive letter, a leading slash or a .. segment). brut is required on each lexical entry and optional on the tracks (the reference has none): pipeline.mjs --abri answers ABRI-ABSENT for a witness track without it. This schema holds role and origine by its if/then/else (role reference = origine asr-local ; any other role = origine vimeo-*) ; verifier-citations.mjs holds the rest, a blind failure otherwise: a witness whose origine differs from the reference, whose brut.fichier differs from it and sits outside asr/, whose normalised cues differ, and whose share of 5-grams of words present in the reference is under 0.97 ; the same rule for lexical[]. Every fixture must satisfy it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["produitPar", "abri", "ids"],
+  "properties": {
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "abri": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([A-Za-z]:[\\\\/]|/)",
+      "description": "chemin local absolu du dossier des bruts, hors de tout depot"
+    },
+    "ids": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "module",
+          "servi",
+          "alias",
+          "dureeSec",
+          "rendu",
+          "asr",
+          "pistes",
+          "lexical",
+          "zonesCassees"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["principale", "satellite", "alias", "archive"]
+          },
+          "module": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "servi": {
+            "type": "boolean"
+          },
+          "alias": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9]+$"
+          },
+          "dureeSec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rendu": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["fichier", "octets", "dureeFfprobeMs", "hauteur", "sha256"],
+            "properties": {
+              "fichier": {
+                "type": "string",
+                "minLength": 1,
+                "description": "relatif a abri",
+                "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!(.*[\\\\/])?\\.\\.([\\\\/]|$)).+$"
+              },
+              "octets": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dureeFfprobeMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "hauteur": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "asr": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["fichier", "sha256"],
+            "properties": {
+              "fichier": {
+                "type": "string",
+                "minLength": 1,
+                "description": "sortie ASR brute (<id>.asr.json), relative a abri",
+                "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!(.*[\\\\/])?\\.\\.([\\\\/]|$)).+$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "pistes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["role", "origine", "fichier", "nbCues", "langueMesuree", "sha256"],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": ["reference", "temoin"]
+                },
+                "origine": {
+                  "type": "string",
+                  "enum": ["asr-local", "vimeo-fr-x-autogen", "vimeo-en-x-autogen"]
+                },
+                "fichier": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!(.*[\\\\/])?\\.\\.([\\\\/]|$)).+$"
+                },
+                "nbCues": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "langueMesuree": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "cuesCasses": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "brut": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fichier", "sha256"],
+                  "properties": {
+                    "fichier": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "piste Vimeo brute, relative a abri",
+                      "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!(.*[\\\\/])?\\.\\.([\\\\/]|$)).+$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "if": {
+                "properties": {
+                  "role": {
+                    "enum": ["reference"]
+                  }
+                },
+                "required": ["role"]
+              },
+              "then": {
+                "properties": {
+                  "origine": {
+                    "enum": ["asr-local"]
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "origine": {
+                    "enum": ["vimeo-fr-x-autogen", "vimeo-en-x-autogen"]
+                  }
+                }
+              }
+            }
+          },
+          "lexical": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["origine", "fichier", "sha256", "brut"],
+              "properties": {
+                "origine": {
+                  "type": "string",
+                  "enum": ["whisper-eliott", "fathom"]
+                },
+                "fichier": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!(.*[\\\\/])?\\.\\.([\\\\/]|$)).+$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "brut": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fichier", "sha256"],
+                  "properties": {
+                    "fichier": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "transcript brut, relatif a abri",
+                      "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!(.*[\\\\/])?\\.\\.([\\\\/]|$)).+$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "zonesCassees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["debutMs", "finMs", "origine"],
+              "properties": {
+                "debutMs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "finMs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "origine": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

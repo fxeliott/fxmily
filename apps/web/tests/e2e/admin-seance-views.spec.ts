@@ -19,7 +19,7 @@
  * No new admin route/handler is introduced by scope 5: the badge is rendered
  * inside the already-gated `/admin/seances` Server Component and its data comes
  * from the existing `listSeancesForAdmin` loader. This spec is therefore the
- * counter-proof mandated by the task (a member view → "1/N" in the admin
+ * counter-proof (a member view → "1/N" in the admin
  * column), with the member-refusal assertion kept for defense in depth.
  *
  * Determinism (canon J-C3): no `networkidle`; every assertion is gated on an

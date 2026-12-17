@@ -1,0 +1,30 @@
+{
+  "produitPar": "fixture fictive",
+  "abri": "/abri-fictif",
+  "ids": {
+    "1000000001": {
+      "role": "principale",
+      "module": "comprehension-de-marche",
+      "servi": true,
+      "alias": null,
+      "dureeSec": 180,
+      "rendu": null,
+      "asr": null,
+      "pistes": [],
+      "lexical": [],
+      "zonesCassees": []
+    },
+    "1000000002": {
+      "role": "principale",
+      "module": "prop-firms",
+      "servi": true,
+      "alias": null,
+      "dureeSec": 60,
+      "rendu": null,
+      "asr": null,
+      "pistes": [],
+      "lexical": [],
+      "zonesCassees": []
+    }
+  }
+}

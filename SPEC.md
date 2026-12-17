@@ -1669,3 +1669,22 @@ Carbone des 4 pipelines existants (weekly / monthly / calendar / onboarding §31
 ---
 
 **Fin du SPEC v1.10**
+
+---
+
+## 37. Delta pedagogie
+
+> Appendice du module pédagogie. Il ne réécrit aucune section : il pointe. Le texte de chaque amendement (ADR 0003) et le périmètre du module (ADR 0002) vivent dans les notes de travail du module, qui ne sont pas dans ce dépôt.
+
+| Point | Section de cette spécification | Ce qui change, en une ligne | Pointeur |
+|---|---|---|---|
+| D-1 | §2 (« au-delà du contenu pédagogique ») | le module pédagogique vit dans l'app, même base ; le contenu de formation vit dans un dépôt privé chargé en base | ADR 0003, D-1 |
+| D-2 | §13 (chatbot exclu de la V1) | l'exclusion du chat devient permanente pour le module : une IA accompagnante, jamais un chat | ADR 0003, D-2 |
+| D-3 | §14 (chatbot en V2, Claude API) | cette ligne de feuille de route ne s'applique pas au module : batch local, zéro dépense | ADR 0003, D-3 |
+| D-4 | §21.6 (suivi-formation #4, placeholder `/dashboard`) | la suite v3 est ce jalon ; le placeholder est remplacé par l'entrée du module au déploiement (phase 14) | ADR 0003, D-4 |
+| D-5 | §27 (QCM athlète, pas de bonne réponse) ; sous-numéro libre nommé §27.9 | le test de notion du module est un objet distinct, à réponse gelée, jamais certifiant, jamais agrégé au profil mental | ADR 0003, D-5 |
+| D-6 | §30 (contenu des réunions hors de l'app) | un replay sélectionné comme satellite pédagogique est un contenu archivé du coach servi dans le module ; §30 garde la présence aux réunions vivantes | ADR 0003, D-6 |
+| D-7 | §31.2 (anti Black-Hat borné au calendrier) | l'invariant est étendu au module pédagogie, liste fermée des mécaniques interdites | ADR 0003, D-7 |
+| D-8 | `apps/web/prisma/schema.prisma`, champ `formationFollowed` | la pédagogie n'écrit jamais ce champ ; règle gardée par un test anti-fuite (phase 04) | ADR 0003, D-8 |
+
+Aucune ligne des sections 1 à 36 n'est modifiée ni supprimée par cet appendice (prouvé par `git diff --numstat` sur le commit de la phase 01).

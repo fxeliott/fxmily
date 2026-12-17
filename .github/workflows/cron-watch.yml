@@ -39,9 +39,9 @@ permissions:
 # TWO JOBS, ON PURPOSE — they watch two different machines and must fail
 # separately.
 #
-# They used to be two steps of one job, and on 2026-08-03 that cost the alarm its
-# meaning: the bare apex had been answering CF 522 every hour since at least
-# 22:10 UTC the day before, so every run showed "failure" while the heartbeat
+# They used to be two steps of one job, and that cost the alarm its meaning: the
+# bare apex had been answering CF 522 every hour for a day, so every run showed
+# "failure" while the heartbeat
 # step inside it was printing `HTTP 200 / ✅ Heartbeat green`. A reader glancing
 # at the run list saw an unbroken column of red and learned nothing — and a real
 # worker outage arriving during that window would have been indistinguishable
@@ -83,7 +83,7 @@ jobs:
             exit 0
           fi
 
-          # ---- Self-heal pass (tour 12) --------------------------------------
+          # ---- Self-heal pass --------------------------------------
           # action slug (health report) -> cron route. ONLY detection-only,
           # idempotent routes: pure reads whose worst duplicate effect is a
           # repeated ADMIN nudge (or, for recompute-leaderboard, NOTHING member-

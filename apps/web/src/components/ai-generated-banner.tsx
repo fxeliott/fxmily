@@ -10,7 +10,7 @@ import { type ReactNode } from 'react';
  *   - https://artificialintelligenceact.eu/article/99/
  *
  * No official template is mandated by the AI Act ; the formulation below
- * was validated by Round 4 verifier subagent (2026-05-12) as a conservative
+ * was checked as a conservative
  * acceptable wording :
  *
  *   "Ce rapport est généré par une intelligence artificielle (Claude,

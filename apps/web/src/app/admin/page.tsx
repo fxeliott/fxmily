@@ -5,6 +5,7 @@ import {
   Clapperboard,
   ClipboardCheck,
   FileBarChart,
+  GraduationCap,
   HeartPulse,
   Inbox,
   Library,
@@ -140,6 +141,12 @@ export default async function AdminHubPage() {
           icon={NotebookPen}
           label="Réflexions"
           description="Le journal ABCD des membres, du plus récent au plus ancien. Lecture seule."
+        />
+        <HubCard
+          href="/admin/formation/reponses"
+          icon={GraduationCap}
+          label="Réponses de la formation"
+          description="Ce que les membres écrivent dans la formation. Lecture seule."
         />
         <HubCard
           href="/admin/cards"

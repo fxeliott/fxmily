@@ -341,6 +341,16 @@ async function ensureOfflineDocument() {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
+  // 0) A request made to outlive its page (`fetch(..., { keepalive: true })`: a trace of reading, a gesture of an
+  // exercise, an error report, sent as the member leaves a card by its plain link). Left to the network fallback,
+  // Chromium cancels it with the page and it never reaches the server: measured 2026-11-28 (Chromium 149, a page left
+  // by a link), 0 of 3 delivered under a worker of this shape, 3 of 3 without one ; WebKit 26.5 delivered all. Answered
+  // by the worker itself, whose life the pending `respondWith` extends past the page: 3 of 3 in both engines.
+  if (request.keepalive) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
   // 1) Immutable same-origin assets (GET only) → cache-first runtime cache.
   if (request.method === 'GET' && isImmutableAsset(new URL(request.url))) {
     event.respondWith(cacheFirstAsset(request));

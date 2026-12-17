@@ -13,6 +13,7 @@ import { MotionProvider } from '@/components/motion-provider';
 import { RouteFocusAnnouncer } from '@/components/route-focus-announcer';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AppShell } from '@/components/nav/app-shell';
+import { formationDeLaCoque, masquesDeLaCoque } from '@/components/pedagogie/formation-nav';
 import { LogExpressFab } from '@/components/track/log-express-fab';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { getSessionAvatar } from '@/lib/avatar/read-url';
@@ -136,7 +137,7 @@ export default async function RootLayout({
   // fermée, robots noindex). L'AppShell se retire de lui-même sur les routes
   // publiques / hors session (il rend alors uniquement `children`).
   const session = await auth();
-  // Avatar for the nav-shell chip (sidebar desktop + mobile drawer), resolvable
+  // Avatar for the nav-shell chip (desktop column + the Menu of the phone), resolvable
   // for ANY authenticated user — member OR admin — so the face shows next to the
   // first name immediately, independent of the nightly leaderboard snapshot.
   // `getSessionAvatar` is React.cache()-wrapped, so this is a single PK lookup
@@ -155,6 +156,13 @@ export default async function RootLayout({
           'Membre',
       }
     : null;
+
+  // Phase 06, decision 3 (L3-bis, MAJEUR 4) and B3 : the formation tab and its block exist only when
+  // the one access rule permits it ; for anyone else, the shell is unchanged. The decision lives in
+  // formationDeLaCoque(), which asks that rule alone with the session read above, never a second
+  // auth() (P7). For a member it reads the base : the switch row, then his facts once the formation
+  // left `fermee` ; the block streams in its own Suspense and never delays the shell.
+  const formation = await formationDeLaCoque(session);
 
   async function handleSignOut() {
     'use server';
@@ -177,9 +185,12 @@ export default async function RootLayout({
           straight to the main content, bypassing the global header/footer.
           `tabindex="-1"` on the target lets the link focus a non-interactive
           container without making it tab-stoppable in the regular flow.
+          Named for the sheet: under an open Menu of the phone the page it targets is hidden, and so is this link
+          (it would show over the Menu and lead nowhere).
         */}
           <a
             href="#main-content"
+            data-slot="evitement"
             className="absolute top-2 left-2 z-50 -translate-y-16 rounded-md bg-[var(--acc-btn)] px-3 py-2 text-[12px] font-semibold text-[var(--acc-fg)] shadow-[var(--sh-toast)] transition-transform focus:translate-y-0"
           >
             Aller au contenu principal
@@ -200,6 +211,7 @@ export default async function RootLayout({
               <AppShell
                 session={sessionLite}
                 signOutAction={handleSignOut}
+                formation={formation}
                 // Tour 10 — micro-objectif ouvert épinglé dans le chrome (membres
                 // uniquement : l'admin n'a pas de boucle de coaching). Suspense
                 // fallback null : le shell flush sans attendre la requête ; la
@@ -232,7 +244,7 @@ export default async function RootLayout({
                 </div>
               </AppShell>
             </MotionProvider>
-            <LogExpressFab />
+            <LogExpressFab masquesEnPlus={masquesDeLaCoque(formation)} />
             <LegalFooter />
           </TooltipProvider>
           {/*

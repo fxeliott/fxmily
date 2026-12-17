@@ -9,7 +9,8 @@
  *
  * Invariants (fail = exit 1):
  *   1. Versioned cache bucket present, and DIFFERENT from the legacy J9 name.
- *   2. Fetch handler only acts on top-level navigations (`mode === 'navigate'`).
+ *   2. Fetch handler only acts on top-level navigations (`mode === 'navigate'`), besides the immutable assets and the
+ *      requests made to outlive their page (`keepalive`, sent as they are: `check-sw.test.ts` runs that listener).
  *   3. `/offline` is pre-cached at install.
  *   4. Stale cache buckets are cleaned up at activate.
  *   5. The push + notificationclick handlers are still present (never regressed).

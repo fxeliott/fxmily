@@ -5,7 +5,7 @@ import { getOpenMicroObjective } from '@/lib/coaching/micro-objective';
 
 /**
  * MicroObjectivePillSlot — tour 10. Le micro-objectif OUVERT du membre, épinglé
- * dans le chrome de navigation (sidebar desktop + drawer mobile) : le « sur quoi
+ * dans le chrome de navigation (colonne desktop + Menu du téléphone) : le « sur quoi
  * je travaille en ce moment » reste visible sur TOUTES les pages, pas seulement
  * sur /dashboard et /objectifs. Cliquer mène à /objectifs (la boucle de suivi
  * « l'as-tu tenu ? » y vit déjà).

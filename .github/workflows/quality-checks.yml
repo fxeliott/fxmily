@@ -15,7 +15,7 @@ name: Quality Checks
 #     local-worker batch core (failure classifier, breaker, invoke wrapper).
 #     No network, no real `claude` (mock on PATH) — it was previously run only
 #     by hand on the operator's box, so a core regression reached the worker
-#     silently (2026-07-08).
+#     silently.
 #
 # All checks read files already in the checkout and have ZERO production
 # side-effect. That sentence used to end "(no install), so this job is fast",
@@ -52,6 +52,8 @@ on:
       - '.github/workflows/**'
       - 'scripts/check-no-absolute-dates-in-tests.mjs'
       - 'scripts/check-e2e-copy-sync.mjs'
+      # The pedagogy loader and its bench (step below).
+      - 'scripts/pedagogie/**'
       - '.github/workflows/quality-checks.yml'
   pull_request:
     branches: [main]
@@ -74,6 +76,8 @@ on:
       - '.github/workflows/**'
       - 'scripts/check-no-absolute-dates-in-tests.mjs'
       - 'scripts/check-e2e-copy-sync.mjs'
+      # The pedagogy loader and its bench (step below).
+      - 'scripts/pedagogie/**'
       - '.github/workflows/quality-checks.yml'
   workflow_dispatch:
 
@@ -133,6 +137,37 @@ jobs:
         # Proves a malformed config line fails LOUDLY and is never echoed: this
         # job's log is public, and sourcing prints the offending line verbatim.
         run: bash ops/worker/verify-worker-vps.envread.test.sh
+
+      - name: Backup remote-retention bench (oldest off-site copy past 32 days fails)
+        # Pure bash + GNU date; fictive `aws s3 ls` listings, fake aws, no network.
+        run: bash ops/cron/fxmily-backup.age.test.sh
+
+      - name: Restore drill formation bench (tables, triggers, enum values)
+        # Pure bash; simulated psql, fake docker and gpg first in PATH, temp dir only.
+        run: bash ops/cron/fxmily-restore-drill.formation.test.sh
+
+      - name: Pedagogy loader bench (empty bank, test-bank bounds, served count)
+        # Same gap as the two benches above: written and green by hand, run by no gate. node: modules
+        # only, fixtures in a temp dir, no database, no network; exits non-zero on any failed case.
+        run: node scripts/pedagogie/test/chargeur-statut.test.mjs
+
+      # ── B2 — the release chain benches (formation) ─────────────────────────
+      # Same gap again: four benches written with the scripts they judge, run by
+      # no gate until these lines. Pure bash, fakes first on PATH (docker, curl,
+      # sleep, sudo) or a throwaway git repo in a temp dir, no network, each with
+      # its own mutation controls; exit non-zero on any failed case.
+      - name: Formation gate bench (verdict vs image inputs)
+        run: bash ops/scripts/porte-formation.test.sh
+
+      - name: Host deploy bench (order, rollback target, exact Prisma CLI)
+        # CI is set here, so it also reads the REAL pnpm-lock.yaml once.
+        run: bash ops/scripts/deploy-on-host.test.sh
+
+      - name: Course load bench (verdict, journal, SQL, one transaction)
+        run: bash ops/scripts/charger-cours.test.sh
+
+      - name: Post-deploy smoke bench
+        run: bash ops/scripts/post-deploy-smoke.test.sh
 
       - name: Rollback drill (install / uninstall / refuse / reinstall)
         # Runs in a throwaway debian container, never against a real host. It is

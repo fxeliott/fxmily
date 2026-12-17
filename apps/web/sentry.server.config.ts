@@ -7,8 +7,10 @@
  */
 import * as Sentry from '@sentry/nextjs';
 
+import { scrubPrismaBreadcrumb, scrubPrismaErrors } from './src/lib/observability/prisma-scrub';
 import { hashUserId } from './src/lib/observability/user-scrub';
 import {
+  scrubRequestHeaders,
   stripSensitiveQueryParams,
   stripSensitiveUrlParams,
 } from './src/lib/observability/url-scrub';
@@ -24,7 +26,13 @@ if (dsn) {
     // in the event payload. The audit log row IS the canonical record;
     // Sentry only carries the stack + breadcrumbs.
     sendDefaultPii: false,
-    async beforeSend(event) {
+    // 9c-G2b: a breadcrumb that carries a Prisma error is rewritten before it is kept, for a
+    // transaction carries the breadcrumbs too, and beforeSend never sees a transaction.
+    beforeBreadcrumb: (breadcrumb) => scrubPrismaBreadcrumb(breadcrumb),
+    async beforeSend(event, hint) {
+      // 9c-G2b: a Prisma error keeps its type and code, whatever path brought it here (a report, a
+      // relay, a try forgotten, onRequestError of instrumentation.ts).
+      scrubPrismaErrors(event, hint);
       if (event.request) {
         delete event.request.cookies;
         // Body of a request can contain trade screenshots / check-in fields —
@@ -40,13 +48,6 @@ if (dsn) {
         if (typeof event.request.url === 'string') {
           event.request.url = stripSensitiveUrlParams(event.request.url);
         }
-        if (event.request.headers) {
-          for (const k of Object.keys(event.request.headers)) {
-            if (/^(cookie|authorization|x-cron-secret)$/i.test(k)) {
-              event.request.headers[k] = '[Filtered]';
-            }
-          }
-        }
       }
       if (event.user) {
         delete event.user.ip_address;
@@ -61,7 +62,9 @@ if (dsn) {
           event.user.id = hashed ?? '[Filtered]';
         }
       }
-      return event;
+      return scrubRequestHeaders(event);
     },
+    // Transactions never pass through beforeSend: the same header rule for them.
+    beforeSendTransaction: (event) => scrubRequestHeaders(event),
   });
 }

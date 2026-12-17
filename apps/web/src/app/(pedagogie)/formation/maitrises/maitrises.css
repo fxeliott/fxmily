@@ -1,0 +1,828 @@
+/*
+ * « Tes maîtrises » (the relief), its block on the entry and the gain of the moment. Tokens of the formation only
+ * (formation.css, `[data-formation]` and `.light [data-formation]`): a rule never holds a color, a duration or a curve
+ * of its own. The tokens below are the only declarations with values, each derived from the formation's tokens, so
+ * both themes and the increased contrast follow. Motion: the relief rises once on arrival with the expressive curve
+ * (one of its three screens), filled `backwards` only ; only where scripts run and motion is welcome, else all is still.
+ */
+
+/* Tokens of this sheet. The motion tokens come from formation.css only (one source of truth, read by mouvement.test.ts). */
+[data-formation] {
+  /* The line of a level and of the small relief of the entry (at least 3:1 on its ground). */
+  --fx-mt-ligne: color-mix(in srgb, var(--fx-t1) 50%, transparent);
+  /* The light of what is won: the halo of a point. */
+  --fx-mt-halo: color-mix(in srgb, var(--fx-bleu) 60%, transparent);
+  /* The ground of the relief: the black itself in dark, a white plate in light. */
+  --fx-mt-plaque: var(--fx-sol);
+  --fx-mt-plaque-ombre: none;
+  --fx-mt-plaque-pad: 0px;
+  /* The empty end of a mask (the light of a family melts into its ground). */
+  --fx-mt-fondu: transparent;
+}
+
+.light [data-formation] {
+  --fx-mt-ligne: color-mix(in srgb, var(--fx-t1) 52%, transparent);
+  --fx-mt-halo: color-mix(in srgb, var(--fx-bleu) 30%, transparent);
+  --fx-mt-plaque: var(--fx-matiere);
+  --fx-mt-plaque-ombre: var(--fx-carte-ombre);
+  --fx-mt-plaque-pad: 40px;
+}
+
+.fx-mt {
+  display: grid;
+  min-inline-size: 0;
+}
+
+/* The hero: his level, in words, large. */
+.fx-mt-heros {
+  display: grid;
+  min-inline-size: 0;
+  padding-block: 88px 80px;
+}
+
+[data-formation] .fx-mt-h1 {
+  margin: 0 0 48px;
+  color: var(--fx-t2);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+[data-formation] .fx-mt-surtitre {
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+[data-formation] .fx-mt-nom {
+  margin: 8px 0 0;
+  color: var(--fx-t1);
+  font-size: clamp(2.5rem, 6.4vw, 4.75rem);
+  font-weight: 650;
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+  overflow-wrap: anywhere;
+}
+
+[data-formation] .fx-mt-nom[data-atteint='non'] {
+  color: var(--fx-t2);
+}
+
+[data-formation] .fx-mt-preuve {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 20px 0 0;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+}
+
+.fx-mt-preuve .fx-mt-marque {
+  margin-block-start: 3px;
+}
+
+[data-formation] .fx-mt-prochaine,
+[data-formation] .fx-mt-sommet,
+[data-formation] .fx-mt-note {
+  max-inline-size: 620px;
+  margin: 12px 0 0;
+  color: var(--fx-t2);
+  line-height: 1.47;
+  overflow-wrap: anywhere;
+}
+
+[data-formation] .fx-mt-prochaine {
+  margin-block-start: 32px;
+}
+
+.fx-mt-prochaine strong {
+  color: var(--fx-t1);
+  font-weight: 600;
+}
+
+[data-formation] .fx-mt-sommet,
+[data-formation] .fx-mt-note {
+  font-size: 0.9375rem;
+}
+
+/* The marks: one vocabulary for levels, tiers and the legend ; the shape carries the state, never the color alone. */
+.fx-mt-marque {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.fx-mt-pt {
+  display: block;
+  border-radius: 50%;
+}
+
+.fx-mt-pt[data-etat='gagne'] {
+  inline-size: 13px;
+  block-size: 13px;
+  background: radial-gradient(circle, var(--fx-sur-remplir) 0 1.8px, var(--fx-bleu) 2.6px);
+  box-shadow: 0 0 14px 4px var(--fx-mt-halo);
+}
+
+.fx-mt-pt.fx-mt-pt-grand[data-etat='gagne'] {
+  inline-size: 17px;
+  block-size: 17px;
+  background: radial-gradient(circle, var(--fx-sur-remplir) 0 2.4px, var(--fx-bleu) 3.2px);
+  box-shadow: 0 0 24px 8px var(--fx-mt-halo);
+}
+
+.fx-mt-pt[data-etat='vise'] {
+  inline-size: 14px;
+  block-size: 14px;
+  border: 1.5px solid var(--fx-t1);
+  background: radial-gradient(circle, var(--fx-t1) 0 2px, var(--fx-mt-plaque) 2.5px);
+}
+
+.fx-mt-pt[data-etat='pas-encore'] {
+  inline-size: 10px;
+  block-size: 10px;
+  border: 1.5px solid var(--fx-t3);
+  background: var(--fx-mt-plaque);
+}
+
+.fx-mt-pt[data-etat='apres'] {
+  inline-size: 5px;
+  block-size: 5px;
+  background: var(--fx-t3);
+}
+
+/* The landscape: the horizon of the levels far, the relief of the families near. */
+.fx-mt-paysage {
+  display: grid;
+  gap: 88px;
+  min-inline-size: 0;
+  padding: var(--fx-mt-plaque-pad);
+  border-radius: 28px;
+  background: var(--fx-mt-plaque);
+  box-shadow: var(--fx-mt-plaque-ombre);
+}
+
+.fx-mt-section {
+  display: grid;
+  gap: 20px;
+  min-inline-size: 0;
+}
+
+[data-formation] .fx-mt-route {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fx-mt-route::before {
+  content: '';
+  position: absolute;
+  inset-inline: 8px 0;
+  inset-block-start: 7.5px;
+  block-size: 1px;
+  background: linear-gradient(90deg, var(--fx-mt-ligne) 0 40%, var(--fx-mt-plaque) 100%);
+}
+
+.fx-mt-route > li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-block-size: 44px;
+  padding-inline-end: 16px;
+}
+
+.fx-mt-route .fx-mt-marque {
+  position: relative;
+  z-index: 1;
+  margin-block-end: 14px;
+}
+
+.fx-mt-route-nom {
+  color: var(--fx-t1);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.fx-mt-route > li[data-etat='pas-encore'] .fx-mt-route-nom,
+.fx-mt-route > li[data-etat='apres'] .fx-mt-route-nom {
+  color: var(--fx-t2);
+  font-weight: 500;
+}
+
+.fx-mt-route-mots {
+  color: var(--fx-t2);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.fx-mt-route > li[data-etat='actuel'] .fx-mt-route-mots {
+  color: var(--fx-bleu-texte);
+  font-weight: 600;
+}
+
+/* The eight families: a name and its state, then the line of light, then the chevron. */
+.fx-mt-rl {
+  --fx-mt-col: 232px;
+  min-inline-size: 0;
+}
+
+.fx-mt-tete,
+.fx-mt-famille > summary {
+  display: grid;
+  grid-template-columns: var(--fx-mt-col) minmax(0, 1fr) 24px;
+  column-gap: 28px;
+}
+
+.fx-mt-tete-ligne {
+  position: relative;
+  grid-column: 2;
+  block-size: 60px;
+}
+
+.fx-mt-zone {
+  position: absolute;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fx-t2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fx-mt-zone::after {
+  content: '';
+  flex: 1;
+  block-size: 1px;
+  background: var(--fx-filet);
+}
+
+.fx-mt-tete-pal {
+  position: absolute;
+  inset-block-start: 30px;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  translate: -50% 0;
+  color: var(--fx-t2);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.fx-mt-tete-pal b {
+  color: var(--fx-t1);
+  font-weight: 600;
+}
+
+.fx-mt-tete-pal[data-loin='oui'] b {
+  color: var(--fx-t2);
+  font-weight: 500;
+}
+
+[data-formation] .fx-mt-familles,
+[data-formation] .fx-mt-objectifs,
+[data-formation] .fx-mt-paliers,
+[data-formation] .fx-mt-legende,
+[data-formation] .fx-mt-badges,
+[data-formation] .fx-mt-gains {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fx-mt-famille > summary {
+  align-items: end;
+  min-block-size: 64px;
+  border-radius: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fx-mt-famille > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fx-mt-famille > summary:focus-visible,
+.fx-mt-lien:focus-visible {
+  outline: 2px solid var(--fx-anneau);
+  outline-offset: 4px;
+}
+
+/* The space above a family's name lives here, not on the row : the line of light already holds the row at 64px, so a
+   row whose words fit keeps 64px, and one whose words run on two or three lines grows from the top with 16px above its
+   name (without it, such a row sat right under the one before, seen on the real page). */
+.fx-mt-qui {
+  display: grid;
+  gap: 1px;
+  min-inline-size: 0;
+  padding-block: 16px 5px;
+}
+
+.fx-mt-famille-nom {
+  color: var(--fx-t1);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.fx-mt-famille-mots {
+  color: var(--fx-t2);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.fx-mt-ligne {
+  position: relative;
+  display: block;
+  block-size: 64px;
+}
+
+/* The drawing hangs from the top of its line, as on the board he chose: its plan line 21.6 px down, its tiers on it. */
+.fx-mt-dessin {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  display: block;
+  block-size: 72px;
+}
+
+/* Style A, « la convergence »: the living light of a family, from 8 px into its drawing to 10 px
+   under it (never behind the words above), a little wider than its line ; no hard edge, it melts at both ends and
+   under the crowd. Its five tiers lie on its plan line, above it. */
+[data-formation] .fx-mt-famille .fx-mt-lumiere {
+  position: absolute;
+  inset: 8px -4px -10px;
+  display: block;
+  inline-size: calc(100% + 8px);
+  block-size: calc(100% + 2px);
+  pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(
+      90deg,
+      var(--fx-mt-fondu),
+      var(--fx-t1) 6%,
+      var(--fx-t1) 94%,
+      var(--fx-mt-fondu)
+    ),
+    linear-gradient(180deg, var(--fx-t1) 55%, var(--fx-mt-fondu));
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(
+      90deg,
+      var(--fx-mt-fondu),
+      var(--fx-t1) 6%,
+      var(--fx-t1) 94%,
+      var(--fx-mt-fondu)
+    ),
+    linear-gradient(180deg, var(--fx-t1) 55%, var(--fx-mt-fondu));
+  mask-composite: intersect;
+}
+
+.fx-mt-points {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+}
+
+.fx-mt-points .fx-mt-pt {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+.fx-mt-chevron {
+  align-self: end;
+  margin-block-end: 4px;
+  color: var(--fx-t2);
+}
+
+.fx-mt-famille[open] .fx-mt-chevron {
+  rotate: 180deg;
+}
+
+.fx-mt-famille-corps {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 720px;
+  margin-inline-start: calc(var(--fx-mt-col) + 28px);
+  padding-block: 12px 32px;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+[data-formation] .fx-mt-famille-corps h3 {
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+[data-formation] .fx-mt-objectifs,
+[data-formation] .fx-mt-paliers {
+  display: grid;
+  gap: 12px;
+}
+
+.fx-mt-paliers > li {
+  display: grid;
+  grid-template-columns: 16px 112px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.fx-mt-paliers .fx-mt-marque {
+  margin-block-start: 2px;
+}
+
+.fx-mt-palier-nom {
+  color: var(--fx-t1);
+  font-weight: 600;
+}
+
+.fx-mt-paliers > li[data-etat='apres'] .fx-mt-palier-nom {
+  color: var(--fx-t2);
+  font-weight: 500;
+}
+
+.fx-mt-palier-mots {
+  overflow-wrap: anywhere;
+}
+
+.fx-mt-palier-vise {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--fx-t1);
+  font-weight: 600;
+}
+
+[data-formation] .fx-mt-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin-block-start: 8px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--fx-filet);
+  color: var(--fx-t2);
+  font-size: 0.8125rem;
+}
+
+.fx-mt-legende > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Badges: three rare marks drawn in light, on cards ; never a count. */
+.fx-mt-section-badges {
+  margin-block-start: 96px;
+}
+
+[data-formation] .fx-mt-badges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fx-mt-badge {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 28px 24px;
+  border: 1px solid var(--fx-carte-bord);
+  border-radius: 20px;
+  background: var(--fx-carte-fond);
+  box-shadow: var(--fx-carte-ombre);
+}
+
+.fx-mt-em {
+  inline-size: 56px;
+  block-size: 56px;
+  overflow: visible;
+}
+
+.fx-mt-em-trait {
+  fill: none;
+  stroke: var(--fx-t3);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+.fx-mt-badge[data-gagne='oui'] .fx-mt-em-trait {
+  stroke: var(--fx-t1);
+}
+
+.fx-mt-em-fin {
+  opacity: 0.55;
+}
+
+.fx-mt-em-halo {
+  fill: var(--fx-mt-halo);
+  opacity: 0.6;
+}
+
+.fx-mt-em-coeur {
+  fill: var(--fx-bleu);
+}
+
+.fx-mt-em-eclat {
+  fill: var(--fx-sur-remplir);
+}
+
+.fx-mt-em-vide {
+  fill: none;
+  stroke: var(--fx-t3);
+  stroke-width: 1.5;
+}
+
+[data-formation] .fx-mt-badge-nom {
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+[data-formation] .fx-mt-badge-phrase {
+  margin: 6px 0 0;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.fx-mt-badge-phrase strong {
+  color: var(--fx-t1);
+  font-weight: 600;
+}
+
+[data-formation] .fx-mt-pied {
+  max-inline-size: 640px;
+  margin: 56px 0 0;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+}
+
+/* The block of the entry: its card, its words, its small relief. */
+[data-formation] .fx-bloc.fx-mt-entree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 40px;
+  align-items: center;
+  min-inline-size: 0;
+  padding: 32px;
+  border: 1px solid var(--fx-carte-bord);
+  border-radius: 28px;
+  background: var(--fx-carte-fond);
+  box-shadow: var(--fx-carte-ombre);
+}
+
+.fx-mt-entree-texte {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+[data-formation] .fx-mt-entree-titre {
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+[data-formation] .fx-mt-entree-prochaine {
+  margin: 10px 0 0;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.fx-mt-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  margin-block-start: 6px;
+  border-radius: 8px;
+  color: var(--fx-bleu-texte);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fx-mt-lien:hover {
+  text-decoration: underline;
+}
+
+.fx-mt-mini {
+  inline-size: 100%;
+  block-size: 112px;
+  overflow: visible;
+}
+
+.fx-mt-mini path {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.fx-mt-mini .fx-mt-mini-masque {
+  fill: var(--fx-carte-fond);
+  stroke: none;
+}
+
+.fx-mt-mini-ligne {
+  stroke: var(--fx-mt-ligne);
+  stroke-width: 1;
+}
+
+.fx-mt-mini-crete {
+  stroke: var(--fx-bleu);
+  stroke-width: 1.75;
+}
+
+/* The gain of the moment (fin du module): its marks keep the ring of light around a check. */
+[data-formation] .fx-bloc.fx-mt-gain {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+[data-formation] .fx-mt-gains {
+  display: grid;
+  gap: 12px;
+  color: var(--fx-t1);
+}
+
+.fx-mt-gains > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  min-block-size: 32px;
+}
+
+.fx-mt-gains .fx-mt-marque {
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1px solid var(--fx-bleu);
+  border-radius: 50%;
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+}
+
+/* A phone: the horizon stands up, each family puts its line under its name. */
+@media (max-width: 47.5rem) {
+  .fx-mt-heros {
+    padding-block: 48px 56px;
+  }
+
+  [data-formation] .fx-mt-h1 {
+    margin-block-end: 32px;
+  }
+
+  .light [data-formation] .fx-mt-paysage {
+    --fx-mt-plaque-pad: 20px;
+  }
+
+  .fx-mt-paysage {
+    gap: 64px;
+  }
+
+  [data-formation] .fx-mt-route {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .fx-mt-route::before {
+    inset-inline: 7.5px auto;
+    inset-block: 8px 0;
+    inline-size: 1px;
+    block-size: auto;
+    background: linear-gradient(180deg, var(--fx-mt-ligne) 0 40%, var(--fx-mt-plaque) 100%);
+  }
+
+  .fx-mt-route > li {
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 2px 16px;
+    min-block-size: 24px;
+    padding-inline-end: 0;
+  }
+
+  .fx-mt-route .fx-mt-marque {
+    grid-row: 1 / span 2;
+    margin: 2px 0 0;
+  }
+
+  .fx-mt-route-nom,
+  .fx-mt-route-mots {
+    grid-column: 2;
+  }
+
+  .fx-mt-tete,
+  .fx-mt-famille > summary {
+    grid-template-columns: minmax(0, 1fr) 24px;
+    column-gap: 12px;
+  }
+
+  .fx-mt-tete-ligne {
+    grid-column: 1 / -1;
+  }
+
+  .fx-mt-tete-pal {
+    inset-block-start: 26px;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+
+  .fx-mt-qui {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 20px 0 0;
+  }
+
+  .fx-mt-chevron {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin: 20px 0 0;
+  }
+
+  /* Under its name on a phone, the same 64 px as on a computer: its light and its tiers never climb onto the words. */
+  .fx-mt-ligne {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .fx-mt-famille-corps {
+    margin-inline-start: 0;
+  }
+
+  .fx-mt-paliers > li {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+
+  .fx-mt-palier-mots {
+    grid-column: 2;
+  }
+
+  .fx-mt-section-badges {
+    margin-block-start: 72px;
+  }
+
+  [data-formation] .fx-mt-badges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fx-mt-badge {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: 20px;
+  }
+
+  [data-formation] .fx-bloc.fx-mt-entree {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 24px;
+  }
+
+  .fx-mt-mini {
+    block-size: 96px;
+  }
+}
+
+/* Motion: only where a script runs and motion is welcome ; filled backwards, never both nor forwards. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .fx-mt-famille .fx-mt-chevron {
+    transition: rotate var(--fx-d-petit) var(--fx-ressort-contenu);
+  }
+
+  .fx-mt-points .fx-mt-pt,
+  .fx-mt-route .fx-mt-pt,
+  .fx-mt-gains .fx-mt-marque {
+    animation: fx-mt-allume var(--fx-d-scene) var(--fx-expressif) backwards;
+    animation-delay: calc(
+      var(--fx-d-contenu) + min(calc(var(--i) * var(--fx-echelon)), var(--fx-d-petit))
+    );
+  }
+}
+
+@keyframes fx-mt-allume {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}

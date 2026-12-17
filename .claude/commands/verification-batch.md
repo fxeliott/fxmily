@@ -7,12 +7,12 @@ extraction des positions + détection des comptes, via `claude --print` local
 ## Pré-flight (obligatoire avant de lancer)
 
 1. Vérifie le token : `[[ ${#FXMILY_VERIFICATION_ADMIN_BATCH_TOKEN} -ge 32 ]] && echo OK`
-   - S'il manque : demander à Eliot de l'exporter (il matche
+   - S'il manque : demander à Eliott de l'exporter (il matche
      `VERIFICATION_ADMIN_BATCH_TOKEN` dans `/etc/fxmily/web.env` sur Hetzner).
 2. `claude --version` (binaire officiel présent) et `jq --version`.
 3. Annonce le nombre de preuves en attente via un dry-run :
    `bash ops/scripts/verification-batch-local.sh --dry-run`
-4. Attends la confirmation d'Eliot avant le run réel (human-in-the-loop,
+4. Attends la confirmation d'Eliott avant le run réel (human-in-the-loop,
    mitigation ban-risk §5.4 — JAMAIS de cron sur ce script).
 
 ## Run

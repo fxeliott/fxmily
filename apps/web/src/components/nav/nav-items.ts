@@ -55,13 +55,13 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  /** Libellé de groupe (sidebar desktop + drawer). `null` = pas d'entête. */
+  /** Libellé de groupe (colonne desktop + Menu du téléphone). `null` = pas d'entête. */
   label: string | null;
   items: NavItem[];
   admin?: boolean;
 }
 
-/** Groupes pour la sidebar desktop + le drawer mobile. */
+/** Groupes pour la colonne desktop + le Menu du téléphone. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: null,
@@ -142,6 +142,19 @@ export const BOTTOM_NAV: NavItem[] = [
   { href: '/journal', label: 'Journal', icon: BookOpen },
   { href: '/progression', label: 'Progression', icon: Gauge },
 ];
+
+/**
+ * La barre du bas. Sans la formation : `BOTTOM_NAV` tel quel. Avec : la formation
+ * prend la place du milieu, « Progression » quitte la barre (elle reste dans le
+ * Menu, groupe « Ma progression ») ; Accueil, Check-in et Journal ne bougent pas.
+ * L3-bis (MINEUR 6): the tab comes from the server through the AppShell props (its href and its
+ * label), only when the one access rule permits it: no formation route in this shared client file.
+ */
+export function barreDuBas(onglet: NavItem | null): NavItem[] {
+  if (!onglet) return BOTTOM_NAV;
+  const sans = BOTTOM_NAV.filter((i) => i.href !== '/progression');
+  return [...sans.slice(0, 2), onglet, ...sans.slice(2)];
+}
 
 /**
  * Toutes les destinations de nav (groupes sidebar + bottom-nav), aplaties une

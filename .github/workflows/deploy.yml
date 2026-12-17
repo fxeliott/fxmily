@@ -6,11 +6,15 @@ name: Deploy
 # for re-deploying without a fresh commit (re-pull last image).
 #
 # Pipeline :
+#   0. `porte-formation` (B2 / P11 a): refuse unless the real-browser verdict
+#      (docs/pedagogie/verdict-navigateur.txt) is for this commit's image
+#      inputs (the list lives in ops/scripts/arbre-image.sh).
 #   1. Build the Docker image with the production Dockerfile (multi-stage,
 #      Sentry source-map upload runs inside `next build`).
 #   2. Push the image to GHCR with tags `latest` + `<sha>`.
-#   3. SSH into Hetzner, pull the new image, `compose up -d`, run
-#      `prisma migrate deploy`, prune old images.
+#   3. SSH into Hetzner and run ops/scripts/deploy-on-host.sh (B2 / P14): pull
+#      the new image, `prisma migrate deploy` with the exact CLI version, THEN
+#      `compose up -d`, health gate, prune old images or roll back.
 #
 # Secrets required (Settings → Secrets and variables → Actions) :
 #   - HETZNER_HOST          : public IPv4 of the Hetzner CX22.
@@ -59,8 +63,37 @@ permissions:
   contents: read
 
 jobs:
+  # B2 / P11 (a) — no image is built unless the real-browser pass judged THESE
+  # image inputs: ops/scripts/porte-formation.sh reads
+  # docs/pedagogie/verdict-navigateur.txt and compares its ARBRE_APP with what
+  # ops/scripts/arbre-image.sh prints (one sha256 of `git ls-tree -r HEAD` on
+  # the image inputs; trees only, so the blob-less sparse checkout is enough)
+  # (bench: ops/scripts/porte-formation.test.sh).
+  # Same `if` as build-and-push, so a disabled deploy path skips both.
+  porte-formation:
+    name: Formation gate (real-browser verdict)
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.DEPLOY_PATH == 'hetzner' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (gate script and verdict only)
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ops/scripts/porte-formation.sh
+            ops/scripts/arbre-image.sh
+            docs/pedagogie/verdict-navigateur.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Check the verdict against the image inputs of HEAD
+        run: bash ops/scripts/porte-formation.sh "$GITHUB_WORKSPACE"
+
   build-and-push:
     name: Build and push Docker image
+    needs: porte-formation
     # J10 Phase O fix B1 : guard against parallel-running deploy-vercel.yml.
     # Set `DEPLOY_PATH=hetzner` on the repo Variables to enable this path,
     # `DEPLOY_PATH=vercel` to enable the Vercel path, or leave unset and
@@ -76,6 +109,7 @@ jobs:
       id-token: write # for any future OIDC-based deploy targets (V2)
     outputs:
       image-tag: ${{ steps.meta.outputs.tag }}
+      prisma-version: ${{ steps.prisma.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -84,6 +118,18 @@ jobs:
           # the action exits — defense against artifact-uploaded leaks if a
           # later step mistakenly tars the workspace (zizmor artipacked).
           persist-credentials: false
+
+      # B2 / P14 — the host migration installs EXACTLY this Prisma CLI (it
+      # used to install `prisma@7`, the latest 7.x of the day): the version
+      # pnpm-lock.yaml resolves for apps/web, the one CI migrates with
+      # (`pnpm exec prisma`). Read before the build so a bad lockfile fails
+      # before anything is pushed. The assignment (not `echo "$(...)"`) makes
+      # a script failure fail the step.
+      - name: Read the Prisma CLI version for the host migration
+        id: prisma
+        run: |
+          VERSION="$(bash ops/scripts/prisma-cli-version.sh pnpm-lock.yaml)"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
@@ -131,10 +177,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Tour 12 — CRON CONVERGENCE. The image deploy never touched
+      # CRON CONVERGENCE. The image deploy never touched
       # /etc/cron.d/fxmily-app nor /usr/local/bin/fxmily-cron, so every cron
       # added in the repo silently missed prod until a human installed it
-      # (2026-07-04 incident: verification-overdue cron "Pas démarré" for
+      # (an incident: verification-overdue cron "Pas démarré" for
       # days). Stage the two repo files on the host, then let the root-owned
       # validator (/usr/local/bin/fxmily-sync-cron, sudoers NOPASSWD, no
       # args, strict line-by-line crontab validation) converge the host.
@@ -179,12 +225,12 @@ jobs:
           # root-pinned and never installs itself (see the note where it is
           # staged, above). Until then, deploys keep converging the five older
           # scripts and say nothing about these two.
-          source: 'ops/cron/crontab.fxmily,ops/cron/fxmily-cron,ops/cron/fxmily-backup,ops/cron/fxmily-caddy-backup,ops/cron/fxmily-uploads-backup,ops/cron/fxmily-restore-drill,ops/cron/fxmily-sync-cron,ops/cron/fxmily-worker,ops/cron/fxmily-worker-watchdog,ops/scripts/fxmily-autoheal'
+          source: 'ops/cron/crontab.fxmily,ops/cron/fxmily-cron,ops/cron/fxmily-backup,ops/cron/fxmily-caddy-backup,ops/cron/fxmily-uploads-backup,ops/cron/fxmily-restore-drill,ops/cron/fxmily-sync-cron,ops/cron/fxmily-worker,ops/cron/fxmily-worker-watchdog,ops/scripts/fxmily-autoheal,ops/scripts/deploy-on-host.sh'
           target: /home/fxmily/cron-sync
           strip_components: 2
           overwrite: true
 
-      - name: SSH → docker compose pull + up + migrate
+      - name: SSH → pull + migrate + up (ops/scripts/deploy-on-host.sh)
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
         with:
           host: ${{ secrets.HETZNER_HOST }}
@@ -194,245 +240,18 @@ jobs:
           # Hard 10-minute timeout protects against a stuck pull /
           # migrate (Caddy retry buffer is 60s ; deploy must clear it).
           command_timeout: 10m
+          # B2 / P14 — the host script is a file now, staged by the step above
+          # (strip_components: 2 puts it in /home/fxmily/cron-sync), so the
+          # rehearsal runs the same bytes as prod. Order: pull, migrate with
+          # the exact Prisma CLI, THEN serve, health gate, prune or roll back;
+          # a failed migration exits 1 without touching the web container.
+          # HEALTH_URL is left to its default (the production URL).
           script: |
             set -euo pipefail
-            cd /opt/fxmily
-
-            # 1. Auth GHCR using the deploy-keyed token (mounted at
-            # `/etc/fxmily/ghcr.token` mode 0600 owner fxmily, populated
-            # once during initial provisioning).
-            # J10 Phase L review B1 fix : use the workflow's repository_owner
-            # so a fork/transfer doesn't break the pull silently.
-            cat /etc/fxmily/ghcr.token | docker login ghcr.io \
-              -u ${{ github.repository_owner }} --password-stdin
-
-            # FIX-2 — post-deploy health gate state. `1` = healthy so far ; any
-            # failing step below flips it to `0`, and the single decision block
-            # at the end either prunes (success) or rolls back + fails the job.
-            # Declared up-front so `set -u` never trips on an unset reference.
-            HEALTH_OK=1
-
-            # 2. Pull the freshly-published image (SHA tag pinned for
-            # observability ; `latest` is also updated by the build job).
-            export FXMILY_IMAGE=ghcr.io/${{ github.repository_owner }}/fxmily:${{ needs.build-and-push.outputs.image-tag }}
-
-            # FIX-2 (rollback target) : capture the image the `web` container is
-            # CURRENTLY running BEFORE we roll the new one. If the post-deploy
-            # health gate fails we re-up exactly this digest. We resolve the
-            # immutable image ID (sha256:…) of the live container — it is still
-            # present locally because the prune at step 5 keeps images younger
-            # than 72h (the last ~3 deploys), so the rollback `up` finds it
-            # without a network pull. On the very first deploy there is no prior
-            # container ; PREV_IMAGE stays empty and rollback degrades to a clear
-            # "no previous image to roll back to" message instead of a re-up.
-            PREV_IMAGE="$(docker inspect --format '{{.Image}}' fxmily-web 2>/dev/null || true)"
-            echo "Previous web image (rollback target) : ${PREV_IMAGE:-<none — first deploy>}"
-
-            docker compose -f docker-compose.prod.yml pull web
-
-            # 3. Roll the new image. `--remove-orphans` cleans up if a service
-            # was renamed in the compose file. `--wait` blocks until the `web`
-            # container reaches its Dockerfile HEALTHCHECK `healthy` state (or
-            # the timeout trips) instead of returning the instant the container
-            # is merely *created* — without it the migrate + health steps below
-            # would race a still-booting Next.js server. `--wait-timeout 120`
-            # caps the wait at 2 min (Caddy's lb_try_duration is 60s ; a boot
-            # that needs >120s is a real failure, not a slow start).
-            if ! docker compose -f docker-compose.prod.yml up -d \
-              --remove-orphans --wait --wait-timeout 120 web; then
-              echo "::error::compose up --wait timed out or container went unhealthy."
-              # Surface the recent container logs to make the failure diagnosable
-              # straight from the Actions run, then fall through to the rollback
-              # block below by tripping the same gate the curl loop uses.
-              docker compose -f docker-compose.prod.yml logs --tail 50 web || true
-              HEALTH_OK=0
-            fi
-
-            # Steps 3.5 + 4 (prisma refresh + migrate) only make sense once the
-            # new container is actually up. If `--wait` already failed above we
-            # skip straight to the rollback decision block — running a migration
-            # against a half-booted image would compound the failure.
-            if [ "$HEALTH_OK" = "1" ]; then
-
-            # 3.5. Refresh /opt/fxmily/prisma/ from the newly pulled image.
-            # ============================================================
-            # CRITICAL BUG FIX 2026-05-14 (post-V1.8 finishing session) :
-            # without this step, /opt/fxmily/prisma stays frozen at
-            # provisioning time (initial V1.5 launch 2026-05-10) and the
-            # migrate container at step 4 reads STALE migration state →
-            # `prisma migrate deploy` becomes a silent no-op for any
-            # subsequent migration. Bug discovered after V1.8 ship found
-            # V1.6 `is_transactional` + V1.8 REFLECT tables had never
-            # applied in prod despite 4 deploys reporting "+ migrate"
-            # success. See memory fxmily_session_2026-05-14_finishing_progress.md
-            # Phase 2 for full root-cause analysis.
-            #
-            # Mechanism :
-            #   1. `docker run --entrypoint /bin/sh $IMAGE -c "tar -C /app/apps/web -cf - prisma"`
-            #      writes a tar of the image's `apps/web/prisma/` directory
-            #      to stdout (without spawning the Next.js server).
-            #   2. Host-side `tar -C /opt/fxmily -xf -` extracts to
-            #      `/opt/fxmily/prisma/` (current dir level under /opt/fxmily/).
-            #   3. Rewrite `/opt/fxmily/prisma/prisma.config.ts` because
-            #      the image-shipped one lives at `apps/web/prisma.config.ts`
-            #      (NOT inside `apps/web/prisma/`) and references
-            #      `prisma/schema.prisma` relative to apps/web. Our migrate
-            #      container at step 4 mounts `/opt/fxmily/prisma` at
-            #      `/prisma` so the schema is at root, requiring
-            #      `./schema.prisma` relative path.
-            echo "Refreshing /opt/fxmily/prisma from new image..."
-            docker run --rm --entrypoint /bin/sh "$FXMILY_IMAGE" \
-              -c "tar -C /app/apps/web -cf - prisma" \
-              | tar -C /opt/fxmily -xf -
-            cat > /opt/fxmily/prisma/prisma.config.ts <<'PRISMA_CONFIG_EOF'
-            import { defineConfig, env } from 'prisma/config';
-
-            export default defineConfig({
-              schema: './schema.prisma',
-              migrations: { path: './migrations' },
-              datasource: { url: env('DATABASE_URL') },
-            });
-            PRISMA_CONFIG_EOF
-            echo "Prisma sync complete : $(ls /opt/fxmily/prisma/migrations/ | grep -c '^[0-9]') migrations on disk."
-
-            # 4. Apply pending Prisma migrations against prod.
-            # `migrate deploy` is non-interactive + non-destructive (refuses
-            # to delete data) — safe to run on every deploy.
-            #
-            # The standalone Next.js runtime image does NOT include the
-            # Prisma CLI (only the runtime client). We run a one-shot
-            # migration container based on the official `node:22-bookworm-slim`
-            # image, which sidesteps having to bake the CLI into the runtime.
-            #
-            # V1.6 fix : `npx --yes prisma@7` resolves the CLI bin but does
-            # NOT install the `prisma/config` sub-export needed by the
-            # `prisma.config.ts` defineConfig() at runtime — the CLI then
-            # crashes with "Cannot find module 'prisma/config'". The fix is
-            # to install the package locally first (which writes a real
-            # `node_modules/prisma/config/` tree), then invoke the bin.
-            # We `cp -r` the read-only mount into a writable workdir so
-            # Prisma can write its temp lockfile without permission errors.
-            # Wrap the migration so a FAILURE routes into the rollback path
-            # instead of aborting the whole script under `set -e`. Without this
-            # `if`, a failed `migrate deploy` exits non-zero → errexit kills the
-            # SSH step right here — AFTER the new container is already up and
-            # routed by Caddy (step 3) and BEFORE the health gate / rollback
-            # decision — leaving new code live on an un-migrated schema with no
-            # rollback. Routing to HEALTH_OK=0 re-ups the previous good image.
-            if ! docker run --rm \
-              --network fxmily-internal \
-              --env-file /etc/fxmily/web.env \
-              -v /opt/fxmily/prisma:/prisma:ro \
-              -w /work \
-              node:22-bookworm-slim \
-              bash -c "
-                set -euo pipefail
-                cp -r /prisma /work/prisma
-                cd /work/prisma
-                npm init -y --silent >/dev/null
-                npm install --no-save --silent prisma@7
-                npx prisma migrate deploy --schema=./schema.prisma
-              "; then
-              echo "::error::prisma migrate deploy FAILED — new code would be live on an un-migrated schema. Routing to rollback."
-              docker compose -f docker-compose.prod.yml logs --tail 50 web || true
-              HEALTH_OK=0
-            fi
-
-            # 4.5. POST-DEPLOY HEALTH GATE (FIX-2). `--wait` only proves the
-            # container's own Dockerfile HEALTHCHECK passed ; this proves the
-            # FULL public path (Caddy TLS → web → Prisma `SELECT 1`) actually
-            # answers 200 on the same endpoint external monitors hit
-            # (`https://app.fxmilyapp.com/api/health`, the public liveness probe
-            # from SPEC §12.4 — also used by ops/verify-s10-runtime.sh). We retry
-            # with linear backoff to absorb Caddy's lb_try_duration (60s) and a
-            # cold first request, then mark the gate failed if it never goes 200.
-            HEALTH_URL="https://app.fxmilyapp.com/api/health"
-            echo "Health gate — polling $HEALTH_URL (up to ~75s)..."
-            HEALTH_PASS=0
-            for attempt in 1 2 3 4 5 6 7 8 9 10; do
-              if curl -fsS --max-time 10 -o /dev/null "$HEALTH_URL"; then
-                echo "Health gate OK on attempt ${attempt}."
-                HEALTH_PASS=1
-                break
-              fi
-              echo "  attempt ${attempt}/10 not healthy yet — retrying in ${attempt}s..."
-              sleep "$attempt"
-            done
-            if [ "$HEALTH_PASS" != "1" ]; then
-              echo "::error::Health gate FAILED — $HEALTH_URL did not return 200 after 10 retries."
-              docker compose -f docker-compose.prod.yml logs --tail 50 web || true
-              HEALTH_OK=0
-            fi
-
-            fi  # end of "$HEALTH_OK" = "1" guard (steps 3.5 → 4.5)
-
-            # 5. DECISION — either reap old images (healthy deploy) or roll back
-            # to the previously-running image and FAIL the job (FIX-2).
-            if [ "$HEALTH_OK" = "1" ]; then
-              # Tour 12 — converge the host cron onto the staged repo files
-              # (validated + installed by the root-owned fxmily-sync-cron;
-              # sudoers grants exactly this one command, no args). Runs ONLY
-              # on a healthy deploy so a rolled-back image never installs the
-              # new image's crontab. Failure here fails the job loudly (the
-              # app deploy itself is fine, but the operator must know the
-              # cron drift persists).
-              # J9 follow-up — SAY IT when the validator on the host is older
-              # than the one just staged.
-              #
-              # `fxmily-sync-cron` is root-pinned: it is the thing that decides
-              # which paths this channel may write, so letting `fxmily` replace
-              # it would turn a bounded grant into an unbounded one. That
-              # boundary is kept — deliberately, it is not an oversight.
-              #
-              # But the cost of keeping it is a SILENT gap: until a root
-              # operator installs the new copy by hand, every change to the
-              # MANAGED_SCRIPTS table has exactly zero effect and nothing says
-              # so. That is the same silence this jalon exists to remove, so it
-              # gets the same treatment — a comparison that needs no root and
-              # runs on every deploy.
-              if [ -f /home/fxmily/cron-sync/fxmily-sync-cron ] \
-                 && [ -f /usr/local/bin/fxmily-sync-cron ] \
-                 && ! cmp -s /home/fxmily/cron-sync/fxmily-sync-cron /usr/local/bin/fxmily-sync-cron; then
-                echo "::warning title=Stale cron validator::/usr/local/bin/fxmily-sync-cron differs from the staged copy. It is root-pinned and never installs itself, so any NEW entry in its MANAGED_SCRIPTS table is being ignored. Run as root: install -o root -g root -m 0755 /home/fxmily/cron-sync/fxmily-sync-cron /usr/local/bin/fxmily-sync-cron"
-              fi
-
-              if [ -x /usr/local/bin/fxmily-sync-cron ]; then
-                sudo /usr/local/bin/fxmily-sync-cron
-              else
-                echo "::warning::fxmily-sync-cron not installed on host — cron convergence skipped (bootstrap: install ops/cron/fxmily-sync-cron as root)."
-              fi
-
-              # Reap dangling images so the 40 GB CX22 disk doesn't fill over
-              # time. Keeps the last 3 versions for quick rollback (so the
-              # PREV_IMAGE captured above is still present on the next deploy).
-              docker image prune -af --filter "label!=keep=true" \
-                --filter "until=72h" || true
-            else
-              echo "::error::Deploy of ${{ needs.build-and-push.outputs.image-tag }} is UNHEALTHY — rolling back."
-              if [ -n "$PREV_IMAGE" ]; then
-                echo "Re-upping previous image: $PREV_IMAGE"
-                # Pin the compose `web` image to the exact previous digest and
-                # roll it back, waiting for it to report healthy. We do NOT run
-                # `migrate deploy` on rollback : `migrate deploy` is forward-only
-                # + non-destructive, so the schema stays at the migrated state ;
-                # re-applying nothing is correct and re-running it would be a
-                # no-op at best. The disk-prune is intentionally SKIPPED so the
-                # broken new image is kept for post-mortem.
-                export FXMILY_IMAGE="$PREV_IMAGE"
-                if docker compose -f docker-compose.prod.yml up -d \
-                  --remove-orphans --wait --wait-timeout 120 web; then
-                  echo "Rollback to $PREV_IMAGE complete — prod restored to the last good image."
-                else
-                  echo "::error::ROLLBACK ALSO FAILED — manual intervention required on the host."
-                  docker compose -f docker-compose.prod.yml logs --tail 80 web || true
-                fi
-              else
-                echo "::error::No previous image to roll back to (first deploy) — manual intervention required."
-              fi
-              # Fail the SSH step loudly. `notify` (needs ssh-deploy.result) will
-              # therefore report failure, never a false success.
-              exit 1
-            fi
+            export FXMILY_IMAGE='ghcr.io/${{ github.repository_owner }}/fxmily:${{ needs.build-and-push.outputs.image-tag }}'
+            export GHCR_USER='${{ github.repository_owner }}'
+            export PRISMA_VERSION='${{ needs.build-and-push.outputs.prisma-version }}'
+            bash /home/fxmily/cron-sync/deploy-on-host.sh
 
   smoke:
     name: Post-deploy smoke
@@ -469,7 +288,7 @@ jobs:
 
   notify:
     name: Notify deploy outcome
-    needs: [build-and-push, ssh-deploy, smoke]
+    needs: [porte-formation, build-and-push, ssh-deploy, smoke]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -477,6 +296,10 @@ jobs:
     steps:
       - name: Echo summary
         run: |
+          if [ "${{ needs.porte-formation.result }}" = "failure" ]; then
+            echo "❌ Deploy refused by the formation gate: no real-browser verdict for these image inputs, nothing was built"
+            exit 1
+          fi
           if [ "${{ needs.ssh-deploy.result }}" != "success" ]; then
             echo "❌ Deploy failed at SSH step"
             exit 1

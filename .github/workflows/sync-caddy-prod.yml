@@ -10,7 +10,7 @@ name: Sync Caddyfile to prod
 # as the tour-14 uploads data loss, where a compose file lived in the repo and
 # never reached the host.
 #
-# ⚠️ CORRECTION, MEASURED 2026-07-29 (run 30469208706). The first version of this
+# ⚠️ CORRECTION, MEASURED (run 30469208706). The first version of this
 # file asserted that the host was MISSING the apex block and that this caused the
 # permanent HTTP 522 on `fxmilyapp.com`. `mode=inspect` REFUTED that:
 #

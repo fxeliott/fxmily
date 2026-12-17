@@ -43,7 +43,7 @@ n economiserait rien. Contexte complet du jalon : `docs/web/jalons-history.md`.
 
 ### Scars (Session GG)
 
-- **GG-1** CI 6/6 vert local ≠ CI Playwright vert remote : les imports `server-only` ne crashent pas localement (Vitest alias kick in à la résolution) mais Playwright sur GitHub Actions runner échoue. **Toujours pousser + watch CI Playwright avant de claim "tests passent"** (la validation locale `vitest run` ne couvre pas Playwright). Pattern Eliot "tu es sûr d'avoir tout fait" appliqué.
+- **GG-1** CI 6/6 vert local ≠ CI Playwright vert remote : les imports `server-only` ne crashent pas localement (Vitest alias kick in à la résolution) mais Playwright sur GitHub Actions runner échoue. **Toujours pousser + watch CI Playwright avant de claim "tests passent"** (la validation locale `vitest run` ne couvre pas Playwright). Pattern Eliott "tu es sûr d'avoir tout fait" appliqué.
 - **GG-2** Diagnostic via `gh run view <id> --log-failed | grep -E "(Error|FAIL)"` = méthode canonique pour root-cause les CI fails Playwright. ~30s pour identifier le `server-only` message vs spelunking aveugle. À documenter en V1.x ops runbook.
 - **GG-3** Worktree main blocked by autre worktree `lucid-mclaren-b95627` → `git checkout main` fail. Solution : `git checkout -b <new-branch> origin/main` directement, ou continuer sur la branche worktree courante avec rebase. NE JAMAIS `reset --hard` (hook protection + pattern destructif).
 - **GG-4** Squash-merge cleaning : après PR #182 merged, ma branche `claude/cranky-gagarin-b47ccc` avait 2 commits dont le contenu = squash sur main. `git rebase origin/main` a tenté de re-appliquer → conflit. La bonne réponse = `git rebase --abort` + nouvelle branche depuis origin/main.

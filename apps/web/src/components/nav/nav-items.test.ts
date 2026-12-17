@@ -1,6 +1,45 @@
+import { Play } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
-import { isNavItemActive, NAV_GROUPS } from './nav-items';
+import { barreDuBas, BOTTOM_NAV, isNavItemActive, NAV_GROUPS, type NavItem } from './nav-items';
+
+/** The tab as the AppShell builds it: href and label from the server (formationDeLaCoque), its icon here. */
+const ONGLET: NavItem = { href: '/formation', label: 'Formation', icon: Play };
+
+/**
+ * Phase 06, decision 3 (product decision: centered and raised) : with the
+ * formation, the bar keeps five places (four links + Menu), the formation in the MIDDLE, Progression
+ * out of the bar but still in the Menu ; without it, the bar of every member is unchanged.
+ */
+describe('barreDuBas', () => {
+  it('sans la formation, la barre est celle d aujourd hui, a l identique', () => {
+    expect(barreDuBas(null)).toBe(BOTTOM_NAV);
+    expect(barreDuBas(null).map((i) => i.href)).toEqual([
+      '/dashboard',
+      '/checkin',
+      '/journal',
+      '/progression',
+    ]);
+  });
+
+  it('avec la formation : quatre liens, la formation au milieu de la barre a cinq places', () => {
+    const barre = barreDuBas(ONGLET).map((i) => i.href);
+    expect(barre).toEqual(['/dashboard', '/checkin', '/formation', '/journal']);
+    // Menu is the fifth place, rendered by the AppShell: index 2 of 5 is the centre.
+    expect(barre.indexOf(ONGLET.href)).toBe(2);
+  });
+
+  it('Progression quitte la barre mais reste dans le Menu', () => {
+    expect(barreDuBas(ONGLET).some((i) => i.href === '/progression')).toBe(false);
+    expect(NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === '/progression')).toBe(true);
+  });
+
+  it('la formation s allume sur ses sous-pages', () => {
+    expect(isNavItemActive('/formation', '/formation')).toBe(true);
+    expect(isNavItemActive('/formation/independance-education', '/formation')).toBe(true);
+    expect(isNavItemActive('/formations', '/formation')).toBe(false);
+  });
+});
 
 /**
  * F7 Layer 2 — `/checkin/history` is a nav sibling of `/checkin`, so the active

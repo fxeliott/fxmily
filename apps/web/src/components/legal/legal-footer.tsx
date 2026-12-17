@@ -54,8 +54,13 @@ export function LegalFooter(): React.ReactElement | null {
           <span className="font-medium text-[var(--t-2)]">Fxmily</span>
           <span aria-hidden="true">·</span>
           <span>© {year}</span>
-          <span aria-hidden="true">·</span>
-          <span>Suivi comportemental, pas de conseil de trade.</span>
+          {/* Below 640 px the sentence takes its own line: no dot left alone at the end of a line (S2-15). */}
+          <span aria-hidden="true" className="hidden sm:inline">
+            ·
+          </span>
+          <span className="basis-full sm:basis-auto">
+            Suivi comportemental, pas de conseil de trade.
+          </span>
         </p>
         {/*
           Touch target ≥ 24×24 (WCAG 2.5.8 AA — J10 Phase G a11y B3).

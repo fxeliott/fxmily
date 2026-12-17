@@ -445,14 +445,12 @@ model User {
   // circuit-breaker.md for the evidence base (Gollwitzer-Sheeran 2006
   // d=0.65, 94 studies, n=8461) + Mark Douglas 4 primary trading fears.
   preTradeChecks                PreTradeCheck[]
-  // V2.4 — Onboarding interview profilage IA Mark Douglas (Session α, M3
-  // directive Eliot 2026-05-27 verbatim "claude pour analyser au plus deep").
+  // V2.4 — Onboarding interview profilage IA Mark Douglas.
   // 1-1 OnboardingInterview + MemberProfile cascade User. Static questionnaire
   // ~30 questions safeFreeText-sanitized at service layer. Claude batch local
   // async post-completion (carbone V1.4 monthly-debrief — ZÉRO API payante).
   // Posture §2 strict — Claude generates psycho/process axes ONLY, never
-  // trade analysis. Cf. memory/fxmily_session_2026-05-27_pipeline_ee_ii_closure.md
-  // for the M3 directive context. ADR-004 future evidence base for instrument
+  // trade analysis. ADR-004 future evidence base for instrument
   // versioning + crisis detection patterns.
   onboardingInterview           OnboardingInterview?
   onboardingAnswers             OnboardingInterviewAnswer[]
@@ -519,6 +517,16 @@ model User {
   // delete (RGPD §17, schema-wide invariant).
   dataExportJobs                DataExportJob[]
 
+  // Pedagogie v3 (phase 04) : donnees d'apprentissage du membre, toutes en cascade (RGPD, REGLES §6).
+  // Export : classees par la phase 05 (lib/account/export.ts, EXCLUDED_USER_RELATIONS en attendant).
+  learningTraces                LearningTrace[]
+  learningEvents                LearningEvent[]
+  learningQuizAttempts          LearningQuizAttempt[]
+  formationFreeAnswers          FormationFreeAnswer[]
+  formationGains                FormationGain[]
+  formationDeliveries           FormationDelivery[]
+  formationPreference           FormationPreference?
+  trainingExAntes               TrainingExAnte[]
   @@index([status])
   @@index([role])
   /// J10 — partial index for the soft-delete purge cron. Only rows where
@@ -601,7 +609,7 @@ model Invitation {
   @@map("invitations")
 }
 
-/// Password-reset flow (SPEC §7.1 — "mot de passe oublié", 2026-06-30).
+/// Password-reset flow (SPEC §7.1 — "mot de passe oublié").
 /// Exact mirror of `Invitation`: a high-entropy plain token (nanoid 32 ≈ 192
 /// bits) is e-mailed, and ONLY its SHA-256 hash is stored — the plain value
 /// never touches disk, so a DB compromise cannot forge a reset. Single-use
@@ -650,7 +658,7 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-/// F5 (overhaul, 2026-06-30) — admin member-moderation log.
+/// F5 (overhaul) — admin member-moderation log.
 ///
 /// Each row records ONE status transition the admin performed on a member:
 ///   - `suspended`  : expel / retirer l'accès. The service flips the member's
@@ -810,7 +818,7 @@ model Trade {
   /// Captured by the member at form-fill time (we don't have account
   /// balance in the schema — V2 candidate). Decimal(4, 2) covers 0.01 %
   /// up to 99.99 % — aligned with the Zod schema upper bound `< 100`.
-  /// Code-reviewer #6 (2026-05-09) — was Decimal(5, 2) which allowed
+  /// Was Decimal(5, 2) which allowed
   /// 999.99 vs Zod < 100 mismatch.
   riskPct Decimal? @map("risk_pct") @db.Decimal(4, 2)
 
@@ -839,7 +847,7 @@ model Trade {
   // V1.8 REFLECT — post-outcome bias tags (CFA LESSOR + Steenbarger).
   // Distinct from `emotionAfter` (raw affect): `tags` is a structured
   // post-mortem classification ("loss-aversion", "revenge-trade", etc.).
-  // Member self-assigned at close wizard (Q3=A actée 2026-05-13).
+  // Member self-assigned at close wizard.
   // Allowlist enforced at the Zod boundary (lib/schemas/trade.ts) — DB
   // stays a plain `text[]` to keep migrations free as the slug list
   // evolves (V1.9+ may add `fomo`/`tilt` if member feedback warrants).
@@ -1144,6 +1152,12 @@ model TrainingTrade {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  /// Pedagogie v3 (phase 04) : the sealed ex-ante part of a replay report (REGLES §8 quinquies, process
+  /// before outcome). The ex-ante is written and sealed FIRST (TrainingExAnte, append-only) ; the trade row,
+  /// which requires `lessonLearned`, links it afterwards. SetNull : the link never deletes a trade.
+  exAnteId String?         @unique @map("ex_ante_id")
+  exAnte   TrainingExAnte? @relation(fields: [exAnteId], references: [id], onDelete: SetNull)
+
   /// Admin training corrections attached to this backtest. Cascade so a
   /// member cleanup wipes its corrections too (RGPD: data minimisation).
   annotations TrainingAnnotation[]
@@ -1210,6 +1224,11 @@ model TrainingAnnotation {
   /// (`training_reply_received`). Strictly psychology/process — never analysis.
   memberReply     String?   @map("member_reply") @db.Text
   memberRepliedAt DateTime? @map("member_replied_at")
+
+  /// Pedagogie v3 (phase 04) : Eliott's tri-state grid per replay-report rubric, short text, optional
+  /// TradingView link, and the correction label `{moduleId, notionIds}` (REGLES §6). Never a number, never an
+  /// outcome. Shape owned by phase 09 (Zod). Null on every correction written before the pedagogy.
+  grille Json?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2227,7 +2246,7 @@ model PreTradeCheck {
 }
 
 // =============================================================================
-// T-RECORD — Public-facing Eliott + Fxmily trade showcase (T0 2026-05-21).
+// T-RECORD — Public-facing Eliott + Fxmily trade showcase.
 // Décision : table dédiée séparée du Journal membre (table `trades`). Les
 // trades public-facing appartiennent à Eliott (formateur), pas aux membres
 // — surface RGPD distincte, schema sur mesure pour la vitrine publique :
@@ -2241,11 +2260,11 @@ model PreTradeCheck {
 // in this monorepo touches them anymore. The CRUD + vitrine live in
 // <https://github.com/fxeliott/trackrecord-fxmily> (Hono Worker + Neon).
 //
-// J10 (2026-08-07) — état MESURÉ, et pourquoi la suppression attend encore :
+// État MESURÉ, et pourquoi la suppression attend encore :
 //   • La vitrine lit une base **Neon** distincte, pas celle-ci : son
 //     `scripts/sync-trades.ts` importe `@neondatabase/serverless`. Supprimer
 //     ces tables ici ne casserait donc PAS le site public.
-//   • ⚠️ RECTIFICATIF (revue en contexte frais, même jour) : une 1ʳᵉ version
+//   • ⚠️ RECTIFICATIF : une 1ʳᵉ version
 //     de ce bloc affirmait que `scripts/import-fxmily-trades.ts` était
 //     « structurellement inopérant, son fichier d'entrée vivant dans
 //     `apps/track-record/` » — c'est FAUX. Il lit `FXMILY_TRADES_JSON` avec
@@ -2353,7 +2372,7 @@ model PublicTradePartial {
 }
 
 // =============================================================================
-// V2.4 — Onboarding interview profilage IA (Session α, M3 directive 2026-05-27)
+// V2.4 — Onboarding interview profilage IA
 // =============================================================================
 // Pattern : static questionnaire ~30 questions safeFreeText-sanitized service-
 // side. Claude batch local async post-completion (carbone V1.4 monthly-debrief
@@ -3024,7 +3043,7 @@ model AccessRequest {
 // Session 3 of the 10-session plan ("rendre le mensonge impossible" — the
 // truth is proven BY REALITY, not by declaration alone). Data layer only at
 // S1-Fondations time; the upload UI, vision pipeline (Claude Opus 4.8 local,
-// image input proven 2026-06-10), reconciliation engine, scoring service and
+// image input proven), reconciliation engine, scoring service and
 // alert dispatch are built in the dedicated S3 session.
 //
 // Design invariants (PROJECT_STATE.md §13.3 + brief 03 §29-§31):
@@ -3036,7 +3055,7 @@ model AccessRequest {
 //   - Alerts fire on REPETITION ONLY (repeatCount >= threshold), never on a
 //     first slip (brief §31 DoD: "les alertes ne se déclenchent que lorsque
 //     les manquements se répètent").
-//   - Honest limit (decision Eliot 2026-06-10): a screenshot proof raises the
+//   - Honest limit (a product decision): a screenshot proof raises the
 //     cost of lying but is NOT forensic truth (cropping/demo accounts stay
 //     possible). True broker-API verification remains SPEC V3 roadmap.
 //   - `Discrepancy.claudeReasoning` contains STATIC §2-clean labels produced by
@@ -3418,7 +3437,7 @@ model Discrepancy {
 }
 
 /// S3 — the constancy & work-investment score (DEDICATED model, decision
-/// Eliot 2026-06-10 — distinct from the 4 declarative `BehavioralScore`
+/// Distinct from the 4 declarative `BehavioralScore`
 /// dimensions because THIS one is confronted with external reality).
 /// `value` 0-100; `breakdown` JSON `{ honesty, regularity, discipline }`
 /// mirrors the BehavioralScore `components` transparency pattern ("why is
@@ -4075,4 +4094,359 @@ model EmailDispatchClaim {
   @@unique([userId, type, period])
   @@index([type, claimedAt])
   @@map("email_dispatch_claims")
+}
+
+// === pedagogie v3, phase 04 : modeles, enums et tables de contenu (ne pas editer a la main) ===
+
+/// Kind of a learning unit : the step kinds of `TYPES_ETAPE` (lib/pedagogie/parcours.ts), dash written as
+/// underscore. No column uses it since the table of unit states left (it was never written) ; kept, with
+/// `UnlockSource`, because evenements.test.ts holds both equal to the code lists, value for value.
+enum LearningUnitKind {
+  video
+  carte
+  auto_evaluation
+  question_libre
+  test_de_notion
+  compte_rendu
+}
+
+/// The light proof that opened a unit : `PREUVES` of lib/pedagogie/parcours.ts, dash written as underscore.
+enum UnlockSource {
+  premiere_visite
+  module_precedent_franchi
+  video_lue_ou_declaree
+  interaction_de_carte_soumise
+  auto_evaluation_deposee
+  question_libre_deposee
+  test_tente
+  compte_rendu_depose
+}
+
+/// Kind of an append-only learning event ; the payload of each kind is a strict Zod contract
+/// (lib/pedagogie/evenements.ts). A value added later needs two migrations (enum value first, use after).
+enum LearningEventKind {
+  unite_deverrouillee
+  unite_completee
+  video_declaree_vue
+  auto_evaluation
+  rappel
+  preference_modifiee
+  /// A gesture of an exercise of a card: what the member set and predicted, never a verdict.
+  exercice_joue
+  /// The consent of a test account to enter before the others (P6 c, B3), written once under one key.
+  accord_testeur
+  /// The reason a member gives to one wrong answer of his, one per attempt, never a score.
+  erreur_expliquee
+}
+
+/// How a card was read or a video watched during one slice of time : `payload` is the measure of
+/// lib/pedagogie/traces.ts as validated (numbers and booleans, never a text, a mouse position or a click).
+/// Inserted only by the app (lib/pedagogie/noter-trace.ts ; a resent `traceKey` writes nothing) but
+/// erasable : a refusal of the follow-up erases the member's traces, so no trigger guards this table, unlike
+/// the journal. Nothing reads it to open a step : only `unite_completee` of the journal does. `contentHash`
+/// is set by the server (the card it served ; for a video, the fingerprint of its id and duration) ; `unitKey` is
+/// never a Vimeo id. Two clocks,
+/// as the journal. Kept until the account is deleted (cascade) or the follow-up is refused.
+model LearningTrace {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  traceKey      String   @map("trace_key") @db.VarChar(64)
+  /// `carte`, `video` or `reponse` (TRACE_KINDS ; `reponse` from the server alone, lib/pedagogie/noter-deroule.ts) : a short text with a list constraint in the migration, not an enum.
+  kind          String   @db.VarChar(16)
+  unitKey       String   @map("unit_key") @db.VarChar(64)
+  visite        String   @db.VarChar(64)
+  payload       Json
+  contentHash   String?  @map("content_hash") @db.VarChar(64)
+  occurredAt    DateTime @map("occurred_at")
+  recordedAt    DateTime @default(now()) @map("recorded_at")
+  /// The form of this row: 1 for every form written today, set by the base's default (no writer
+  /// sends it) ; a later form writes its own number, so a reader knows which contract a row follows. Never changed.
+  schemaVersion Int      @default(1) @map("schema_version") @db.SmallInt
+  /// The notions of this row, read by the server, never received: for a `carte`, every notion of
+  /// the card served (a card may teach several, hence a list) ; for a `reponse`, the notion of its question. Null for a
+  /// video, and on the rows written before this column.
+  notions       Json?
+  /// The class of device of this slice (`telephone` or `ordinateur`, appareil-requete.ts), read by the server in the request, never
+  /// received ; a short text with a list constraint in the migration. Null when the request carried no header.
+  appareil      String?  @db.VarChar(16)
+
+  @@unique([userId, traceKey])
+  // The reads of one unit of one member, in the order the server received them.
+  @@index([userId, unitKey, recordedAt])
+  @@map("learning_traces")
+}
+
+/// Append-only learning journal (REGLES §8 ter) : no UPDATE, no direct DELETE, enforced by database
+/// triggers written in the migration (only the cascade from User passes). `eventKey` is a UUID emitted by the
+/// client when the question or the unit is displayed : a resent event is a no-op, never an overwrite.
+/// Two clocks : `occurredAt` (client) and `recordedAt` (server). Kept until the account is deleted.
+model LearningEvent {
+  id            String            @id @default(cuid())
+  userId        String            @map("user_id")
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventKey      String            @map("event_key") @db.VarChar(64)
+  kind          LearningEventKind
+  unitKey       String?           @map("unit_key") @db.VarChar(64)
+  objectifId    String?           @map("objectif_id") @db.VarChar(96)
+  payload       Json              @default("{}")
+  contentHash   String?           @map("content_hash") @db.VarChar(64)
+  occurredAt    DateTime          @map("occurred_at")
+  recordedAt    DateTime          @default(now()) @map("recorded_at")
+  /// The form of this row: 1 for every form written today, set by the base's default ; a later
+  /// form writes its own number. Added with a constant default: no row is rewritten, so the append-only triggers
+  /// (BEFORE UPDATE OR DELETE, row by row) never fire, and a row of before reads 1.
+  schemaVersion Int               @default(1) @map("schema_version") @db.SmallInt
+
+  @@unique([userId, eventKey])
+  @@index([userId, occurredAt(sort: Desc)])
+  @@index([userId, kind, occurredAt(sort: Desc)])
+  @@map("learning_events")
+}
+
+/// The gains of « Tes maîtrises » (lib/pedagogie/maitrises.ts): one row per tier of a family, level or badge his
+/// answers proved, written by the server after an attempt, an explained error or a text sent, never while a page
+/// renders. Append-only like the journal (the same database triggers, only the cascade from User passes): a gain is
+/// never lost, even when a notion falls back « à revoir » later. `gagneLe` is the server's hour of the answer that
+/// completed the proof ; `preuve` the ids that prove it, never a text of his ; `versionRegle` the version of the rule.
+/// Kept until the account is deleted, exported with it.
+model FormationGain {
+  id           String             @id @default(cuid())
+  userId       String             @map("user_id")
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  genre        FormationGainGenre
+  cle          String             @db.VarChar(96)
+  gagneLe      DateTime           @map("gagne_le")
+  preuve       Json
+  versionRegle Int                @map("version_regle") @db.SmallInt
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  @@unique([userId, cle])
+  @@map("formation_gains")
+}
+
+enum FormationGainGenre {
+  palier
+  niveau
+  badge
+}
+
+/// One answer to one item of "Verifie ce que tu sais faire" or of a spaced recall : the `Tentative`
+/// contract of lib/pedagogie/etats.ts, field names kept verbatim (itemId, reussie, binaire, contexteNeuf,
+/// ordre) so a row maps 1:1 ; `answeredAt` (server clock) is the `le` that etats.ts reads. Never a score,
+/// no key to MindsetCheck (ADR 0003 D-5). Append-only (database triggers). Kept until the account is deleted.
+model LearningQuizAttempt {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attemptKey   String    @map("attempt_key") @db.VarChar(64)
+  notionId     String    @map("notion_id") @db.VarChar(128)
+  itemId       String    @map("item_id") @db.VarChar(128)
+  reussie      Boolean
+  binaire      Boolean
+  contexteNeuf Boolean   @map("contexte_neuf")
+  /// One submission (a test or a recall) : `ordre` is the rank inside it.
+  seriesId     String    @map("series_id") @db.VarChar(64)
+  ordre        Int
+  presentedAt  DateTime? @map("presented_at")
+  answeredAt   DateTime  @default(now()) @map("answered_at")
+  contentHash  String?   @map("content_hash") @db.VarChar(64)
+  /// What the member answered: the TEXT of each option he chose, read by the server in the item
+  /// it judged, never a text of the client. Only `reussie` was kept before. Null on
+  /// the rows written before this column.
+  choix        Json?
+  /// How he answered this question (DerouleChoix of lib/pedagogie/deroule.ts): times, how many times he changed his
+  /// choice, never which option he gave up ; numbers and null only ; none on a two-option question (one change would
+  /// name the option). Measured by the browser, so declared.
+  /// Written with the row, never changed ; null when absent or malformed (never a refusal), and on older rows.
+  /// No longer written, SQL NULL on new rows ; how he answers goes to learning_traces, kind `reponse`, under his
+  /// consent.
+  deroule      Json?
+  /// How sure he said he was before the correction (K2C): `devine`, `plutot` or `certain`, a CHECK of its migration ;
+  /// null on older rows or when the page sent none. Written with the row, never changed ; read by the reviews and by the
+  /// owner's view before a call (lib/pedagogie/avant-appel.ts).
+  certitude    String?   @db.VarChar(8)
+  /// The code of the wrong idea his option caught, read by the server in the case it judged: lower-case words
+  /// and hyphens, a CHECK of its migration ; null on a right answer, on a question without traps and on older rows.
+  /// Written with the row, never changed ; read by the reviews and by the coach's view before a call, which finds
+  // the same
+  /// wrong idea chosen twice with it ; the code itself is never shown on a screen.
+  piege        String?   @db.VarChar(64)
+
+  @@unique([userId, attemptKey])
+  // etats.ts reads the attempts of one notion, oldest first.
+  @@index([userId, notionId, answeredAt])
+  @@map("learning_quiz_attempts")
+}
+
+/// A free answer of the member (never graded) and the written answer of the accompaniment (REGLES §13),
+/// modelled on OnboardingInterviewAnswer. `answerText` passes safeFreeText, detectCrisis and detectInjection
+/// before persist (phase 06). "Answer to come" = `aiRespondedAt` null, computed, never stored as a state.
+/// `moment` : avant | pre | carte | apres (L1b ; a list that only grows: the mirror before and after a
+/// module, the one-touch pre-question of a card, the written production of a card ; `unique` left in 06).
+model FormationFreeAnswer {
+  id            String    @id @default(cuid())
+  userId        String    @map("user_id")
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionKey   String    @map("question_key") @db.VarChar(96)
+  moment        String    @db.VarChar(16)
+  questionText  String    @map("question_text") @db.Text
+  answerText    String    @map("answer_text") @db.Text
+  /// ReponseSchema of accompagnement/contract-v1.ts, written once (phase 12).
+  aiResponse    Json?     @map("ai_response")
+  aiRespondedAt DateTime? @map("ai_responded_at")
+  /// How he wrote this answer (DerouleEcrit of lib/pedagogie/deroule.ts): times, pauses, how many times he erased ;
+  /// numbers, booleans and null only, never a word he erased. Measured by the browser, so declared, never a proof. Written
+  /// with the row, never changed ; null when absent or malformed (never a refusal), on older rows and on server texts.
+  /// No longer written, SQL NULL on new rows ; how he answers goes to learning_traces, kind `reponse`, under his
+  /// consent.
+  deroule       Json?
+  /// The server's hour his question was served, read from the token its page signed (lib/pedagogie/jeton-affichage.ts):
+  /// the time of an answer is `createdAt` minus it, measured by the server. Null when the token is missing or invalid
+  /// (never a refusal), on older rows and on server texts. Written with the row, never changed.
+  presentedAt   DateTime? @map("presented_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@unique([userId, questionKey, moment])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("formation_free_answers")
+}
+
+/// One pack of the accompaniment delivered to one member, as rendered (REGLES §13, D18 : Eliott reads what
+/// the AI sent). `packetId` matches [a-z0-9-]+ ; `packet` is the validated PaquetSchema (notes for Eliott
+/// included) ; `renderedText` is the text shown, pointers resolved. Never a state. Kept until account deletion.
+model FormationDelivery {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  packetId     String    @unique @map("packet_id") @db.VarChar(64)
+  event        String    @db.VarChar(32)
+  source       String    @default("pedagogie") @db.VarChar(16)
+  packet       Json
+  renderedText String    @map("rendered_text") @db.Text
+  deliveredAt  DateTime  @default(now()) @map("delivered_at")
+  seenAt       DateTime? @map("seen_at")
+  helpful      Boolean?
+
+  @@index([userId, deliveredAt(sort: Desc)])
+  @@map("formation_deliveries")
+}
+
+/// The member's own choices, current state (REGLES §8 ter, Adaptation : member choice > profile > default) :
+/// preferred register, refusal of the adaptation (neutral path, REGLES §6), "ce n'est plus moi", show
+/// everything. Each change also appends a LearningEvent `preference_modifiee` (dated history).
+/// `suiviRefuse` : the app does NOT note how he reads, watches and answers (LearningTrace) ; true by default, as
+/// `SUIVI_REFUSE_PAR_DEFAUT` of lib/pedagogie/traces.ts (a product decision): no member is followed before he
+/// accepts, and withdrawing his consent erases his traces.
+model FormationPreference {
+  id                String    @id @default(cuid())
+  userId            String    @unique @map("user_id")
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  register          String?   @db.VarChar(16)
+  adaptationRefused Boolean   @default(false) @map("adaptation_refused")
+  suiviRefuse       Boolean   @default(true) @map("suivi_refuse")
+  showAll           Boolean   @default(false) @map("show_all")
+  notMeAnymoreAt    DateTime? @map("not_me_anymore_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@map("formation_preferences")
+}
+
+/// The sealed ex-ante part of a replay report : six rubrics of RUBRIQUES_COMPTE_RENDU (biais-directeur,
+/// lecture-daily, zones-h4, scenario-et-invalidation, entree, gestion-prevue), sealed by the server BEFORE any
+/// ex-post or outcome exists (REGLES §8 quinquies : the process is corrected, the outcome only observed).
+/// Append-only (database triggers). `exerciseRef` is an OBJECTIFS id. Kept until account deletion.
+model TrainingExAnte {
+  id                String         @id @default(cuid())
+  userId            String         @map("user_id")
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exAnteKey         String         @map("ex_ante_key") @db.VarChar(64)
+  exerciseRef       String?        @map("exercise_ref") @db.VarChar(96)
+  instrumentVersion String         @map("instrument_version") @db.VarChar(64)
+  rubrics           Json
+  sealedAt          DateTime       @default(now()) @map("sealed_at")
+  trainingTrade     TrainingTrade?
+
+  @@unique([userId, exAnteKey])
+  @@index([userId, sealedAt(sort: Desc)])
+  @@map("training_ex_antes")
+}
+
+/// Platform content of the pedagogy (no member key, REGLES §6 and §8 ter, Contenu servi), loaded from the
+/// private content repository by scripts/pedagogie/chargeur.mjs : one row per (family, key), `body` the
+/// validated document, `hash` the sha256 of its canonical serialization (the only "has it changed" test),
+/// `kbVersion` the content commit at load (provenance, never compared). Retired by flag, never deleted.
+model FormationContenu {
+  id         String    @id @default(cuid())
+  family     String    @db.VarChar(32)
+  contentKey String    @map("content_key") @db.VarChar(160)
+  /// Module slug of parcours.ts when the document belongs to one (null for a platform-wide document).
+  moduleId   String?   @map("module_id") @db.VarChar(40)
+  body       Json
+  hash       String    @db.VarChar(64)
+  kbVersion  String    @map("kb_version") @db.VarChar(40)
+  loadedAt   DateTime  @default(now()) @map("loaded_at")
+  retiredAt  DateTime? @map("retired_at")
+
+  @@unique([family, contentKey])
+  // A lesson page reads the served documents of one module (phase 06).
+  @@index([moduleId, family])
+  @@map("formation_contenus")
+}
+
+/// Notion reference table (REGLES §8 ter, Modeles neufs ; §14) : one row per notion id
+/// `<module>.<notion>`, never regenerated ; a notion that disappears is retired by flag, never deleted,
+/// because correction labels and AI pointers reference it. No member key.
+model NotionRef {
+  id        String    @id @default(cuid())
+  notionId  String    @unique @map("notion_id") @db.VarChar(128)
+  moduleId  String    @map("module_id") @db.VarChar(40)
+  body      Json
+  hash      String    @db.VarChar(64)
+  kbVersion String    @map("kb_version") @db.VarChar(40)
+  loadedAt  DateTime  @default(now()) @map("loaded_at")
+  retiredAt DateTime? @map("retired_at")
+
+  @@index([moduleId])
+  @@map("notion_refs")
+}
+
+// === fin de la section pedagogie v3, phase 04 ===
+
+/// The opening switch of the formation, ONE row of fixed id `ouverture` (a check constraint in
+/// its migration). Created empty : no row reads `fermee`, so the app goes online closed by construction. Read by
+/// `lib/pedagogie/acces-formation.ts` alone ; written by `scripts/formation-ouverture.ts` alone. `comptesTest` :
+/// the test accounts of the state `test`, given again at each switch ; `comptesTestVus` : every account ever on that
+/// list, it only grows ; `ouverteLe` : the first switch to `tous`, written once, never moved back.
+model FormationReglage {
+  id             String                 @id
+  etat           FormationEtatOuverture
+  comptesTest    String[]               @default([]) @map("comptes_test")
+  comptesTestVus String[]               @default([]) @map("comptes_test_vus")
+  ouverteLe      DateTime?              @map("ouverte_le")
+  majLe          DateTime               @updatedAt @map("maj_le")
+
+  @@map("formation_reglage")
+}
+
+/// The three states of the switch (B3) : closed to members, open to the test accounts, open to all.
+enum FormationEtatOuverture {
+  fermee
+  test
+  tous
+}
+
+/// The browser errors of the formation, one row per Paris day and class of device
+/// (`iphone`, `android`, `ordinateur` : a check constraint in its migration, the list of
+/// `lib/pedagogie/erreurs-appareil.ts`). No member in it : no user id, no error text. Written by
+/// `app/api/formation/erreur/route.ts` alone (one atomic INSERT ... ON CONFLICT) ; read by `scripts/formation-chiffres.ts`.
+model FormationErreurAppareil {
+  jour   DateTime @db.Date
+  classe String
+  compte Int      @default(0)
+
+  @@id([jour, classe])
+  @@map("formation_erreurs_appareil")
 }

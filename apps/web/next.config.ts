@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 import bundleAnalyzer from '@next/bundle-analyzer';
-import { withSentryConfig } from '@sentry/nextjs';
+import { withSentryConfig } from '@sentry/nextjs/config';
 
 /**
  * Session W Voie A2 — `@next/bundle-analyzer` wire. No-op unless
@@ -107,6 +107,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   typedRoutes: true,
+  // Next 16.3+ writes a managed block into AGENTS.md / CLAUDE.md when `next dev`
+  // detects a coding agent. This repo keeps those files hand-written, so the
+  // dev server must never rewrite them.
+  agentRules: false,
   // `sharp` (MT5-proof normalisation, `lib/uploads/normalize-image.ts`) is a
   // native module: since 0.33 it loads its platform binary via a DYNAMIC
   // `require('@img/sharp-<platform>')` that the webpack/NFT static analysis

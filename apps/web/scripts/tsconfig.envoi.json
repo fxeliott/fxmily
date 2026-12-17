@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": {
+      "server-only": ["../src/test/server-only.shim.ts"],
+      "@/*": ["../src/*"]
+    }
+  }
+}

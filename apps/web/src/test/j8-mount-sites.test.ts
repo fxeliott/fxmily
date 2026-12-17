@@ -11,7 +11,7 @@
  * `.github/workflows/e2e-mobile.yml` — un workflow qui n'est PAS dans les
  * required checks de `main`.
  *
- * Conséquence mesurée le 2026-07-30 : on peut supprimer la ligne
+ * Conséquence mesurée : on peut supprimer la ligne
  * `<IOSInstallHint />` de `src/app/dashboard/page.tsx` sans qu'un seul check
  * requis rougisse. Le test unitaire existant (`ios-install-hint.test.tsx`) rend
  * le composant EN ISOLATION : par construction, il ne peut pas voir qu'on a
@@ -25,7 +25,7 @@
  * interdit la disparition SILENCIEUSE du site de montage, et elle le fait dans
  * un test Vitest — donc dans « Lint, type-check, build », qui EST un check
  * requis. C'est le seul filet disponible sans changer la protection de branche,
- * qui est une décision d'Eliot.
+ * qui relève du réglage du dépôt.
  *
  * Falsifiable : retirer `<IOSInstallHint />` de la page rend ce fichier rouge en
  * nommant le fichier et le composant.

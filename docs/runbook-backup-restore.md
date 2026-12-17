@@ -59,6 +59,20 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
    UNION ALL SELECT 'audit_logs', count(*) FROM audit_logs;"
 ```
 
+5. **Formation : rejoue le journal des effacements, avant de rouvrir l'app aux membres.**
+   Une copie d'avant un effacement demandé par un membre ramène sa réponse. Le journal des effacements vit hors du
+   serveur, sur le PC de l'opérateur (`<données de l'opérateur>\registres\fxmily\effacements.log`) : il survit à la
+   perte du serveur et n'est jamais dans la copie. Pose-en une copie sur le serveur, puis, depuis `apps/web` de l'app :
+
+```bash
+NODE_ENV=production node node_modules/tsx/dist/cli.mjs --tsconfig scripts/tsconfig.envoi.json \
+  scripts/formation-effacer-reponse.ts --rejouer-journal --journal <copie du journal>
+# À blanc d'abord. Attendu : {"event":"plan","mode":"rejeu",...,"aEffacer":N}
+# Puis la même commande avec --confirmer. Attendu en dernière ligne : EFFACEES=N
+```
+
+Le détail (refus, réponse réécrite plus tard, ligne coupée) : l'en-tête de `apps/web/scripts/formation-effacer-reponse.ts`.
+
 Le user `fxmily` doit déjà exister dans la nouvelle instance (option
 `--no-owner --no-acl` dans `pg_dump` ⇒ pas de role grant dans le dump).
 
@@ -270,6 +284,6 @@ illisibles (perte d'historique > rotation), soit on télécharge / rechiffre
 
 ## R2 lifecycle (rétention 30 jours)
 
-Configuré bucket-side une seule fois (Cloudflare R2 → bucket `fxmily-backups`
-→ Lifecycle Rules → "Delete after 30 days"). Si tu changes de provider
-plus tard, replique la même règle.
+Configuré bucket-side (Cloudflare R2 → bucket `fxmily-backups`
+→ Lifecycle Rules → "Delete after 30 days"), à vérifier dans le tableau de
+bord. Si tu changes de provider plus tard, replique la même règle.

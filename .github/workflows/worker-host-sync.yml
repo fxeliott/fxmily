@@ -16,9 +16,9 @@ name: Worker host sync
 # the repo has already been bitten by twice — a file that is IaC in the repo and
 # drifts on the host with nothing watching:
 #
-#   * tour 14: docker-compose.prod.yml lived in the repo, never reached the
+#   * docker-compose.prod.yml lived in the repo, never reached the
 #     host, and the uploads volume mount went missing (data loss).
-#   * 2026-07-29: ops/caddy/Caddyfile, same shape — which is why
+#   * ops/caddy/Caddyfile, same shape — which is why
 #     `sync-caddy-prod.yml` exists. This workflow is its sibling.
 #
 # It is not hypothetical here. PRs #580 and #581 changed
@@ -561,7 +561,7 @@ jobs:
             # =================================================================
             # VERIFY — the read-only 7-pipeline dry-run (Done-quand #1)
             # =================================================================
-            # WHY THIS IS DETACHED AND NOT A PLAIN CALL, measured 2026-08-06.
+            # WHY THIS IS DETACHED AND NOT A PLAIN CALL, as measured.
             #
             # The plain call was `bash verify-worker-vps.sh 2>&1 | redact`. Run
             # 31111894121 hit `Run Command Timeout` at 40 minutes and printed

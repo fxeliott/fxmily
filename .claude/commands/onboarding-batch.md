@@ -38,11 +38,11 @@ curl -sS -X POST \
 Si retour `0` → pas d'interviews à analyser, abandon clean.
 Si retour `N > 0` → procéder.
 
-### Étape 2 — Annonce le plan à Eliot
+### Étape 2 — Annonce le plan à Eliott
 
 > "Je vais traiter N interviews complétés. Estimation ~N × 90s = M minutes. Lance ?"
 
-Attendre confirmation explicite Eliot avant de lancer le script.
+Attendre confirmation explicite Eliott avant de lancer le script.
 
 ### Étape 3 — Lance le script en foreground
 
@@ -93,7 +93,7 @@ bash ops/scripts/onboarding-batch-local.sh --max-members 2 --skip-sleep
 
 Le script intègre par construction :
 
-1. Eliot's machine (ton IP, ton fingerprint, ton Max account)
+1. Eliott's machine (ton IP, ton fingerprint, ton Max account)
 2. 60-120s RANDOM jittered sleeps (configurable via `RANDOM`)
 3. One `claude --print` per membre = fresh context
 4. Snapshots pseudonymisés V1.5.2 (server-side, label `member-XXXXXXXX`)

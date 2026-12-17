@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "banques/repli-ia.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "notionId", "pointeur"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notionId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "pointeur": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["videoId", "tDebut", "tFin", "notionId"],
+            "properties": {
+              "videoId": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "tDebut": {
+                "type": "number",
+                "minimum": 0
+              },
+              "tFin": {
+                "type": "number",
+                "minimum": 0
+              },
+              "notionId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

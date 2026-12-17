@@ -1,0 +1,157 @@
+{
+  "videoId": "1000000001",
+  "produitPar": "fixture fictive",
+  "contreEpreuve": {
+    "semes": 5,
+    "rejetes": 5,
+    "familles": {
+      "negation": "rejete",
+      "chiffre": "rejete",
+      "entite": "rejete",
+      "ajout": "rejete",
+      "direction": "rejete"
+    }
+  },
+  "verdicts": [
+    {
+      "claimId": "1000000001-c001",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c002",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c003",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c004",
+      "A": {
+        "verdict": "DIVERGENT",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "DIVERGENT",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "DIVERGENT",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c005",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "INCERTAIN",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "INCERTAIN",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c006",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c008",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c009",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c010",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    },
+    {
+      "claimId": "1000000001-c011",
+      "A": {
+        "verdict": "SOUTENU",
+        "raisons": []
+      },
+      "B": {
+        "verdict": "SOUTENU",
+        "preuve": "",
+        "motif": ""
+      },
+      "final": "SOUTENU",
+      "couche": "enseignable"
+    }
+  ]
+}

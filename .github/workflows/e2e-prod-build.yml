@@ -10,7 +10,7 @@ name: E2E build de production (service worker + parcours membre)
 #
 # Or `apps/web/playwright.config.ts` démarre `pnpm dev`. TOUTE la suite e2e —
 # y compris en CI, y compris les gates 4/5/6 du service worker — s'exécute donc
-# contre `next dev`. Mesuré le 2026-07-30, pas supposé : la ligne 14 du config
+# contre `next dev`. Mesuré, pas supposé : la ligne 14 du config
 # dit `command: 'pnpm dev'`, et aucun autre workflow ne lance `next start`.
 #
 # Ce n'est pas un détail de forme. En dev, Turbopack sert des chunks CSS non
@@ -25,7 +25,7 @@ name: E2E build de production (service worker + parcours membre)
 # Deux étapes. D'abord les trois gates « démarrage à froid » : elles vivent sur
 # `/offline` et sur l'API `caches`, sans session ni donnée membre. Puis le noyau
 # du parcours MEMBRE (rendu du guide, CTA dynamique, mouvement réduit), qui ouvre
-# une vraie session — voir l'encadré du 2026-07-31 plus bas.
+# une vraie session — voir l'encadré plus bas.
 #
 # Ce qui reste AILLEURS, et pourquoi : les gates 1 et 3 (bandeau d'installation
 # iOS, honnêteté de /offline) vivent dans `e2e-mobile.yml` sur WebKit, seul
@@ -33,9 +33,9 @@ name: E2E build de production (service worker + parcours membre)
 # `guide-surfaces.yml`, parce qu'il coûte plusieurs minutes de compilation et
 # qu'il relève de la couverture large, pas du noyau.
 #
-# ⚠️ ET DEPUIS LE 2026-07-31, LE PARCOURS MEMBRE TOURNE ICI AUSSI.
+# ⚠️ LE PARCOURS MEMBRE TOURNE ICI AUSSI.
 # ------------------------------------------------------------------
-# L'en-tête disait, jusqu'à cette date : « Le compromis assumé sur AUTH_URL —
+# L'en-tête disait autrefois : « Le compromis assumé sur AUTH_URL —
 # on déclare `https://localhost:3000` pour satisfaire le schéma tandis que le
 # serveur écoute en clair ; les trois gates retenues n'ouvrent aucune session,
 # et c'est exactement pourquoi elles sont les seules ici. Si un jour on veut y
@@ -70,7 +70,7 @@ on:
       - 'apps/web/public/sw.js'
       - 'apps/web/src/app/offline/**'
       - 'apps/web/tests/e2e/j8-pwa-offline.spec.ts'
-      # Ajoutés le 2026-07-31 avec l'étape « parcours membre » : sans eux, une
+      # Ajoutés avec l'étape « parcours membre » : sans eux, une
       # retouche du guide ou du CTA ne serait JAMAIS confrontée à un build de
       # production, et le job garderait un nom qui promet plus qu'il ne couvre.
       - 'apps/web/src/app/guide/**'
@@ -87,7 +87,7 @@ on:
       - 'apps/web/public/sw.js'
       - 'apps/web/src/app/offline/**'
       - 'apps/web/tests/e2e/j8-pwa-offline.spec.ts'
-      # Ajoutés le 2026-07-31 avec l'étape « parcours membre » : sans eux, une
+      # Ajoutés avec l'étape « parcours membre » : sans eux, une
       # retouche du guide ou du CTA ne serait JAMAIS confrontée à un build de
       # production, et le job garderait un nom qui promet plus qu'il ne couvre.
       - 'apps/web/src/app/guide/**'
@@ -228,7 +228,7 @@ jobs:
           echo "::error::le serveur de production n'a pas répondu sur /offline en 60 s"
           exit 1
 
-      # ⚠️ `--fail-on-flaky-tests` — ET C'EST LA LEÇON DU 2026-07-31.
+      # ⚠️ `--fail-on-flaky-tests`.
       #
       # `playwright.config.ts:30` pose `retries: 2` en CI. Un test qui échoue
       # puis réussit au second essai est classé « flaky » : le job sort en
@@ -266,7 +266,7 @@ jobs:
       # noyau — rendu du guide, CTA dynamique dans trois fuseaux, comportement
       # sous mouvement réduit — pas la couverture large.
       #
-      # `e2e-auth-helper.spec.ts` s'y ajoute le 2026-07-31 : il prouve, contre
+      # `e2e-auth-helper.spec.ts` s'y ajoute : il prouve, contre
       # le VRAI serveur, les deux faits dont dépendent les gardes de `loginAs`
       # — qu'Auth.js refuse un login par une 302 vers `?error=` (jamais un
       # 4xx), et que `APIResponse.url()` rend bien l'URL finale après
@@ -277,7 +277,7 @@ jobs:
       #
       # `reduced-motion-behaviour.spec.ts` → « navigation client — l'entrée joue
       # aussi quand le composant se monte après l'hydratation » échoue sur CE
-      # job, et seulement ici. Mesuré le 2026-07-31, deux runs :
+      # job, et seulement ici. Mesuré sur deux runs :
       #   · 1ᵉʳ run : échec puis succès au retry (c'est `--fail-on-flaky-tests`
       #     qui l'a rendu visible — sans lui, le job sortait VERT) ;
       #   · 2ᵉ run, après avoir fait boucler le test sur 3 navigations :
@@ -286,12 +286,12 @@ jobs:
       # local contre un `next build && next start` — 10/10, `--retries=0`.
       #
       # Autrement dit l'écart n'est pas « dev vs production » : c'est
-      # « ce runner vs cette machine ». Je n'ai pas su le reproduire, donc je
-      # n'ai PAS de cause prouvée, et je refuse d'en écrire une. Deux lectures
+      # « ce runner vs cette machine ». Il n'a pas été reproduit, donc il n'y a
+      # PAS de cause prouvée, et aucune n'est écrite ici. Deux lectures
       # restent ouvertes, et elles n'appellent pas la même réponse :
       #   a) l'entrée ne joue réellement pas en navigation client sur un agent
       #      sans GPU — auquel cas c'est le COMPOSANT qu'il faut revoir, pas le
-      #      test (et la « réfutation » du 2026-07-30 aurait été faite dans les
+      #      test (et la « réfutation » faite plus tôt aurait eu lieu dans les
       #      conditions les plus favorables) ;
       #   b) l'observation par MutationObserver ne survit pas à ce runner.
       #

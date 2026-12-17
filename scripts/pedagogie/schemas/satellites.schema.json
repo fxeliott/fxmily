@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "satellites/<id>.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["videoId", "produitPar", "couches", "gestes"],
+  "properties": {
+    "videoId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "couches": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enseignable",
+        "contextuel-jete",
+        "correction-en-direct-avant",
+        "correction-en-direct-apres"
+      ],
+      "properties": {
+        "enseignable": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "contextuel-jete": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "correction-en-direct-avant": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "correction-en-direct-apres": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "gestes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chapitre", "geste"],
+        "properties": {
+          "chapitre": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "geste": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

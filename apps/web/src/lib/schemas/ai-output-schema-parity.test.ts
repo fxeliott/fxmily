@@ -41,10 +41,11 @@ import { WEEKLY_REPORT_OUTPUT_JSON_SCHEMA } from '@/lib/weekly-report/prompt';
  *      `.transform()` de sécurité (`safeFreeText`, anti-Trojan-Source) rendent
  *      le type non représentable, et Zod rend `{}`. Le modèle recevrait un
  *      contrat sans aucune limite anti-hallucination.
- *   2. En mode `input`, un `z.preprocess` fait perdre le caractère OBLIGATOIRE
- *      d'un champ : `account.login` (vérification MT5) sort du `required`
- *      généré alors qu'il y est aujourd'hui. C'est le pipeline le plus sensible
- *      — il tourne toutes les 5 minutes en production.
+ *   2. En mode `input`, un `z.preprocess` faisait perdre le caractère OBLIGATOIRE
+ *      d'un champ : `account.login` (vérification MT5) sortait du `required`
+ *      généré. Zod 4.6 le garde : l'exception qui le masquait est retirée, et un
+ *      test exige désormais `login` dans le `required` généré (pipeline le plus
+ *      sensible, il tourne toutes les 5 minutes en production).
  *   3. Les divergences de CONTRAINTES DE VALEUR sont délibérées et documentées :
  *      Zod est le durcissement serveur d'un contrat de fil volontairement plus
  *      lâche (cf. `verification/vision-schema-parity.test.ts`).
@@ -139,20 +140,6 @@ function wire(schema: z.ZodType): unknown {
   return z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' });
 }
 
-/**
- * Écarts CONNUS, chacun avec sa raison. Toute autre divergence fait rougir.
- *
- * Le format est `chemin.json.pointe -> raison`. Une entrée qui ne correspond
- * plus à rien fait aussi rougir : une exception périmée est une porte ouverte
- * que plus personne ne regarde.
- */
-const KNOWN_GAPS: ReadonlyMap<string, string> = new Map([
-  [
-    'verification:properties.account.required',
-    "`z.preprocess` sur `account.login` : Zod ne peut pas déclarer le type d'ENTRÉE d'un preprocess, donc la génération sort `login` du `required`. Le contrat de fil, lui, l'exige — et doit continuer de l'exiger, sinon le modèle est autorisé à l'omettre. Divergence d'OUTIL, pas de code.",
-  ],
-]);
-
 const PAIRS = [
   ['weekly', weeklyReportOutputSchema, WEEKLY_REPORT_OUTPUT_JSON_SCHEMA],
   ['monthly', monthlyDebriefOutputSchema, MONTHLY_DEBRIEF_OUTPUT_JSON_SCHEMA],
@@ -165,35 +152,6 @@ const PAIRS = [
   ],
   ['verification', verificationVisionOutputSchema, VERIFICATION_VISION_OUTPUT_JSON_SCHEMA],
 ] as const;
-
-/**
- * Applique les exceptions connues à la structure générée.
- *
- * ⚠️ Une exception se applique par AJOUT du seul champ concerné, jamais en
- * recopiant le tableau de l'autre côté. Le premier jet faisait la recopie :
- * `account.required` du généré était remplacé en bloc par celui du manuel,
- * donc l'exception « `login` disparaît » masquait en réalité **tout**
- * désaccord sur les champs obligatoires de `account`. Une revue en contexte
- * frais l'a démontré par mutation — rendre `broker` optionnel côté Zod seul
- * laissait les deux gardes vertes, sur le pipeline qui tourne toutes les cinq
- * minutes en production.
- *
- * L'exception est lue dans {@link KNOWN_GAPS} : vider la map désarme le
- * masquage au lieu de le laisser vivre dans le code.
- */
-function withKnownGaps(pipeline: string, generated: unknown): unknown {
-  const key = `${pipeline}:properties.account.required`;
-  if (!KNOWN_GAPS.has(key)) return generated;
-
-  const g = structuredClone(generated) as Node;
-  const account = (g['properties'] as Node)['account'] as Node;
-  const required = ((account['required'] as string[] | undefined) ?? []).slice();
-  // `Set` plutôt que push : le jour où Zod cessera de perdre `login`, le
-  // masquage ne créera pas un doublon qui ferait rougir pour la mauvaise
-  // raison — c'est le test d'exception périmée, plus bas, qui doit parler.
-  account['required'] = [...new Set([...required, 'login'])].sort();
-  return g;
-}
 
 describe('AI output contracts — wire JSON Schema ↔ Zod shape parity', () => {
   it('covers every AI pipeline that ships a JSON Schema (no pipeline left unguarded)', () => {
@@ -214,51 +172,17 @@ describe('AI output contracts — wire JSON Schema ↔ Zod shape parity', () => 
     it(`${name}: field names, required-ness and object closure match`, () => {
       const generated = shapeOf(wire(zodSchema as z.ZodType));
       const expected = shapeOf(manual);
-      expect(withKnownGaps(name, generated)).toEqual(expected);
+      // No exception left: Zod 4.6 keeps `account.login` required (the one known gap, now closed).
+      expect(generated).toEqual(expected);
     });
   }
 
-  /**
-   * L'exception ne doit réparer QUE `login`. Sans ce test, la garde peut
-   * s'élargir en silence jusqu'à ne plus rien garder — c'est exactement ce
-   * qui s'était produit, et aucun des tests ci-dessus ne le voyait, puisqu'ils
-   * comparent deux schémas RÉELS qui, eux, concordent aujourd'hui.
-   *
-   * On lui donne donc un généré volontairement abîmé : un second champ
-   * obligatoire manquant. Si `withKnownGaps` le répare aussi, la garde ne
-   * garde plus rien.
-   */
-  it('the known gap repairs `login` and NOTHING else (the guard is narrow)', () => {
-    const damaged = {
-      properties: { account: { required: ['broker', 'currency'] } },
-    };
-    const repaired = withKnownGaps('verification', damaged) as Node;
-    const required = ((repaired['properties'] as Node)['account'] as Node)['required'];
-
-    expect(required).toEqual(['broker', 'currency', 'login']);
-    // La reformulation qui compte : un champ absent des DEUX côtés reste
-    // absent. Seul `login` est ajouté.
-    expect(required).not.toContain('server');
-  });
-
-  it('an emptied KNOWN_GAPS map disarms the masking (the exception lives in data)', () => {
-    // La map était décorative dans le premier jet : `withKnownGaps` masquait
-    // en dur, donc vider la map ne retirait rien. Elle est désormais lue.
-    const untouched = { properties: { account: { required: ['broker'] } } };
-    expect(withKnownGaps('weekly', untouched)).toBe(untouched);
-  });
-
-  it('documents every known gap, and none that no longer applies', () => {
-    // Verrou d'INVENTAIRE, pas oracle : il ne prouve pas que l'exception est
-    // fondée, il empêche qu'on en ajoute une sans passer par une revue. Le
-    // vrai oracle est l'assertion qui suit — elle interroge Zod pour de bon.
-    expect([...KNOWN_GAPS.keys()]).toEqual(['verification:properties.account.required']);
+  it('the generated verification contract requires `account.login` (the former known gap stays closed)', () => {
+    // Up to Zod 4.4, `z.preprocess` dropped `login` from the generated `required` and an exception masked it ;
+    // Zod 4.6 keeps it, the exception is gone. If it ever drops again, every pair above turns red, and this says why.
     const raw = wire(verificationVisionOutputSchema) as Node;
     const account = (raw['properties'] as Node)['account'] as Node;
-    expect(
-      (account['required'] as string[]).includes('login'),
-      "l'exception `login` n'a plus lieu d'être : la retirer",
-    ).toBe(false);
+    expect(account['required'] as string[]).toContain('login');
   });
 
   it('keeps every AI contract closed to unknown fields (anti-hallucination)', () => {

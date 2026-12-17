@@ -1943,6 +1943,26 @@
   animation: trackParticleDrift var(--pdur, 18s) var(--e-smooth) infinite;
 }
 
+/* Route enter fade of app/template.tsx, in CSS: the framer version wrote
+   style="opacity:0" into the server HTML and left the first page invisible in WebKit with reduced motion. Here the server
+   writes nothing: the page reaches its own opacity with no script at all, and the reduced-motion rule below ends this fade
+   at once (0.01ms). Opacity only, never a transform on this wrapper (fixed descendants), 180ms, the smooth ease. No fill
+   mode and no delay, on purpose: a fade that kept filling after its end (forwards, both) stays in effect for good, and the
+   wrapper of the whole page keeps a stacking context, so a page's sheet or fixed bar sinks under the app's nav (measured,
+   on the real browser bench) ; a delay would show the page, then empty it and replay the fade (a flash). And never an opacity of its
+   own: the wrapper's resting opacity is the page's. */
+@keyframes route-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.route-fade {
+  animation: route-fade 180ms var(--e-smooth);
+}
+
 /* =============================================================
  * REDUCED MOTION (WCAG 2.3.3 non négociable)
  * ============================================================= */
@@ -1983,7 +2003,8 @@
      (aplatis en High Contrast). On rend l'état courant visible via un outline
      système sur le lien lui-même (a11y review M1, même pattern qu'au-dessus). */
   aside[aria-label='Navigation principale'] a[aria-current='page'],
-  [data-slot='app-bottom-nav'] a[aria-current='page'] {
+  [data-slot='app-bottom-nav'] a[aria-current='page'],
+  [data-slot='app-bottom-nav'] button[data-ici] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -2320,6 +2341,37 @@ body:has([data-slot='cookie-banner']) [data-slot='ios-install-hint'] {
   }
   body:has([data-slot='app-sidebar']) [data-slot='legal-footer'] {
     padding-left: 16rem; /* mirror lg:pl-64 so footer content sits right of the sidebar */
+  }
+}
+
+/* Formation pages (S7 and G1 of CARTE-ECRANS-SUITE): the footer's words on the edges of the page above
+   them, 30 px inside it at 1280 px before, 240 px once the module takes 1600 px. `.fx-page` is min(100% - 2 x its margin,
+   1180px), its margin 24 px from 640 px and 32 px from 1024 px (formation.css, in px) ; from 1800 px the end takes
+   1600 px and the module 1600 px held by the screen's height (formation.css). The footer keeps its px-4,
+   1rem a side (written in rem, so a reader's larger default font keeps the edges), so its box is the page
+   plus 2rem, in the same column (right of the sidebar from 1024 px). Under 640 px both are the full width less 16 px a
+   side already. No :has() inside :has(): the selector would be dropped whole. */
+@media (min-width: 640px) {
+  body:has([data-formation] .fx-page) [data-slot='legal-footer-inner'] {
+    max-width: none;
+    width: min(100% - 48px + 2rem, 1180px + 2rem);
+  }
+}
+@media (min-width: 1024px) {
+  body:has([data-formation] .fx-page) [data-slot='legal-footer-inner'] {
+    width: min(100% - 64px + 2rem, 1180px + 2rem);
+  }
+}
+@media (min-width: 1800px) {
+  body:has([data-formation] .fx-page .fx-fin) [data-slot='legal-footer-inner'] {
+    width: min(100% - 64px + 2rem, 1600px + 2rem);
+  }
+  body:has([data-formation] .fx-page .fx-module) [data-slot='legal-footer-inner'] {
+    width: min(
+      100% - 64px + 2rem,
+      1600px + 2rem,
+      max(1180px, calc((100svh - 340px) * 16 / 9 + 400px)) + 2rem
+    );
   }
 }
 
@@ -3172,6 +3224,809 @@ body:has(
 }
 
 /* =============================================================
+ * APP SHELL : la barre du bas (A16)
+ * -------------------------------------------------------------
+ * Décision produit : la barre d'onglets
+ * classique de l'iPhone, pour toute l'app. Collée au bas de l'écran,
+ * légèrement translucide, cinq entrées de même facture (une icône, son
+ * libellé), l'entrée où l'on est simplement en bleu. Barre nue :
+ * aucun point, aucune pastille, aucun
+ * signal sur une entrée. Elle remplace le rond bleu « Formation » en
+ * relief (version d'avant), et le trait d'accent des onglets.
+ *
+ * Tout l'habillage vit ici : le balisage de la coque ne porte aucune
+ * classe (components/nav/app-shell.tsx), « tu es ici » se lit sur
+ * `aria-current` (un onglet) et `data-ici` (le bouton Menu, sur une page
+ * qu'on n'atteint que par lui).
+ *
+ * Valeurs : celles de la maquette retenue (verre à 82 % en clair,
+ * 80 % en sombre, flou de 20 px saturé à 180 %, icône de 24 px au trait
+ * de 1,75, 2 pour l'entrée courante), sauf le libellé, à 11 px au lieu de
+ * 10,5 : c'est le plancher des tailles de texte du système (Apple HIG,
+ * Accessibility, 2025-06-09). Le gris au repos et le bleu tiennent 4,5:1
+ * sur le verre posé sur le fond le plus clair et le plus sombre de chaque
+ * thème (barre-du-bas.test.ts le recalcule).
+ *
+ * La cellule garde 3.5rem (56 px), la hauteur que supposent tous les
+ * dégagements de la section suivante : la maquette en montrait 55.
+ * `env(safe-area-inset-bottom)` et non une valeur figée : 34 px sur un
+ * iPhone à encoche en app installée, 0 dans Safari.
+ * Le filet : une bordure de 0,5 px, soit un pixel d'écran partout (un
+ * navigateur arrondit au pixel d'écran supérieur toute bordure plus fine).
+ * Le flou garde son jumeau préfixé : Safari ne lit la forme sans préfixe
+ * que depuis sa version 18.0 (WebKit, 2024-09-16).
+ * `prefers-reduced-transparency` : Safari ne le connaît pas encore, les
+ * autres moteurs oui (Windows « effets de transparence » coupés, par
+ * exemple) ; là, la même matière, pleine : la couleur du verre sans sa
+ * transparence, jamais un autre gris (vu à l'atelier : le
+ * fond « élevé » de l'app y dessinait une bande plus sombre que la page).
+ * L'appui : la couleur de l'entrée courante, tout de suite et sans
+ * mouvement (la page suivante peut mettre un instant à venir).
+ * Limite connue, dite : les 4,5:1 valent sur les fonds du
+ * thème. Quand un contenu très contrasté défile sous le verre (un bouton
+ * bleu, une vidéo noire en clair, une image blanche en sombre), un
+ * libellé peut tomber vers 3:1 le temps du passage, avant le flou : c'est
+ * le prix d'un verre à 80 %, celui de la maquette retenue.
+ * ============================================================= */
+[data-slot='app-bottom-nav'] {
+  --nav-verre: rgba(22, 22, 24, 0.8);
+  --nav-plein: #161618;
+  --nav-filet: rgba(255, 255, 255, 0.16);
+  --nav-repos: #98989f;
+  --nav-actif: #3b82f6;
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 0 4px env(safe-area-inset-bottom);
+  border-top: 0.5px solid var(--nav-filet);
+  background: var(--nav-verre);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+.light [data-slot='app-bottom-nav'] {
+  --nav-verre: rgba(249, 249, 251, 0.82);
+  --nav-plein: #f9f9fb;
+  --nav-filet: rgba(0, 0, 0, 0.16);
+  --nav-repos: #6e6e73;
+  --nav-actif: #2563eb;
+}
+[data-slot='app-bottom-nav'] > :is(a, button) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 3.5rem;
+  color: var(--nav-repos);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 13px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  /* No 350 ms tap delay on iOS (WebKit, 2015-12-15), no grey flash under the finger. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-slot='app-bottom-nav'] > :is(a, button) > svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.75;
+}
+[data-slot='app-bottom-nav'] > :is(a[aria-current='page'], button[data-ici]) {
+  color: var(--nav-actif);
+  font-weight: 600;
+}
+[data-slot='app-bottom-nav'] > :is(a[aria-current='page'], button[data-ici]) > svg {
+  stroke-width: 2;
+}
+/* An icon made of one closed shape fills when it is the current one, as on the chosen mock-up. */
+[data-slot='app-bottom-nav'] > a[aria-current='page'] > svg > path:only-child {
+  fill: currentColor;
+}
+[data-slot='app-bottom-nav'] > :is(a, button):active {
+  color: var(--nav-actif);
+}
+/* A hover only where a pointer hovers: after a touch no entry stays lit. */
+@media (hover: hover) {
+  [data-slot='app-bottom-nav']
+    > :is(a, button):not([aria-current='page'], [data-ici], :active):hover {
+    color: var(--t-1);
+  }
+}
+/* The app's base ring (a 4 px halo on every link and button) would spill over the neighbours: here, the outline alone. */
+[data-slot='app-bottom-nav'] > :is(a, button):focus-visible {
+  outline: 2px solid var(--nav-actif);
+  outline-offset: -3px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot='app-bottom-nav'] {
+    background: var(--nav-plein);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* A browser that cannot blur at all: the same plain matter, never a glass through which the page reads sharp. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-slot='app-bottom-nav'] {
+    background: var(--nav-plein);
+  }
+}
+/* High contrast: the system forces the outline's colour, which could equal the Highlight of « you are here » ; the
+   focus is thicker and in CanvasText, and comes after it. */
+@media (forced-colors: active) {
+  [data-slot='app-bottom-nav'] > :is(a, button):focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+}
+/* 64rem, not 1024px: the column appears at Tailwind's `lg` (64rem, counted on the reader's font size). In px the bar
+   left at 1024 px while, with a browser font of 20 px, the column waited for 1280 px: no navigation at all in between.
+   The bar and the column now swap at the same width, whatever the font size. */
+@media (min-width: 64rem) {
+  [data-slot='app-bottom-nav'] {
+    display: none;
+  }
+}
+
+/* =============================================================
+ * APP SHELL : le Menu, au téléphone et à l'ordinateur (A16 b, c)
+ * -------------------------------------------------------------
+ * Décision produit, prise sur la maquette (refonte du Menu, style
+ * Apple) :
+ * au téléphone, « Menu » ouvre une page entière, comme les Réglages de
+ * l'iPhone, sous la barre du bas qui reste en place ; à l'ordinateur,
+ * une colonne façon Mac. Le rangement (les groupes, leurs lignes, leur
+ * ordre) ne bouge pas : il vient de nav-items.ts.
+ *
+ * Tout l'habillage vit ici : le balisage de la coque ne porte aucune
+ * classe pour ces deux écrans (components/nav/app-shell.tsx).
+ * Le Menu du téléphone est dessiné par la coque, par-dessus la page (une
+ * boîte de dialogue non modale), et non servi comme une route : il
+ * s'ouvre tout de suite, même sans réseau, et la page dessous garde ce
+ * qu'elle tenait. Tant qu'il est ouvert, cette page est hors de vue et
+ * hors de portée du clavier comme d'un lecteur d'écran (dernière règle).
+ *
+ * Les couleurs sont celles de la maquette : les fonds « groupés »
+ * d'iOS, un seul accent, son bleu. Cinq écarts, pour qu'un texte tienne
+ * 4,5:1 et un état 3:1 (menu.test.ts le recalcule) : « Déconnexion » en
+ * clair prend le rouge d'accessibilité d'Apple (#d70015 ; son rouge
+ * courant, #ff3b30, tombe à 3,5:1 sur du blanc) ; le libellé de la ligne
+ * où l'on est, posé sur sa teinte bleue, prend un bleu d'un cran plus
+ * contrasté (#1d4ed8 en clair, #60a5fa en sombre) ; le gris secondaire du
+ * clair est plus sombre (#67676c au lieu de #6e6e73) ; le mot du champ de
+ * recherche, qui est le libellé d'un bouton, a son propre gris ; et le
+ * segment choisi de l'apparence porte un liseré (son seul fond ne se
+ * détachait de la piste qu'à 1,2:1 en clair).
+ * Le verre de la colonne suit la barre du bas : le même flou, et la
+ * même matière pleine quand le système coupe la transparence ou que le
+ * navigateur ne sait pas flouter.
+ * Limite connue, dite : les dégagements de la page sous la barre et à
+ * côté de la colonne basculent encore en pixels (1023 et 1024 px), la
+ * barre et la colonne à 64rem ; avec une police de navigateur agrandie
+ * les deux se décalent, comme avant ce lot.
+ * ============================================================= */
+[data-slot='app-menu'],
+[data-slot='app-sidebar'] {
+  --m-fond: #000000;
+  --m-carte: #1c1c1e;
+  --m-texte: #f5f5f7;
+  --m-texte-2: #98989f;
+  --m-recherche: #a1a1a8;
+  --m-filet: rgba(84, 84, 88, 0.65);
+  --m-filet-verre: rgba(255, 255, 255, 0.16);
+  --m-accent: #3b82f6;
+  --m-accent-ici: #60a5fa;
+  --m-ici: rgba(59, 130, 246, 0.24);
+  --m-rouge: #ff453a;
+  --m-chevron: rgba(235, 235, 245, 0.3);
+  --m-champ: rgba(118, 118, 128, 0.24);
+  --m-appui: rgba(255, 255, 255, 0.08);
+  --m-segment: #636366;
+  --m-segment-bord: #a1a1a8;
+  --m-verre: rgba(28, 28, 30, 0.86);
+  --m-plein: #1c1c1e;
+  --m-verre-titre: rgba(22, 22, 24, 0.8);
+  --m-plein-titre: #161618;
+  color: var(--m-texte);
+  -webkit-font-smoothing: antialiased;
+}
+.light [data-slot='app-menu'],
+.light [data-slot='app-sidebar'] {
+  --m-fond: #f2f2f7;
+  --m-carte: #ffffff;
+  --m-texte: #1d1d1f;
+  --m-texte-2: #67676c;
+  --m-recherche: #5e5e63;
+  --m-filet: rgba(60, 60, 67, 0.29);
+  --m-filet-verre: rgba(0, 0, 0, 0.16);
+  --m-accent: #2563eb;
+  --m-accent-ici: #1d4ed8;
+  --m-ici: rgba(37, 99, 235, 0.12);
+  --m-rouge: #d70015;
+  --m-chevron: rgba(60, 60, 67, 0.3);
+  --m-champ: rgba(118, 118, 128, 0.12);
+  --m-appui: rgba(0, 0, 0, 0.06);
+  --m-segment: #ffffff;
+  --m-segment-bord: #77777c;
+  --m-verre: rgba(236, 236, 240, 0.86);
+  --m-plein: #ececf0;
+  --m-verre-titre: rgba(249, 249, 251, 0.82);
+  --m-plein-titre: #f9f9fb;
+}
+
+/* What the two screens share: a line of the navigation, the search, the pinned cards, the account, the appearance, the
+   way out. */
+:is([data-slot='app-menu'], [data-slot='app-sidebar']) :is(h1, h2, p, ul) {
+  margin: 0;
+  padding: 0;
+}
+:is([data-slot='app-menu'], [data-slot='app-sidebar']) ul {
+  list-style: none;
+}
+:is([data-slot='app-menu'], [data-slot='app-sidebar']) nav a {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:is([data-slot='app-menu'], [data-slot='app-sidebar']) nav li > a > svg:first-child {
+  flex: none;
+  color: var(--m-accent);
+  stroke-width: 1.75;
+}
+:is([data-slot='app-menu'], [data-slot='app-sidebar']) nav li > a > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-slot='app-chevron'] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--m-chevron);
+  stroke-width: 2.4;
+}
+[data-slot='app-recherche'] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  background: var(--m-champ);
+  /* Its word is a button's label, not a placeholder: a grey of its own, 4.5:1 on the field's ground in both themes. */
+  color: var(--m-recherche);
+  text-align: left;
+}
+[data-slot='app-recherche'] > svg {
+  flex: none;
+  stroke-width: 2;
+}
+[data-slot='app-recherche'] > span {
+  flex: 1;
+}
+/* The pinned objective and rank, when the member has them: their own content untouched, their box the screen's (a card
+   of the Menu, a line of the column) ; the box they bring is the old column's. Nothing when he has neither. One column
+   that cannot grow with what it holds: an `auto` track took the width of the objective's title, which the component
+   cuts on purpose, and the card ran out of the column over the page. */
+[data-slot='app-epingles'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-slot='app-epingles']:not(:has(a)) {
+  display: none;
+}
+[data-slot='app-epingles'] > div {
+  padding: 0;
+}
+[data-slot='app-epingles'] a {
+  border: 0;
+}
+[data-slot='app-compte-qui'] {
+  display: flex;
+  align-items: center;
+}
+[data-slot='app-compte-qui'] > p {
+  display: grid;
+  min-width: 0;
+}
+[data-slot='app-compte-qui'] > p > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A long name wraps: cut, it could be read whole nowhere on these screens (WCAG 1.4.12, and a plain long name). */
+[data-slot='app-compte-qui'] > p > span:first-child {
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-slot='app-compte-qui'] > p > span:last-child {
+  color: var(--m-texte-2);
+}
+/* The appearance: three real radio buttons in their labels (the keyboard and the readers are the browser's own) ; the
+   button itself covers its segment, unseen, and the segment of the checked one is the raised one. */
+[data-slot='app-segments'] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--m-champ);
+}
+[data-slot='app-segments'] > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-slot='app-segments'] > label {
+  position: relative;
+  border-radius: 7px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+[data-slot='app-segments'] > label > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+/* The chosen segment: its ground, a hairline around it (its ground alone stands off the track at 1.2:1 in the light
+   theme, WCAG 1.4.11 asks 3:1 for a state) and a soft lift. Before the hydration no button is checked (the server
+   does not know the choice kept in the browser): the segment of the theme already written on <html> is drawn as the
+   chosen one, so nothing jumps for a member in Clair or in Sombre. */
+[data-slot='app-segments'] > label:has(> input:checked),
+html.dark [data-slot='app-segments']:not(:has(input:checked)) > label:has(> input[value='dark']),
+html.light [data-slot='app-segments']:not(:has(input:checked)) > label:has(> input[value='light']) {
+  background: var(--m-segment);
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px var(--m-segment-bord),
+    0 3px 8px rgba(0, 0, 0, 0.12);
+}
+[data-slot='app-segments'] > label:has(> input:focus-visible) {
+  outline: 2px solid var(--m-accent);
+  outline-offset: 2px;
+}
+/* The app's base ring (a 4 px halo on every link and button) would spill over the lines around: here, the outline
+   alone, inside the line. The formation's block keeps its own, outside it (its section, at the end of this sheet). */
+:is([data-slot='app-menu'], [data-slot='app-sidebar'])
+  :is(a, button):not([data-slot='formation-bloc']):focus-visible {
+  outline: 2px solid var(--m-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+[data-slot='app-recherche'],
+[data-slot='app-compte'] > form > button {
+  cursor: pointer;
+}
+/* High contrast: the system drops grounds and shadows, so the chosen segment is told by its border, never by an
+   outline: the focus is an outline, and in a group of radio buttons the segment that has the focus is always the chosen
+   one (two outlines of one weight, the later rule won and the focus was never seen ; review of the lot). Each segment
+   keeps a border of the ground's colour (a transparent one would be drawn by the system), the chosen one takes
+   Highlight ; then the focus, thicker and in CanvasText, as on the lines (the bar's own rule, for the same reason). */
+@media (forced-colors: active) {
+  [data-slot='app-segments'] > label {
+    border: 2px solid Canvas;
+  }
+  [data-slot='app-segments'] > label:has(> input:checked) {
+    border-color: Highlight;
+  }
+  [data-slot='app-segments'] > label:has(> input:focus-visible) {
+    outline: 3px solid CanvasText;
+    outline-offset: 2px;
+  }
+  :is([data-slot='app-menu'], [data-slot='app-sidebar'])
+    :is(a, button):not([data-slot='formation-bloc']):focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+}
+
+/* ── Le Menu (téléphone) ─────────────────────────────────────── */
+/* A whole page over the screen, and under the bar: as on an iPhone, the list passes beneath the bar's glass. Stopped at
+   the bar's top it covered the bar's own hairline by a pixel (seen in the workshop). The page's floating
+   parts (the +, the hints) are out of sight while it is open (last rule of this section), the dialogs stay above it
+   (the search it opens). It scrolls by itself and never drags the page behind it ; the room of the bar is kept at
+   its foot, and for a line the keyboard brings into view. */
+[data-slot='app-menu'] {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(22px + env(safe-area-inset-top)) 16px
+    calc(3.5rem + env(safe-area-inset-bottom) + 32px);
+  scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom) + 8px);
+  background: var(--m-fond);
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.012em;
+}
+/* On a wide phone or a tablet the cards keep the width of a list one reads, centred. */
+[data-slot='app-menu'] > * {
+  flex: none;
+  width: 100%;
+  max-width: 560px;
+}
+[data-slot='app-menu'] > h1 {
+  margin-bottom: 10px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 41px;
+  letter-spacing: -0.022em;
+}
+[data-slot='app-menu'] [data-slot='app-recherche'] {
+  height: 36px;
+  margin-bottom: 22px;
+  padding: 0 8px;
+}
+[data-slot='app-menu'] [data-slot='app-recherche'] > svg {
+  width: 17px;
+  height: 17px;
+}
+[data-slot='app-menu'] nav > section + section {
+  margin-top: 28px;
+}
+[data-slot='app-menu'] nav h2 {
+  padding: 0 16px 7px;
+  color: var(--m-texte-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+[data-slot='app-menu'] nav ul,
+[data-slot='app-menu'] [data-slot='app-compte-qui'],
+[data-slot='app-menu'] [data-slot='app-apparence'],
+[data-slot='app-menu'] [data-slot='app-compte'] > form > button,
+[data-slot='app-menu'] [data-slot='app-epingles'] a {
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: var(--m-carte);
+}
+[data-slot='app-menu'] nav li > a {
+  position: relative;
+  height: 48px;
+  padding: 0 14px 0 16px;
+}
+[data-slot='app-menu'] nav li > a > svg:first-child {
+  width: 22px;
+  height: 22px;
+  margin-right: 14px;
+}
+/* The hairline between two lines starts after the icon, as in a list of iOS. */
+[data-slot='app-menu'] nav li + li > a::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 52px;
+  border-top: 0.5px solid var(--m-filet);
+  content: '';
+}
+/* The press: a veil laid over the card's own ground, at once and with no motion (a ground in its place would darken
+   a dark card instead of lighting it). */
+[data-slot='app-menu'] nav a:active,
+[data-slot='app-menu'] [data-slot='app-compte'] > form > button:active,
+[data-slot='app-menu'] [data-slot='app-epingles'] a:active {
+  background-image: linear-gradient(var(--m-appui), var(--m-appui));
+}
+[data-slot='app-menu'] [data-slot='app-epingles'] {
+  gap: 12px;
+  margin-top: 28px;
+}
+[data-slot='app-menu'] [data-slot='app-epingles'] a {
+  padding: 12px 16px;
+}
+[data-slot='app-menu'] [data-slot='app-compte'] {
+  display: grid;
+  gap: 24px;
+  margin-top: 28px;
+}
+[data-slot='app-menu'] [data-slot='app-compte-qui'] {
+  gap: 12px;
+  padding: 12px 16px;
+}
+[data-slot='app-menu'] [data-slot='app-compte-qui'] > p > span:last-child {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+/* The word and its control on one line ; on a very narrow screen or a much enlarged text the control shrinks, then
+   goes under the word, and never over it. */
+[data-slot='app-menu'] [data-slot='app-apparence'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 52px;
+  padding: 8px 10px 8px 16px;
+}
+[data-slot='app-menu'] [data-slot='app-apparence'] > span {
+  flex: none;
+}
+[data-slot='app-menu'] [data-slot='app-segments'] {
+  flex: 1 1 150px;
+  max-width: 192px;
+  margin-left: auto;
+}
+[data-slot='app-menu'] [data-slot='app-segments'] > label {
+  padding: 5px 0;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+[data-slot='app-menu'] [data-slot='app-compte'] > form > button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 48px;
+  color: var(--m-rouge);
+}
+[data-slot='app-menu'] [data-slot='app-compte'] > form > button > svg {
+  display: none;
+}
+/* The compact title of an iPhone: it comes once the large title has left the screen, by the scroll of the Menu itself,
+   with no script. A browser that cannot tie an animation to a scroll never shows it: the Menu is whole without it.
+   Where it shows, a line brought into view by the keyboard stops under it, never behind it (WCAG 2.4.11). */
+[data-slot='app-menu-titre'] {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  [data-slot='app-menu'] {
+    scroll-timeline: --app-menu block;
+    scroll-padding-top: calc(52px + env(safe-area-inset-top));
+  }
+  [data-slot='app-menu-titre'] {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    max-width: none;
+    height: calc(44px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 0.5px solid var(--m-filet-verre);
+    background: var(--m-verre-titre);
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    animation: app-menu-titre linear both;
+    animation-timeline: --app-menu;
+    animation-range: 40px 64px;
+  }
+  @keyframes app-menu-titre {
+    to {
+      opacity: 1;
+    }
+  }
+}
+/* On a computer the column is the Menu: a window widened while the Menu is open hides it, and the page is there again. */
+@media (min-width: 64rem) {
+  [data-slot='app-menu'] {
+    display: none;
+  }
+}
+
+/* ── La colonne (ordinateur) ─────────────────────────────────── */
+[data-slot='app-sidebar'] {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  display: none;
+  flex-direction: column;
+  width: 16rem;
+  border-right: 0.5px solid var(--m-filet);
+  background: var(--m-verre);
+  font-size: 13px;
+  line-height: 16px;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+.light [data-slot='app-sidebar'] {
+  border-right-color: rgba(60, 60, 67, 0.36);
+}
+/* 64rem: Tailwind's `lg`, where the content leaves its place to the column (`lg:pl-64`) and the bottom bar goes. */
+@media (min-width: 64rem) {
+  [data-slot='app-sidebar'] {
+    display: flex;
+  }
+}
+[data-slot='app-marque'] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 52px;
+  padding: 0 16px;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+}
+[data-slot='app-sidebar'] > [data-slot='app-recherche'] {
+  flex: none;
+  height: 30px;
+  margin: 0 10px;
+  padding: 0 5px 0 8px;
+  border-radius: 8px;
+}
+[data-slot='app-sidebar'] > [data-slot='app-recherche'] > svg {
+  width: 14px;
+  height: 14px;
+}
+[data-slot='app-recherche'] > kbd {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--m-carte);
+  box-shadow: 0 0 0 0.5px var(--m-filet);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+}
+/* The list scrolls under a still foot: its last 36 px fade out, like the scroll edge of macOS. It keeps that much room
+   under its last line, and a line the keyboard brings into view stops above the fade, so each can be read whole. */
+[data-slot='app-sidebar'] > nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px 36px;
+  scroll-padding-bottom: 36px;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+[data-slot='app-sidebar'] nav p {
+  padding: 14px 10px 6px;
+  color: var(--m-texte-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+[data-slot='app-sidebar'] nav li > a {
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+[data-slot='app-sidebar'] nav li > a > svg:first-child {
+  width: 18px;
+  height: 18px;
+}
+/* You are here: the line's ground in his blue, its label in blue and heavier ; no bar, no glow. */
+[data-slot='app-sidebar'] nav a[aria-current='page'] {
+  background: var(--m-ici);
+  color: var(--m-accent-ici);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  [data-slot='app-sidebar'] nav a:not([aria-current='page']):hover,
+  [data-slot='app-sidebar'] [data-slot='app-epingles'] a:hover,
+  [data-slot='app-sidebar'] [data-slot='app-compte'] > form > button:hover {
+    background: var(--m-appui);
+  }
+}
+[data-slot='app-sidebar'] [data-slot='app-epingles'] {
+  flex: none;
+  gap: 2px;
+  padding: 4px 10px 6px;
+}
+[data-slot='app-sidebar'] [data-slot='app-epingles'] a {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: transparent;
+}
+/* The rank's badge is cut out of its card by a ring of the card's own ground (`--bg-2` in the component): the ring
+   follows the ground these screens give the card, or it shows as a grey circle around the trophy. */
+[data-slot='app-menu'] [data-slot='rank-footer'] {
+  --bg-2: var(--m-carte);
+}
+[data-slot='app-sidebar'] [data-slot='rank-footer'] {
+  --bg-2: var(--m-plein);
+}
+[data-slot='app-sidebar'] [data-slot='app-compte'] {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 0.5px solid var(--m-filet);
+}
+[data-slot='app-sidebar'] [data-slot='app-compte-qui'] {
+  gap: 10px;
+  padding: 2px 6px;
+}
+[data-slot='app-sidebar'] [data-slot='app-compte-qui'] > p > span:last-child {
+  font-size: 12px;
+}
+/* The word « Apparence » is the Menu's: in the column the control speaks for itself, and its legend names it to a reader. */
+[data-slot='app-sidebar'] [data-slot='app-apparence'] > span {
+  display: none;
+}
+[data-slot='app-sidebar'] [data-slot='app-segments'] > label {
+  padding: 4px 0;
+  font-size: 12px;
+}
+[data-slot='app-sidebar'] [data-slot='app-compte'] > form > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+[data-slot='app-sidebar'] [data-slot='app-compte'] > form > button > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--m-texte-2);
+  stroke-width: 1.75;
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot='app-sidebar'] {
+    background: var(--m-plein);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-slot='app-menu-titre'] {
+    background: var(--m-plein-titre);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* A browser that cannot blur at all: the same plain matter, never a glass through which the page reads sharp. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-slot='app-sidebar'] {
+    background: var(--m-plein);
+  }
+  [data-slot='app-menu-titre'] {
+    background: var(--m-plein-titre);
+  }
+}
+/* Under an open Menu the page is out of sight, with all it holds and the skip link that targets it: nothing shows
+   behind the Menu nor over it but the bar. Out of reach is the shell's own doing (`inert` on the content): a rule of
+   visibility can be undone by a descendant. At the keyboard, Tab turns inside the Menu and Escape gives the bar back.
+   Only where the Menu shows: at 64rem and more it is hidden and the page stays. The list below is exact, and never
+   names the bar nor the Menu (menu.test.ts). */
+@media not all and (min-width: 64rem) {
+  body:has([data-slot='app-menu'])
+    :is(
+      [data-slot='app-contenu'],
+      [data-slot='evitement'],
+      [data-slot='legal-footer'],
+      [data-slot='log-express-fab'],
+      [data-slot='cookie-banner'],
+      [data-slot='a2hs-hint'],
+      [data-slot='ios-install-hint']
+    ) {
+    visibility: hidden;
+  }
+}
+
+/* =============================================================
  * APP SHELL — clearances mobile sous la bottom tab bar
  * -------------------------------------------------------------
  * La bottom-nav (`[data-slot="app-bottom-nav"]`) est `fixed bottom-0` sur
@@ -3670,5 +4525,223 @@ body:has(
 @media (forced-colors: active) {
   [data-slot='card'][data-interactive]:not([data-glass])::after {
     display: none;
+  }
+}
+
+/* =============================================================
+ * FORMATION : le bloc de la coque (phase 06, L3, décision 3)
+ * -------------------------------------------------------------
+ * Dans la colonne et sur la page Menu, un bloc sous « Accueil » avec
+ * l'image du module en cours. L'onglet de la
+ * barre du bas n'a plus rien à lui ici : c'est
+ * une entrée comme les autres, habillée par la section « la barre du bas »
+ * plus haut.
+ * A16 b et c (la maquette retenue) : plus de filet
+ * ni de teinte au repos. Sur la page Menu c'est une carte de la liste ;
+ * dans la colonne, la ligne la plus marquée (une image, deux lignes), et
+ * « tu es ici » s'y dit comme sur les autres lignes, par la teinte bleue
+ * et le titre en bleu. Ses mesures par écran et ses couleurs (`--m-*`)
+ * vivent dans la section « le Menu » plus haut ; ici, ce que le bloc a en
+ * propre partout : sa forme, son appui, son focus, son image.
+ * Anneau de focus : #3B82F6 en sombre, #2563EB en clair (les jetons de
+ * app/(pedagogie)/formation.css), durées 80 et 220 ms.
+ * Ces règles ne s'appliquent qu'au data-slot ci-dessous, rendu seulement
+ * quand formationDeLaCoque() le donne.
+ * ============================================================= */
+[data-slot='formation-bloc'] {
+  --fx-nav-focus: #3b82f6;
+  /* No 350 ms tap delay on iOS (WebKit, 2015-12-15): the press shows at once. */
+  touch-action: manipulation;
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.light [data-slot='formation-bloc'] {
+  --fx-nav-focus: #2563eb;
+}
+[data-slot='formation-bloc']:active {
+  transform: scale(0.98);
+  transition-duration: 80ms;
+}
+/* Reduced motion (visuel p9, K8-55 ; DECISIONS-VISUEL l.77-79, fades only): the block does not shrink under the press. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='formation-bloc']:active {
+    transform: none;
+  }
+}
+/* Outside the block (L3-bis, MINEUR 1): in high contrast « you are here » is its border, the focus must not merge
+   with it. 3 px: the column's list clips at 10 px, the outline and its offset hold in it. The inner outline the Menu
+   gives its other lines leaves the block out, for this one. */
+[data-slot='formation-bloc']:focus-visible {
+  outline: 2px solid var(--fx-nav-focus);
+  outline-offset: 3px;
+}
+/* You are here: the tint of a current line and its title in blue, as on the other lines ; no ring, no filet. */
+[data-slot='formation-bloc'][aria-current='page'] {
+  background: var(--m-ici);
+}
+[data-slot='formation-bloc'][aria-current='page'] [data-slot='formation-bloc-titre'] {
+  color: var(--m-accent-ici);
+}
+/* In the Menu of the phone: a card of the list, under « Accueil ». Its press is the list's own, a veil with no motion
+   (two answers to the finger in one list would read as two kinds of line). */
+[data-slot='app-menu'] [data-slot='formation-bloc'] {
+  gap: 14px;
+  overflow: hidden;
+  margin-top: 20px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 12px;
+  background-color: var(--m-carte);
+}
+[data-slot='app-menu'] [data-slot='formation-bloc']:active {
+  transform: none;
+}
+[data-slot='app-menu'] [data-slot='formation-bloc-texte'] {
+  flex: 1;
+}
+[data-slot='app-menu'] [data-slot='formation-bloc-titre'] {
+  font-size: 17px;
+  line-height: 22px;
+}
+[data-slot='app-menu'] [data-slot='formation-bloc-ligne'] {
+  color: var(--m-texte-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+/* In the column of the computer: the fullest line of the list (an image, two lines). */
+[data-slot='app-sidebar'] [data-slot='formation-bloc'] {
+  gap: 10px;
+  margin: 2px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+[data-slot='app-sidebar'] [data-slot='formation-bloc-image'] {
+  width: 64px;
+  border-radius: 6px;
+}
+[data-slot='app-sidebar'] [data-slot='formation-bloc-titre'] {
+  font-size: 14px;
+  line-height: 18px;
+}
+[data-slot='app-sidebar'] [data-slot='formation-bloc-ligne'] {
+  color: var(--m-texte-2);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+/* On the tint of the page one is on, and under the hover, that secondary grey falls under 4.5:1 at 12 px (4.1 in the
+   light theme): the line takes the grey of the search field, firmer (review of the lot ; menu.test.ts recomputes it). */
+[data-slot='app-sidebar']
+  [data-slot='formation-bloc'][aria-current='page']
+  [data-slot='formation-bloc-ligne'] {
+  color: var(--m-recherche);
+}
+@media (hover: hover) {
+  [data-slot='app-sidebar'] [data-slot='formation-bloc']:hover [data-slot='formation-bloc-ligne'] {
+    color: var(--m-recherche);
+  }
+}
+/* His cover, in its own 16:9 frame (the plate of the module in progress, as on the formation home). */
+[data-slot='formation-bloc-image'] {
+  flex: none;
+  width: 72px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #05070b center / cover no-repeat;
+  /* A16 b and c: a hairline around the cover, as on a list of iOS ; the relief and its drop shadow left with the old
+     column (on the white card of the Menu page they drew a smudge under the image). */
+  box-shadow: 0 0 0 0.5px var(--m-filet);
+}
+/* D26: an illustration of Claude in place of a plate (a module's cover, a video's thumbnail): its ground, then the
+   layers the server lit at the member's step (1 to k, never code), laid in one cell over it ; each image in the
+   app's two themes through its one mechanism, the class next-themes writes on <html> (dark by default, .light
+   otherwise): the file of the other theme has no box, so, lazy, it is never fetched. Nothing moves. */
+.fx-illu {
+  display: grid;
+  grid-template: 100% / 100%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.fx-illu > img {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:root:not(.light) .fx-illu > .fx-illu-clair,
+:root.light .fx-illu > .fx-illu-sombre {
+  display: none;
+}
+/* A module without its whole cover of Claude (D26): a calm tile, CSS alone, no image ; the plate of the phase 02 stays
+   in history, no longer served (REGLES l.536). It takes its box (16:9 when the box has no height of its own), in the
+   page's matter (its card's ground, a soft light from the top right), the theme by the same class. Nothing moves. */
+.fx-tuile {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: inherit;
+  background-color: var(--fx-carte-fond, #1c1c1e);
+  background-image: radial-gradient(
+    120% 90% at 100% 0%,
+    color-mix(in srgb, #ffffff 8%, transparent),
+    transparent 60%
+  );
+}
+:root.light .fx-tuile {
+  background-color: var(--fx-carte-fond, #ffffff);
+}
+/* The thumbnail of each video of the module, small, in the line of its step (D26): the poster is the module's cover. */
+[data-formation] .fx-etape:has(> .fx-etape-miniatures) {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+.fx-etape-miniatures {
+  display: flex;
+  gap: 6px;
+  align-self: center;
+}
+.fx-etape-miniature {
+  display: block;
+  width: 64px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+}
+[data-slot='formation-bloc-texte'] {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+[data-slot='formation-bloc-titre'] {
+  font-weight: 600;
+}
+[data-slot='formation-bloc-ligne'] {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  [data-slot='formation-bloc'] {
+    border: 2px solid ButtonText;
+  }
+  /* The block has no ring (visuel p8 §5): here, you are here is its border in Highlight, never an outline, so the
+     focus keeps the outline (L3-bis, MINEUR 1). The tab of the bar is told as every tab is (a11y review M1, above). */
+  [data-slot='formation-bloc'][aria-current='page'] {
+    border: 4px solid Highlight;
+  }
+}
+
+/* On paper, the columns of the shell do not push its foot when a drawing of the course goes to the next page whole. */
+@media print {
+  :is(body, div):has([data-formation]) {
+    display: block;
   }
 }

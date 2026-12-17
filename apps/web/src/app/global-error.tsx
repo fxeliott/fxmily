@@ -159,6 +159,7 @@ export default function GlobalError({
             </button>
             <button
               type="button"
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- this boundary replaces the root layout: the router may be the broken part, a full reload of the home is the point
               onClick={() => (window.location.href = '/')}
               style={{
                 background: 'transparent',

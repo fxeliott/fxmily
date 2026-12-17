@@ -1,0 +1,64 @@
+{
+  "items": [
+    {
+      "id": "q-1",
+      "notionId": "comprehension-de-marche.biais-directeur",
+      "claimId": "1000000001-c001",
+      "forme": "qcm",
+      "enonce": "Que regarde-t-on avant la seance pour poser son biais ?",
+      "options": ["le dollar et les taux", "le carnet d'ordres"],
+      "reponse": 0,
+      "explication": "Le biais se pose sur le dollar et les taux, avant la seance.",
+      "ancre": { "videoId": "1000000001", "debutMs": 0 },
+      "abstention": false
+    },
+    {
+      "id": "q-2",
+      "notionId": "comprehension-de-marche.zone-de-cession",
+      "claimId": "1000000001-c003",
+      "forme": "qcm",
+      "enonce": "Quelle zone cherche-t-on ensuite ?",
+      "options": ["une zone ou les vendeurs ont cede", "le plus haut du mois"],
+      "reponse": 0,
+      "explication": "La zone utile est celle ou les vendeurs ont deja cede.",
+      "ancre": { "videoId": "1000000001", "debutMs": 60000 },
+      "abstention": false
+    },
+    {
+      "id": "q-3",
+      "notionId": "comprehension-de-marche.lecture-mixte",
+      "claimId": "1000000001-c008",
+      "forme": "vrai-faux",
+      "enonce": "Le biais du jour se lit en quatre heures.",
+      "options": ["vrai", "faux"],
+      "reponse": 0,
+      "explication": "C'est l'unite de temps dite dans la video fictive.",
+      "ancre": { "videoId": "1000000001", "debutMs": 30000 },
+      "abstention": false
+    },
+    {
+      "id": "q-4",
+      "notionId": "comprehension-de-marche.biais-directeur",
+      "claimId": "1000000001-c002",
+      "forme": "qcm",
+      "enonce": "Quel indicateur la video fictive recommande-t-elle pour le biais ?",
+      "options": ["le cours ne le dit pas", "le RSI"],
+      "reponse": 0,
+      "explication": "La video ne nomme aucun indicateur pour le biais : l'abstention est la bonne reponse.",
+      "ancre": { "videoId": "1000000001", "debutMs": 0 },
+      "abstention": true
+    },
+    {
+      "id": "q-5",
+      "notionId": "comprehension-de-marche.zone-de-cession",
+      "claimId": "1000000001-c003",
+      "forme": "qcm",
+      "enonce": "Qui a cede dans la zone cherchee ?",
+      "options": ["les vendeurs", "les acheteurs"],
+      "reponse": 0,
+      "explication": "Les vendeurs ont deja cede dans cette zone.",
+      "ancre": { "videoId": "1000000001", "debutMs": 60000 },
+      "abstention": false
+    }
+  ]
+}

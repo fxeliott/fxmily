@@ -6,7 +6,7 @@ import { getMyLeaderboardRank } from '@/lib/leaderboard/service';
 
 /**
  * RankFooterSlot — the member's standing pinned into the navigation chrome
- * (sidebar desktop + drawer mobile), just above the user footer, so "où je me
+ * (desktop column + the Menu of the phone), just above the user footer, so "où je me
  * situe" and, above all, the member's own FACE (their uploaded photo) stay
  * visible on EVERY authenticated page. This is the "leaderboard mis en avant sur
  * chaque compte" + "photo de profil pour créer plus de liens" requirement made

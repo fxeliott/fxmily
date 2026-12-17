@@ -35,10 +35,9 @@ name: Guide surfaces walk
 
 on:
   workflow_dispatch: {}
-  # AJOUT DU 2026-07-30 — une revue adverse a mesuré que ce workflow ne tournait
-  # NI sur PR NI sur push : uniquement au cron de 04:00 UTC. Une régression du
-  # guide n'était donc vue qu'après merge, sur un run que personne n'est tenu de
-  # regarder.
+  # Ce workflow ne tournait NI sur PR NI sur push : uniquement au cron de 04:00
+  # UTC. Une régression du guide n'était donc vue qu'après merge, sur un run que
+  # personne n'est tenu de regarder.
   #
   # Le filtre est étroit À DESSEIN. Faire tourner les 24 surfaces sur toute PR
   # ajouterait un quart d'heure au chemin critique du dépôt (mesuré : 59 s à
@@ -48,9 +47,9 @@ on:
   # ajouter, retirer ou casser une entrée.
   #
   # ⚠️ CE FILTRE NE COUVRE PAS un composant partagé qui casserait une surface,
-  # et rien d'autre ne le couvre non plus sur PR. Une première rédaction de ce
-  # commentaire prétendait que `reduced-motion-behaviour.spec.ts` s'en chargeait
-  # « dans un check requis » : c'est surestimé. Ce spec ne visite QUE `/mindset`
+  # et rien d'autre ne le couvre non plus sur PR. Ce n'est pas
+  # `reduced-motion-behaviour.spec.ts` qui s'en charge « dans un check requis » :
+  # ce spec ne visite QUE `/mindset`
   # et n'observe qu'un `<line>` décoratif — c'est un canari qui prouve que
   # `useAfterHydration` bascule encore, pas une couverture des 24 surfaces. Un
   # token de `globals.css` ou une `ui/card` qui casse un écran du guide passera
@@ -159,7 +158,7 @@ jobs:
       # DEUXIÈME PASSE — LE MÊME MEMBRE, AVEC `prefers-reduced-motion: reduce`.
       #
       # Ce réglage d'accessibilité système cassait l'hydratation React de six
-      # composants (mesuré le 2026-07-30 : `/review`, `/mindset`, `/calendrier`,
+      # composants (mesuré : `/review`, `/mindset`, `/calendrier`,
       # `/guide`, puis `/objectifs` et `/track` révélés par ce balayage même).
       # La passe en mouvement NORMAL était verte pendant tout ce temps : elle ne
       # pouvait pas voir le défaut, puisqu'il n'existe QUE sous la préférence.
@@ -185,14 +184,14 @@ jobs:
       #
       # `continue-on-error` À DESSEIN, et la mesure le justifie : l'empreinte
       # porte sur les OCTETS des fichiers de la route, donc une JSDoc corrigée la
-      # fait bouger autant qu'une refonte (mesuré le 2026-07-30 : 1 capture sur 24
+      # fait bouger autant qu'une refonte (mesuré : 1 capture sur 24
       # signalée, `/guide`, pour un commentaire). En porte dure, ce contrôle
       # exigerait une régénération Playwright complète pour un changement de
       # phrase. Il informe donc, il ne bloque pas — et c'est déjà tout l'écart
       # avec l'état précédent, où rien ne regardait.
       #
-      # ⚠️ `github.event_name != 'pull_request'` — AJOUTÉ APRÈS COUP, ET LA PREMIÈRE
-      # VERSION SE CONTREDISAIT ELLE-MÊME. L'en-tête du test annonce en toutes
+      # ⚠️ `github.event_name != 'pull_request'` — SANS CELA, L'ÉTAPE SE CONTREDIRAIT
+      # ELLE-MÊME. L'en-tête du test annonce en toutes
       # lettres « POURQUOI IL NE TOURNE PAS SUR LES PR » ; l'étape, elle, ne
       # portait que `!cancelled()`, donc elle tournait sur toute PR touchant
       # `apps/web/src/app/guide/**` (le filtre de `pull_request` ci-dessus).
@@ -202,12 +201,12 @@ jobs:
       # touchait le guide armait donc le rapport ET garantissait son échec —
       # avalé en silence par `continue-on-error`.
       #
-      # (Une première rédaction écrivait « ces fichiers-là sont EXACTEMENT ceux
-      # qui composent l'empreinte » : faux dans les deux sens. Trois des quatre
-      # chemins déclencheurs n'entrent pas dans l'empreinte, et l'empreinte
-      # couvre des fichiers du dossier `/guide` que le filtre n'énumère pas.
+      # Les chemins du filtre ne sont pas EXACTEMENT ceux qui composent
+      # l'empreinte : trois des quatre chemins déclencheurs n'entrent pas dans
+      # l'empreinte, et l'empreinte couvre des fichiers du dossier `/guide` que
+      # le filtre n'énumère pas.
       # Une justification trop large est aussi fragile qu'une justification
-      # absente : elle tombe au premier qui la vérifie.)
+      # absente : elle tombe au premier qui la vérifie.
       #
       # Le rapport appartient à la nuit.
       - name: Report stale guide thumbnails (informational)

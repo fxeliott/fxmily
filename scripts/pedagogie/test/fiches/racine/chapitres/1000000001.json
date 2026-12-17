@@ -1,0 +1,55 @@
+{
+  "videoId": "1000000001",
+  "patron": "chapitreur",
+  "produitPar": "fixture fictive",
+  "chapitres": [
+    {
+      "index": 1,
+      "cueDebut": 0,
+      "cueFin": 1,
+      "debutMs": 0,
+      "finMs": 60000,
+      "titre": "Poser le biais",
+      "gestes": [],
+      "couche": "enseignable",
+      "notions": [],
+      "claimIds": []
+    },
+    {
+      "index": 2,
+      "cueDebut": 2,
+      "cueFin": 3,
+      "debutMs": 60000,
+      "finMs": 120000,
+      "titre": "Chercher la zone",
+      "gestes": [],
+      "couche": "enseignable",
+      "notions": [],
+      "claimIds": []
+    },
+    {
+      "index": 3,
+      "cueDebut": 4,
+      "cueFin": 4,
+      "debutMs": 120000,
+      "finMs": 150000,
+      "titre": "Une fausse regle",
+      "gestes": [],
+      "couche": "enseignable",
+      "notions": [],
+      "claimIds": []
+    },
+    {
+      "index": 4,
+      "cueDebut": 5,
+      "cueFin": 5,
+      "debutMs": 150000,
+      "finMs": 180000,
+      "titre": "Noter le processus",
+      "gestes": [],
+      "couche": "enseignable",
+      "notions": [],
+      "claimIds": []
+    }
+  ]
+}

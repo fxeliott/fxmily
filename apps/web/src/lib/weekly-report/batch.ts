@@ -19,12 +19,12 @@ import { buildWeeklyReportUserPrompt, WEEKLY_REPORT_SYSTEM_PROMPT } from './prom
 import type { WeekWindow } from './week-window';
 
 /**
- * V1.7 — Local-Claude weekly batch helpers (Eliott's Max subscription path).
+ * V1.7 — Local-Claude weekly batch helpers (the admin's Claude subscription path).
  *
- * Architecture decision (2026-05-13) : Eliott refuses to pay for Anthropic API
+ * Architecture decision : no paid Anthropic API
  * tokens. Instead, the weekly reports are generated via `claude --print`
- * (headless Claude Code CLI) running on Eliott's local Windows machine using
- * his Claude Max subscription. The Hetzner cron is disabled; the workflow is:
+ * (headless Claude Code CLI) running on the admin's local machine using
+ * the admin's Claude subscription. The Hetzner cron is disabled; the workflow is:
  *
  *   1. Eliott runs `ops/scripts/weekly-batch-local.sh` from his Fxmily worktree
  *   2. The local script SSHs into Hetzner, calls `pull-snapshots.ts` which

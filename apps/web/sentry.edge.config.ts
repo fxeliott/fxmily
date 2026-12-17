@@ -17,6 +17,7 @@ import * as Sentry from '@sentry/nextjs';
 
 import { hashUserId } from './src/lib/observability/user-scrub';
 import {
+  scrubRequestHeaders,
   stripSensitiveQueryParams,
   stripSensitiveUrlParams,
 } from './src/lib/observability/url-scrub';
@@ -39,13 +40,6 @@ if (dsn) {
         if (typeof event.request.url === 'string') {
           event.request.url = stripSensitiveUrlParams(event.request.url);
         }
-        if (event.request.headers) {
-          for (const k of Object.keys(event.request.headers)) {
-            if (/^(cookie|authorization|x-cron-secret)$/i.test(k)) {
-              event.request.headers[k] = '[Filtered]';
-            }
-          }
-        }
       }
       if (event.user) {
         delete event.user.ip_address;
@@ -59,7 +53,9 @@ if (dsn) {
           event.user.id = hashed ?? '[Filtered]';
         }
       }
-      return event;
+      return scrubRequestHeaders(event);
     },
+    // Transactions never pass through beforeSend: the same header rule for them.
+    beforeSendTransaction: (event) => scrubRequestHeaders(event),
   });
 }

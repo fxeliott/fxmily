@@ -1,26 +1,19 @@
 'use client';
 
-import { LogOut, Menu as MenuIcon, Search } from 'lucide-react';
+import { ChevronRight, LogOut, Menu as MenuIcon, Play, Search } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { Dialog } from 'radix-ui';
+import { useEffect, useState } from 'react';
 
 import { ServiceWorkerRegister } from '@/components/account/sw-register';
 import { BrandMark } from '@/components/brand/brand-mark';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { ThemeSegments, ThemeToggle } from '@/components/theme-toggle';
 import { Avatar } from '@/components/ui/avatar';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
 import { isPublic } from '@/lib/auth/public-paths';
-import { cn } from '@/lib/utils';
 
-import { BOTTOM_NAV, isNavItemActive, NAV_GROUPS, type NavItem } from './nav-items';
+import { barreDuBas, isNavItemActive, NAV_GROUPS, type NavItem } from './nav-items';
 
 // AppShell wraps EVERY authenticated page: keeping the palette out of the
 // shared entry chunk trims first-load JS everywhere. It renders a closed
@@ -35,8 +28,8 @@ interface SessionLite {
   email: string;
   isAdmin: boolean;
   /** Resolved read URL for the member's/admin's own photo, or null → initials
-   * disc. Fetched once in the root layout so the face shows in the sidebar +
-   * mobile drawer chrome immediately (independent of the nightly board). */
+   * disc. Fetched once in the root layout so the face shows in the column +
+   * the Menu immediately (independent of the nightly board). */
   avatarUrl: string | null;
   /** First name, used only for the avatar image alt text (accessibility). */
   firstName: string;
@@ -46,14 +39,20 @@ interface AppShellProps {
   session: SessionLite | null;
   signOutAction: () => Promise<void>;
   /** Tour 10 — slot RSC optionnel (pill micro-objectif) épinglé au-dessus du
-   * footer utilisateur, sidebar desktop + drawer mobile. Rendu côté serveur
-   * (le client ne fait que le placer), null quand rien à épingler. */
+   * compte, colonne desktop + Menu du téléphone. Rendu côté serveur (le client
+   * ne fait que le placer), null quand rien à épingler. */
   pill?: React.ReactNode;
   /** Slot RSC optionnel (classement du membre : avatar + rang) épinglé juste
-   * au-dessus du footer, sous le `pill`. Rend le « leaderboard mis en avant sur
+   * au-dessus du compte, sous le `pill`. Rend le « leaderboard mis en avant sur
    * chaque compte » + le visage du membre omniprésents dans le chrome. Null pour
    * l'admin ou tant qu'aucun snapshot n'existe. */
   rankSlot?: React.ReactNode;
+  /** Phase 06, decision 3 : présent seulement quand `formationPermise()` le permet
+   * (lui seul jusqu'à l'ouverture). `reprise` est un slot RSC (Suspense) : l'image
+   * du module en cours et « Reprendre », lus par le lecteur unique `ouEnEst`. Null :
+   * la barre et la colonne restent exactement celles d'aujourd'hui. B3 bis : href nul quand la
+   * formation est en pause pour lui (pause) : ni onglet, ni lien, le bloc dit pourquoi. */
+  formation?: { href: string | null; label: string; reprise: React.ReactNode } | null;
   children: React.ReactNode;
 }
 
@@ -61,25 +60,66 @@ interface AppShellProps {
  * AppShell — chrome de navigation globale des routes AUTHENTIFIÉES.
  *
  * Avant : aucune nav globale, toutes les pages atteignables seulement en
- * scrollant un dashboard « tout sur une page ». Maintenant : sidebar groupée
- * (desktop ≥lg) + bottom tab bar (mobile, pattern PWA) + drawer plein menu.
+ * scrollant un dashboard « tout sur une page ». Maintenant : colonne groupée
+ * (desktop ≥lg) + barre du bas (mobile, pattern PWA) + le Menu, une page
+ * entière posée sur l'écran, la barre restant en place (A16 b).
  *
  * Monté UNE fois dans le root layout. Se retire de lui-même (rend seulement
  * `children`) sur les routes publiques ou hors session — même source de vérité
  * que le gate d'auth (`@/lib/auth/public-paths`), zéro divergence possible.
- * Les décalages mobile (FAB, footer, cookie)
- * sont gérés en CSS via `[data-slot="app-bottom-nav"]` (globals.css).
+ * Rien n'est habillé ici : la barre du bas, la colonne, le Menu et les
+ * décalages mobile (FAB, footer, cookie) vivent en CSS sous leurs `data-slot`
+ * (globals.css, sections « APP SHELL »).
+ *
+ * Le Menu est dessiné par la coque, pas servi comme une route (relecture du
+ * brouillon, REACT-1 et REACT-2) : il s'ouvre tout de suite, même sans réseau,
+ * et la page dessous garde ce qu'elle tenait (un champ, une vidéo). Une boîte de
+ * dialogue non modale : la barre du bas reste utilisable sous lui.
  */
-export function AppShell({ session, signOutAction, pill, rankSlot, children }: AppShellProps) {
+export function AppShell({
+  session,
+  signOutAction,
+  pill,
+  rankSlot,
+  formation = null,
+  children,
+}: AppShellProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  // The Menu lies over a page and leaves with it (a line touched, a tab of the bar, the back gesture). Set during the
+  // render, as React asks for a state that follows a prop, never in an effect (react-hooks/set-state-in-effect).
+  const [pageDuMenu, setPageDuMenu] = useState(pathname);
+  if (pageDuMenu !== pathname) {
+    setPageDuMenu(pathname);
+    setMenuOpen(false);
+  }
   const closeMenu = () => setMenuOpen(false);
-  // S20 — mobile wayfinding : ~15 routes live ONLY in the drawer, so on those
+  // The Menu is a phone's page: from 64rem up the sheet hides it and the column takes its place. A screen that widens
+  // while it is open (a tablet turned) closes it: left open for React, unseen, it would keep Escape and the focus,
+  // hold the page out of reach, and come back by itself when the screen narrows again (review of the lot).
+  useEffect(() => {
+    const large = window.matchMedia('(min-width: 64rem)');
+    const fermer = (e: MediaQueryListEvent) => {
+      if (e.matches) setMenuOpen(false);
+    };
+    large.addEventListener('change', fermer);
+    return () => large.removeEventListener('change', fermer);
+  }, []);
+  // L3-bis (MINEUR 6): the tab's href and label come from the server (formationDeLaCoque), only when
+  // the one access rule permits it; the icon is the one part of the tab that lives in this file.
+  // B3 bis: while he waits (a null href), no tab ; the block stays, as no link.
+  const onglet: NavItem | null = formation?.href
+    ? { href: formation.href, label: formation.label, icon: Play }
+    : null;
+  const barre = barreDuBas(onglet);
+  const surFormation = onglet !== null && isNavItemActive(pathname, onglet.href);
+  // S20 — mobile wayfinding : ~15 routes live ONLY in the Menu, so on those
   // the bottom bar showed no "you are here" anchor at all. When the current path
   // matches no bottom-nav tab, light up the Menu button (the entry to that
-  // section) with the same active affordance as the tabs.
-  const onDeepRoute = !BOTTOM_NAV.some((item) => isNavItemActive(pathname, item.href));
+  // section) with the same active affordance as the tabs. With the formation tab,
+  // its pages light the tab, never the Menu (phase 06, decision 3).
+  const onDeepRoute = !barre.some((item) => isNavItemActive(pathname, item.href));
 
   if (!session || isPublic(pathname)) {
     // Surfaces publiques (splash / login / onboarding / legal) : aucun chrome,
@@ -87,12 +127,43 @@ export function AppShell({ session, signOutAction, pill, rankSlot, children }: A
     return (
       <>
         {children}
-        <ThemeToggle variant="floating" />
+        <ThemeToggle />
       </>
     );
   }
 
   const groups = NAV_GROUPS.filter((g) => !g.admin || session.isAdmin);
+  /**
+   * The groups of the navigation. In the column: a name is a plain line (a heading there would stand before the h1 of
+   * every page), and the line of the page one is on says so. In the Menu: a name is a heading under the Menu's own, each
+   * line has its chevron, and none is the current one (the chosen mock-up: the Menu is the page). What closes the
+   * Menu when a line is touched is the Menu's own handler, one for every link it holds.
+   */
+  const sections = (menu: boolean) =>
+    groups.map((group) => (
+      <section key={group.label ?? 'root'}>
+        {group.label ? menu ? <h2>{group.label}</h2> : <p>{group.label}</p> : null}
+        <ul>
+          {group.items.map((item) => (
+            <li key={item.href}>
+              <NavLink
+                item={item}
+                active={!menu && isNavItemActive(pathname, item.href)}
+                chevron={menu}
+              />
+            </li>
+          ))}
+        </ul>
+        {group.label === null && formation ? (
+          <FormationBloc
+            href={formation.href}
+            active={!menu && surFormation}
+            reprise={formation.reprise}
+            chevron={menu}
+          />
+        ) : null}
+      </section>
+    ));
 
   return (
     <>
@@ -102,125 +173,87 @@ export function AppShell({ session, signOutAction, pill, rankSlot, children }: A
           (audit PWA-2). Renders null; register() is idempotent. */}
       <ServiceWorkerRegister />
 
-      {/* ── Sidebar desktop (≥ lg) ─────────────────────────────────── */}
-      <aside
-        data-slot="app-sidebar"
-        aria-label="Navigation principale"
-        className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[var(--b-default)] bg-[var(--bg)]/95 backdrop-blur lg:flex"
-      >
+      {/* ── Colonne desktop (≥ lg) ───────────────────────────────────
+          A16 c (the chosen mock-up): a macOS-like column. */}
+      <aside data-slot="app-sidebar" aria-label="Navigation principale">
         <Brand />
-        <div className="px-3 pt-3">
-          <SearchTrigger onClick={() => setCmdOpen(true)} />
-        </div>
-        <nav aria-label="Sections" className="scroll-thin flex-1 overflow-y-auto px-3 py-3">
-          {groups.map((group) => (
-            <div key={group.label ?? 'root'} className="mb-4 last:mb-0">
-              {group.label ? (
-                <p className="t-eyebrow px-2 pb-1.5 text-[var(--t-4)]">{group.label}</p>
-              ) : null}
-              <ul className="flex flex-col gap-0.5">
-                {group.items.map((item) => (
-                  <li key={item.href}>
-                    <NavLink item={item} active={isNavItemActive(pathname, item.href)} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-        {pill}
-        {rankSlot}
-        <UserFooter session={session} signOutAction={signOutAction} />
-      </aside>
-
-      {/* ── Zone de contenu (décalée sous la sidebar en desktop) ───── */}
-      <div className="flex flex-1 flex-col lg:pl-64">{children}</div>
-
-      {/* ── Bottom tab bar (mobile < lg) ───────────────────────────── */}
-      <nav
-        data-slot="app-bottom-nav"
-        aria-label="Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--b-default)] bg-[var(--bg-2)]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
-      >
-        {BOTTOM_NAV.map((item) => (
-          <BottomLink key={item.href} item={item} active={isNavItemActive(pathname, item.href)} />
-        ))}
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          className={cn(
-            'group relative flex h-14 flex-col items-center justify-center gap-0.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--acc)]',
-            onDeepRoute ? 'text-[var(--acc-hi)]' : 'text-[var(--t-3)] hover:text-[var(--t-1)]',
-          )}
-        >
-          <span
-            aria-hidden
-            className={cn(
-              'absolute top-0 h-0.5 w-8 rounded-full bg-[var(--acc)] transition-transform duration-200',
-              onDeepRoute ? 'scale-x-100' : 'scale-x-0',
-            )}
-          />
-          <MenuIcon
-            className={cn(
-              'h-5 w-5 transition-transform duration-200 group-active:scale-90',
-              onDeepRoute ? 'text-[var(--acc)]' : '',
-            )}
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <span className="text-[10px] leading-none font-medium">Menu</span>
-        </button>
-      </nav>
-
-      {/* ── Drawer plein menu (mobile) ─────────────────────────────── */}
-      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent
-          side="left"
-          className="w-[86%] max-w-xs border-r border-[var(--b-default)] bg-[var(--bg)] p-0"
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Menu de navigation</SheetTitle>
-            <SheetDescription>Accède à toutes les sections de Fxmily.</SheetDescription>
-          </SheetHeader>
-          <Brand />
-          <div className="px-3 pt-3">
-            <SearchTrigger
-              onClick={() => {
-                closeMenu();
-                setCmdOpen(true);
-              }}
-            />
-          </div>
-          <nav
-            aria-label="Toutes les sections"
-            className="scroll-thin flex-1 overflow-y-auto px-3 py-3"
-          >
-            {groups.map((group) => (
-              <div key={group.label ?? 'root'} className="mb-4 last:mb-0">
-                {group.label ? (
-                  <p className="t-eyebrow px-2 pb-1.5 text-[var(--t-4)]">{group.label}</p>
-                ) : null}
-                <ul className="flex flex-col gap-0.5">
-                  {group.items.map((item) => (
-                    <li key={item.href}>
-                      <NavLink
-                        item={item}
-                        active={isNavItemActive(pathname, item.href)}
-                        onNavigate={closeMenu}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
+        <SearchTrigger raccourci onClick={() => setCmdOpen(true)} />
+        <nav aria-label="Sections">{sections(false)}</nav>
+        <div data-slot="app-epingles">
           {pill}
           {rankSlot}
-          <UserFooter session={session} signOutAction={signOutAction} />
-        </SheetContent>
-      </Sheet>
+        </div>
+        <Compte session={session} signOutAction={signOutAction} taille={32} />
+      </aside>
+
+      {/* ── Zone de contenu (décalée sous la colonne en desktop) ─────
+          Named for the sheet, which takes it out of sight under an open Menu (globals.css) ; `inert` takes it out of
+          reach of the keyboard and of a reader, which a rule of visibility alone does not hold (a descendant can set
+          itself visible again). */}
+      <div data-slot="app-contenu" inert={menuOpen} className="flex flex-1 flex-col lg:pl-64">
+        {children}
+      </div>
+
+      <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
+        {/* ── Barre du bas (mobile < lg) ─────────────────────────────
+            A16 (product decision: the classic bar): five entries of one make. Nothing is dressed here: the
+            bar, its cells and « you are here » live in globals.css under this data-slot, read on `aria-current` (a
+            tab) and `data-ici` (the Menu: open, or on a page reached from it alone). While the Menu is open it is the
+            page in sight: no tab says « you are here ». */}
+        <nav data-slot="app-bottom-nav" aria-label="Navigation">
+          {barre.map((item) => (
+            <BottomLink
+              key={item.href}
+              item={item}
+              active={!menuOpen && isNavItemActive(pathname, item.href)}
+              slot={item === onglet ? 'formation-tab' : null}
+            />
+          ))}
+          <Dialog.Trigger asChild>
+            <button type="button" data-ici={menuOpen || onDeepRoute ? '' : undefined}>
+              <MenuIcon aria-hidden />
+              <span>Menu</span>
+            </button>
+          </Dialog.Trigger>
+        </nav>
+
+        {/* ── Le Menu (mobile) ───────────────────────────────────────
+            A16 b: a whole page over the screen, like the Settings of an iPhone, the bar in place under it. Not modal:
+            a touch on a tab of the bar closes it and goes there, a touch on its own entry closes it (the trigger's
+            toggle), Escape closes it and gives the focus back to that entry. At the keyboard, Tab turns inside it, as
+            in any dialog (measured in the review of the lot: the first writing said it could leave for the bar) ; a
+            focus set outside by a touch or a mouse does not dismiss it before the click lands. Every link followed
+            from it closes it at once: a line, the block of the formation, a pinned card, even the link of the page
+            one is on, where the path does not change and nothing else would close it. */}
+        <Dialog.Content
+          data-slot="app-menu"
+          aria-describedby={undefined}
+          onFocusOutside={(event) => event.preventDefault()}
+          onClick={(event) => {
+            if ((event.target as Element).closest('a[href]')) closeMenu();
+          }}
+        >
+          {/* The compact title of an iPhone, once the large one has left the screen (the sheet shows it on scroll). */}
+          <div data-slot="app-menu-titre" aria-hidden>
+            Menu
+          </div>
+          <Dialog.Title asChild>
+            <h1>Menu</h1>
+          </Dialog.Title>
+          <SearchTrigger
+            onClick={() => {
+              closeMenu();
+              setCmdOpen(true);
+            }}
+          />
+          <nav aria-label="Toutes les sections">{sections(true)}</nav>
+          <div data-slot="app-epingles">
+            {pill}
+            {rankSlot}
+          </div>
+          <Compte session={session} signOutAction={signOutAction} taille={40} />
+        </Dialog.Content>
+      </Dialog.Root>
 
       {/* ── ⌘K command palette (global, role-gated) ────────────────── */}
       <CommandPalette isAdmin={session.isAdmin} open={cmdOpen} onOpenChange={setCmdOpen} />
@@ -229,161 +262,150 @@ export function AppShell({ session, signOutAction, pill, rankSlot, children }: A
 }
 
 /** Search affordance that opens the ⌘K palette — so touch users (no keyboard)
- *  can reach it too. Visible in the desktop sidebar + the mobile drawer. */
-function SearchTrigger({ onClick }: { onClick: () => void }) {
+ *  can reach it too. In the desktop column it shows and announces its shortcut ;
+ *  in the Menu of the phone it has none to show. */
+function SearchTrigger({
+  onClick,
+  raccourci = false,
+}: {
+  onClick: () => void;
+  raccourci?: boolean;
+}) {
   return (
     <button
       type="button"
+      data-slot="app-recherche"
       onClick={onClick}
-      aria-keyshortcuts="Control+K Meta+K"
+      aria-keyshortcuts={raccourci ? 'Control+K Meta+K' : undefined}
       aria-haspopup="dialog"
-      className="rounded-control group flex w-full items-center gap-2.5 border border-[var(--b-default)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--t-3)] transition-colors hover:border-[var(--b-acc)] hover:bg-[var(--acc-dim-2)] hover:text-[var(--acc-hi)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--acc)]"
     >
-      <Search
-        className="h-[18px] w-[18px] shrink-0 text-[var(--t-4)] transition-colors group-hover:text-[var(--acc-hi)]"
-        strokeWidth={1.75}
-        aria-hidden
-      />
-      <span className="flex-1 text-left">Rechercher…</span>
-      <kbd className="rounded border border-[var(--b-strong)] bg-[var(--bg-1)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--t-4)]">
-        ⌘K
-      </kbd>
+      <Search aria-hidden />
+      <span>Rechercher</span>
+      {raccourci ? <kbd aria-hidden>⌘K</kbd> : null}
     </button>
   );
 }
 
 function Brand() {
   return (
-    <Link
-      href="/dashboard"
-      className="surf-grad-soft group relative flex shrink-0 items-center gap-2.5 overflow-hidden border-b border-[var(--b-default)] px-4 py-3.5 transition-opacity hover:opacity-95"
-    >
-      <span className="rounded-control grid h-7 w-7 place-items-center border border-[var(--b-acc)] bg-[var(--acc-dim)] text-[var(--acc)] shadow-[var(--acc-glow)] transition-transform duration-300 group-hover:scale-105">
+    <Link href="/dashboard" data-slot="app-marque">
+      <span className="rounded-control grid h-7 w-7 place-items-center border border-[var(--b-acc)] bg-[var(--acc-dim)] text-[var(--acc)] shadow-[var(--acc-glow)]">
         <BrandMark className="w-[17px]" />
       </span>
-      <span className="f-display text-[15px] font-semibold tracking-[-0.01em] text-[var(--t-1)]">
-        Fxmily
-      </span>
+      <span className="f-display">Fxmily</span>
     </Link>
   );
 }
 
-function NavLink({
+/** One line of the navigation: its icon, its label, and in the Menu the chevron of a line that leads somewhere. */
+function NavLink({ item, active, chevron }: { item: NavItem; active: boolean; chevron: boolean }) {
+  const Icon = item.icon;
+  return (
+    <Link href={item.href} aria-current={active ? 'page' : undefined}>
+      <Icon aria-hidden />
+      <span>{item.label}</span>
+      {chevron ? <ChevronRight aria-hidden data-slot="app-chevron" /> : null}
+    </Link>
+  );
+}
+
+/**
+ * Une entrée de la barre du bas : une icône, son libellé, rien d'autre. Toutes
+ * sortent de ce composant, celle de la formation comprise (A16 : toutes de la même
+ * taille, décision produit) ; `slot` ne fait que la nommer pour les
+ * tests et l'outil du vrai navigateur, aucun style ne s'y accroche.
+ */
+function BottomLink({
   item,
   active,
-  onNavigate = () => {},
+  slot,
 }: {
   item: NavItem;
   active: boolean;
-  onNavigate?: () => void;
+  slot: string | null;
 }) {
   const Icon = item.icon;
   return (
-    <Link
-      href={item.href}
-      aria-current={active ? 'page' : undefined}
-      onClick={onNavigate}
-      className={cn(
-        'rounded-control group relative flex items-center gap-3 overflow-hidden px-2.5 py-2 text-[13px] font-medium transition-[color,background-color] duration-150',
-        active
-          ? 'bg-gradient-to-r from-[var(--acc-dim)] to-[var(--acc-2-dim)] text-[var(--acc-hi)]'
-          : 'text-[var(--t-2)] hover:bg-[var(--acc-dim-2)] hover:text-[var(--t-1)]',
-      )}
-    >
-      {/* barre d'accent active (gauche) */}
-      <span
-        aria-hidden
-        className={cn(
-          'absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-[var(--acc)] transition-transform duration-200',
-          active ? 'scale-y-100' : 'scale-y-0',
-        )}
-      />
-      <Icon
-        className={cn(
-          'h-[18px] w-[18px] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:scale-110',
-          active
-            ? 'text-[var(--acc)] drop-shadow-[0_0_8px_var(--acc)]'
-            : 'text-[var(--t-3)] group-hover:text-[var(--acc-hi)]',
-        )}
-        strokeWidth={1.75}
-        aria-hidden
-      />
-      <span className="truncate transition-transform duration-200 group-hover:translate-x-0.5">
-        {item.label}
-      </span>
+    <Link href={item.href} aria-current={active ? 'page' : undefined} data-slot={slot ?? undefined}>
+      <Icon aria-hidden />
+      <span>{item.label}</span>
     </Link>
   );
 }
 
-function BottomLink({ item, active }: { item: NavItem; active: boolean }) {
-  const Icon = item.icon;
+/**
+ * Dans la colonne et dans le Menu, la formation est un bloc SOUS « Accueil »,
+ * avec l'image du module en cours et « Reprendre ».
+ * Son contenu vient du serveur (slot `reprise`).
+ */
+function FormationBloc({
+  href,
+  active,
+  reprise,
+  chevron,
+}: {
+  href: string | null;
+  active: boolean;
+  reprise: React.ReactNode;
+  chevron: boolean;
+}) {
+  // B3 bis: a member who waits reads why and until when ; no link, no chevron, and the press of the block (globals.css) is off.
+  if (href === null) {
+    return (
+      <div data-slot="formation-bloc" style={SANS_APPUI}>
+        {reprise}
+      </div>
+    );
+  }
   return (
-    <Link
-      href={item.href}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'group relative flex h-14 flex-col items-center justify-center gap-0.5 transition-colors',
-        active ? 'text-[var(--acc-hi)]' : 'text-[var(--t-3)] hover:text-[var(--t-1)]',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'absolute top-0 h-0.5 w-8 rounded-full bg-[var(--acc)] transition-transform duration-200',
-          active ? 'scale-x-100' : 'scale-x-0',
-        )}
-      />
-      <Icon
-        className={cn(
-          'h-5 w-5 transition-transform duration-200 group-active:scale-90',
-          active ? 'text-[var(--acc)]' : '',
-        )}
-        strokeWidth={1.75}
-        aria-hidden
-      />
-      <span className="text-[10px] leading-none font-medium">{item.label}</span>
+    <Link href={href} aria-current={active ? 'page' : undefined} data-slot="formation-bloc">
+      {reprise}
+      {chevron ? <ChevronRight aria-hidden data-slot="app-chevron" /> : null}
     </Link>
   );
 }
 
-function UserFooter({
+/** The block of a member who waits is no link: it never shrinks under a press. */
+const SANS_APPUI = { transform: 'none' } as const;
+
+/**
+ * The account, the appearance and the way out: at the foot of the column, at the end of the Menu. A region of its own,
+ * named for a reader: after the last group of the list it would else read as part of it.
+ */
+function Compte({
   session,
   signOutAction,
+  taille,
 }: {
   session: SessionLite;
   signOutAction: () => Promise<void>;
+  taille: number;
 }) {
   return (
-    <div className="shrink-0 border-t border-[var(--b-default)] p-3">
-      <div className="mb-2 flex items-center gap-2.5 px-1">
+    <section data-slot="app-compte" aria-label="Ton compte">
+      <div data-slot="app-compte-qui">
         <Avatar
           url={session.avatarUrl}
           initials={initials(session.name)}
           firstName={session.firstName}
-          size={32}
+          size={taille}
         />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-medium text-[var(--t-1)]">{session.name}</p>
-          <p className="truncate text-[11px] text-[var(--t-4)]">
-            {session.isAdmin ? 'Admin' : 'Membre'}
-          </p>
-        </div>
+        <p>
+          <span>{session.name}</span>
+          <span>{session.isAdmin ? 'Admin' : 'Membre'}</span>
+        </p>
       </div>
-      <ThemeToggle variant="inline" />
+      <div data-slot="app-apparence">
+        <span aria-hidden>Apparence</span>
+        <ThemeSegments />
+      </div>
       <form action={signOutAction}>
-        <button
-          type="submit"
-          className="rounded-control group flex w-full items-center gap-2.5 border border-transparent px-2.5 py-2 text-[13px] font-medium text-[var(--t-3)] transition-colors hover:border-[var(--b-acc)] hover:bg-[var(--acc-dim-2)] hover:text-[var(--acc-hi)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--acc)]"
-        >
-          <LogOut
-            className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-[var(--acc-hi)]"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          Déconnexion
+        <button type="submit">
+          <LogOut aria-hidden />
+          <span>Déconnexion</span>
         </button>
       </form>
-    </div>
+    </section>
   );
 }
 

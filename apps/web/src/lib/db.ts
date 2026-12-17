@@ -53,10 +53,26 @@ function createClient(): PrismaClient {
     // next checkout. Disabled at 0.
     ...(env.DATABASE_MAX_LIFETIME_S > 0 ? { maxLifetimeSeconds: env.DATABASE_MAX_LIFETIME_S } : {}),
   });
-  return new PrismaClient({
+  // E9-3: with `log: ['error']`, Prisma prints the message of a failed call by itself; when the
+  // call is invalid, that message renders its arguments, a member's id and answer among them
+  // (witness in formation-actions.test.ts; measured outside the repository on 2026-10-19). In every
+  // environment, for the whole app, the error is taken as an event and only its target is printed:
+  // a log event of Prisma carries no code, and its message can carry a member's data. The caller
+  // still receives the full error.
+  const client = new PrismaClient({
     adapter,
-    log: env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+    log: [
+      { emit: 'event', level: 'error' },
+      ...(env.NODE_ENV === 'development' ? [{ emit: 'stdout', level: 'warn' } as const] : []),
+    ],
   });
+  client.$on('error', (e) => {
+    const cible = String(e.target)
+      .replace(/[^\w.:-]/g, '')
+      .slice(0, 80);
+    console.error(`prisma:error target=${cible}`);
+  });
+  return client;
 }
 
 export const db = globalForPrisma.prisma ?? createClient();

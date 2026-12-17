@@ -1,0 +1,723 @@
+{
+  "_lire": "Temoin du contrat des evenements (L1b etape 8, L1B-DECISION Q2). Ajout seul : la forme stockee d une ligne (ecrivain, envoi, ecrite, sur leurs champs connus) ne se retire ni ne change, une forme neuve s ajoute en fin ; les sorties des lecteurs se jugent par projection (un champ ajoute passe, un champ connu renomme ou retire rougit ; mandat 8d, audit Y1 n.1). Valeurs fictives ; contentHash de la carte = sha256 de hash-fictif:carte-a, le hash de la carte servie par les simulacres de formation-actions.test.ts. Lot a6-donnees (A6.3) : chaque ligne ecrite porte schema_version 1 (versionDesLignes : le defaut de la base, migration 20261129100000_formation_versions_notions ; aucun ecrivain ne l envoie, une forme future ecrira son numero). Une ligne qui porte formeRemplacee est une forme d avant, gardee telle quelle : son ecrivain ecrit desormais la ligne qu elle nomme, plus loin (le choix du suivi, qui porte depuis la version des mots montres).",
+  "versionDesLignes": 1,
+  "lignes": [
+    {
+      "id": "entree",
+      "ecrivain": "commencerFormationAction",
+      "envoi": {
+        "kind": "unite_deverrouillee",
+        "eventKey": "00000000-0000-4000-8000-000000000801",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "independance-education.video",
+        "payload": {
+          "source": "premiere-visite"
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000801",
+        "kind": "unite_deverrouillee",
+        "unitKey": "independance-education.video",
+        "objectifId": null,
+        "payload": {
+          "source": "premiere-visite"
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": true,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": true,
+        "entreeLe": {
+          "$date": "2026-09-27T08:00:05.000Z"
+        },
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": {
+        "module": "independance-education",
+        "type": "video"
+      }
+    },
+    {
+      "id": "etape",
+      "ecrivain": "declarerVisionnageAction",
+      "envoi": {
+        "kind": "unite_completee",
+        "eventKey": "00000000-0000-4000-8000-000000000802",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "independance-education.video",
+        "payload": {}
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "f8daad31-a822-5ee7-b61a-a8367d6f8ba1",
+        "kind": "unite_completee",
+        "unitKey": "independance-education.video",
+        "objectifId": null,
+        "payload": {},
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {
+          "independance-education": {
+            "soumis": ["video"],
+            "videoValidee": true
+          }
+        },
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "carte",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": {
+        "module": "independance-education",
+        "type": "video"
+      }
+    },
+    {
+      "id": "sous-unite-video",
+      "ecrivain": "declarerVisionnageAction",
+      "envoi": {
+        "kind": "video_declaree_vue",
+        "eventKey": "00000000-0000-4000-8000-000000000803",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "independance-education.video.1",
+        "payload": {}
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "e2c33116-f81f-5979-a2f2-e2082b3ebefa",
+        "kind": "unite_completee",
+        "unitKey": "independance-education.video.1",
+        "objectifId": null,
+        "payload": {},
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": ["independance-education.video.1"]
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "carte",
+      "ecrivain": "deposerProductionAction",
+      "envoi": {
+        "eventKey": "00000000-0000-4000-8000-000000000804",
+        "occurredAt": "2026-09-27T08:00:00Z"
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "52092be4-0271-5969-9cb4-63a22e910cb2",
+        "kind": "unite_completee",
+        "unitKey": "independance-education.carte.carte-a",
+        "objectifId": null,
+        "payload": {},
+        "contentHash": "f0c6cae4bd061bad7c4ba2c478d8d128dc4234e0879f50f69b708c9842dc38e3",
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": ["independance-education.carte.carte-a"]
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "video_declaree_vue",
+      "ecrivain": "declarerVisionnageAction",
+      "envoi": {
+        "kind": "video_declaree_vue",
+        "eventKey": "00000000-0000-4000-8000-000000000805",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "independance-education.video.1",
+        "payload": {}
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000805",
+        "kind": "video_declaree_vue",
+        "unitKey": "independance-education.video.1",
+        "objectifId": null,
+        "payload": {},
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "auto_evaluation",
+      "ecrivain": "deposerAutoEvaluationAction",
+      "envoi": {
+        "kind": "auto_evaluation",
+        "eventKey": "00000000-0000-4000-8000-000000000806",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "payload": {
+          "objectifId": "independance-education.repondre-aux-cinq-questions",
+          "reponse": "pas-encore",
+          "contexte": "chaud",
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000806",
+        "kind": "auto_evaluation",
+        "unitKey": null,
+        "objectifId": "independance-education.repondre-aux-cinq-questions",
+        "payload": {
+          "objectifId": "independance-education.repondre-aux-cinq-questions",
+          "reponse": "pas-encore",
+          "contexte": "chaud",
+          "version": 1
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "rappel",
+      "ecrivain": null,
+      "envoi": {
+        "kind": "rappel",
+        "eventKey": "00000000-0000-4000-8000-000000000807",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "payload": {
+          "objectifId": "independance-education.repondre-aux-cinq-questions",
+          "reponse": "je-sais-le-faire",
+          "contexte": "froid",
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000807",
+        "kind": "rappel",
+        "unitKey": null,
+        "objectifId": "independance-education.repondre-aux-cinq-questions",
+        "payload": {
+          "objectifId": "independance-education.repondre-aux-cinq-questions",
+          "reponse": "je-sais-le-faire",
+          "contexte": "froid",
+          "version": 1
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "preference_modifiee",
+      "ecrivain": "refuserAdaptationAction",
+      "envoi": {
+        "kind": "preference_modifiee",
+        "eventKey": "00000000-0000-4000-8000-000000000808",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "payload": {
+          "champ": "refusAdaptation",
+          "valeur": true
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000808",
+        "kind": "preference_modifiee",
+        "unitKey": null,
+        "objectifId": null,
+        "payload": {
+          "champ": "refusAdaptation",
+          "valeur": true
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "exercice",
+      "ecrivain": "jouerExerciceAction",
+      "envoi": {
+        "kind": "exercice_joue",
+        "eventKey": "00000000-0000-4000-8000-000000000809",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "independance-education.carte.carte-a",
+        "payload": {
+          "exercice": "vingt-avenirs",
+          "prediction": "stop",
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000809",
+        "kind": "exercice_joue",
+        "unitKey": "independance-education.carte.carte-a",
+        "objectifId": null,
+        "payload": {
+          "exercice": "vingt-avenirs",
+          "prediction": "stop",
+          "version": 1
+        },
+        "contentHash": "f0c6cae4bd061bad7c4ba2c478d8d128dc4234e0879f50f69b708c9842dc38e3",
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "accord_testeur",
+      "ecrivain": null,
+      "envoi": {
+        "kind": "accord_testeur",
+        "eventKey": "5c0e6a1d-2f4b-4c8e-9a3d-7b1f0e2c4d6a",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "payload": {
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "5c0e6a1d-2f4b-4c8e-9a3d-7b1f0e2c4d6a",
+        "kind": "accord_testeur",
+        "unitKey": null,
+        "objectifId": null,
+        "payload": {
+          "version": 1
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "preference_modifiee_suivi",
+      "formeRemplacee": "preference_modifiee_suivi_mots",
+      "ecrivain": "refuserAdaptationAction",
+      "envoi": {
+        "kind": "preference_modifiee",
+        "eventKey": "00000000-0000-4000-8000-000000000810",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "payload": {
+          "champ": "refusSuivi",
+          "valeur": true
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000810",
+        "kind": "preference_modifiee",
+        "unitKey": null,
+        "objectifId": null,
+        "payload": {
+          "champ": "refusSuivi",
+          "valeur": true
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "erreur_expliquee",
+      "ecrivain": "expliquerErreurAction",
+      "envoi": {
+        "kind": "erreur_expliquee",
+        "eventKey": "00000000-0000-4000-8000-000000000811",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "payload": {
+          "attemptKey": "00000000-0000-4000-8000-000000000812",
+          "raison": "trop-vite",
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "82fa862a-b057-5675-9072-865732210ef4",
+        "kind": "erreur_expliquee",
+        "unitKey": null,
+        "objectifId": null,
+        "payload": {
+          "attemptKey": "00000000-0000-4000-8000-000000000812",
+          "raison": "trop-vite",
+          "version": 1
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "preference_modifiee_suivi_mots",
+      "ecrivain": "refuserAdaptationAction",
+      "envoi": {
+        "kind": "preference_modifiee",
+        "eventKey": "00000000-0000-4000-8000-000000000820",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "payload": {
+          "champ": "refusSuivi",
+          "valeur": true
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000820",
+        "kind": "preference_modifiee",
+        "unitKey": null,
+        "objectifId": null,
+        "payload": {
+          "champ": "refusSuivi",
+          "valeur": true,
+          "mots": "tes-choix.1"
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    }
+  ]
+}

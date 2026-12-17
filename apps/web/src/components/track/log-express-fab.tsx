@@ -102,18 +102,29 @@ const HIDDEN_PREFIXES: readonly string[] = [
  * (exact or as a path segment, never a substring like `/login` vs
  * `/loginx`).
  */
-export function isLogExpressHidden(pathname: string): boolean {
+export function isLogExpressHidden(
+  pathname: string,
+  masquesEnPlus: readonly string[] = [],
+): boolean {
   if (pathname === '/') return true;
   if (/^\/journal\/[^/]+\/close$/.test(pathname)) return true;
-  return HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  return [...HIDDEN_PREFIXES, ...masquesEnPlus].some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
 }
 
-export function LogExpressFab(): React.JSX.Element | null {
+export function LogExpressFab({
+  masquesEnPlus = [],
+}: {
+  /** L3-bis (MINEUR 6): prefixes the server adds (the formation, only when it permits it), so the
+   * 404 a member gets on a formation route keeps the + like any other 404. */
+  masquesEnPlus?: readonly string[];
+} = {}): React.JSX.Element | null {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
-  if (isLogExpressHidden(pathname)) return null;
+  if (isLogExpressHidden(pathname, masquesEnPlus)) return null;
 
   // Order matters: close the sheet BEFORE navigating so Radix releases
   // the focus-trap + scroll-lock + background aria-hidden before the

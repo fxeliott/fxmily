@@ -64,7 +64,7 @@ export interface MemberReflectionsPage {
 
 const MAX_PAGE = 50;
 
-function clampLimit(limit: number | undefined): number {
+export function clampLimit(limit: number | undefined): number {
   return Math.min(MAX_PAGE, Math.max(1, limit ?? MAX_PAGE));
 }
 
@@ -73,7 +73,7 @@ function clampLimit(limit: number | undefined): number {
  * when both name parts are empty. Carbon of the members-service displayName rule
  * so the admin surfaces never drift on how a member is labelled.
  */
-function displayNameOf(user: {
+export function displayNameOf(user: {
   firstName: string | null;
   lastName: string | null;
   email: string;

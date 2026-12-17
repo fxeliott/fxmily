@@ -99,7 +99,7 @@ const HIGH_PATTERNS: PatternRule[] = [
   },
   {
     label: 'passer_a_l_acte',
-    pattern: /(?<!\p{L})passer\s+à\s+l['']acte(?!\p{L})/iu,
+    pattern: /(?<!\p{L})passer\s+à\s+l'acte(?!\p{L})/iu,
     level: 'high',
   },
 ];
@@ -135,7 +135,7 @@ const LOW_PATTERNS: PatternRule[] = [
   { label: 'epuise', pattern: /(?<!\p{L})épuis[ée]+s?(?!\p{L})/iu, level: 'low' },
 ];
 
-const ALL_RULES = [...HIGH_PATTERNS, ...MEDIUM_PATTERNS, ...LOW_PATTERNS];
+export const ALL_RULES = [...HIGH_PATTERNS, ...MEDIUM_PATTERNS, ...LOW_PATTERNS];
 
 /**
  * Detect crisis signals in a free-text string. Pure, side-effect free.
@@ -202,8 +202,8 @@ export interface CrisisResource {
 }
 
 /**
- * V1.7 banner resources. Numbers verified 2026-05-12 via Round 4 trading
- * expert + Anthropic LIVE researcher. All free, 24/7, FR.
+ * V1.7 banner resources. Numbers verified 2026-05-12.
+ * All free, 24/7, FR.
  */
 export const CRISIS_RESOURCES_FR: readonly CrisisResource[] = Object.freeze([
   {

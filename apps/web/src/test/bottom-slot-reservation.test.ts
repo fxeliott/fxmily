@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * never overlap EACH OTHER. Nothing proved they don't overlap the PAGE — and
  * they did, on the entry path of the whole app.
  *
- * Measured in production on 2026-08-05, iPhone SE (375×667), cookie banner up,
+ * Measured in production, iPhone SE (375×667), cookie banner up,
  * `document.elementFromPoint()` at the exact centre of each target:
  *
  *   /                 « Se connecter », « Demander un accès »        OCCLUDED
@@ -174,7 +174,7 @@ describe('bottom-slot reservation — les îlots fixes rendent leur place à la 
   });
 
   it('ce qui suit <main> dans le flux sort aussi de la bande', () => {
-    // Défaut mesuré le 2026-08-05 à 1440×900 : rétrécir `<main>` de la bande la
+    // Défaut mesuré à 1440×900 : rétrécir `<main>` de la bande la
     // libérait en bas d'écran, et le pied de page légal — élément suivant du
     // flux — s'y installait. La réservation DÉPLAÇAIT le recouvrement sur les
     // liens que la bannière référence. Les deux moitiés du correctif :
@@ -227,7 +227,7 @@ describe('bottom-slot reservation — les îlots fixes rendent leur place à la 
   });
 
   it('aucun `padding-bottom` concurrent sur <body> : ils composent, ils ne s’écrasent pas', () => {
-    // DÉFAUT MESURÉ le 2026-08-05, en production, sur la feuille de style RÉELLE.
+    // DÉFAUT MESURÉ en production, sur la feuille de style RÉELLE.
     // `globals.css` portait DEUX `padding-bottom` sur `body`, tous deux hors
     // `@layer`, à spécificité ÉGALE — (0,1,1) contre (0,1,1) : celui de la
     // bottom-nav, plus bas dans le fichier, écrasait la réservation d'îlot.

@@ -3,7 +3,7 @@
  *
  * POURQUOI CE FICHIER EXISTE
  * --------------------------
- * Le 2026-07-30, dix composants ont été corrigés (commit `99079bd5`) : leur état
+ * Dix composants ont été corrigés (commit `99079bd5`) : leur état
  * d'entrée ne se calcule plus depuis `prefers-reduced-motion`, parce que le
  * serveur ne connaît pas cette préférence et sérialisait donc un HTML que le
  * client contredisait. Le remède rend l'état FINAL des deux côtés et n'arme
@@ -188,9 +188,9 @@ test.describe('Mouvement réduit — le correctif d’hydratation n’a pas tué
    * donc `armed` vaut `true` dès le premier rendu — et la prop `animate` ne
    * change plus jamais ensuite.
    *
-   * Une revue adverse a soutenu que, dans ce cas, `initial={false}` ferait
+   * On pourrait croire que, dans ce cas, `initial={false}` ferait
    * peindre la cible sans animer, et que l'entrée serait donc morte sur le
-   * chemin le plus fréquent de l'app. MESURÉ LE 2026-07-30 : c'est FAUX pour ce
+   * chemin le plus fréquent de l'app. MESURÉ : c'est FAUX pour ce
    * composant — Framer, avec `initial={false}` et des keyframes `[0, 1]`, part
    * bien de la première image et anime. Ce test reste, non pour signaler un
    * défaut, mais pour épingler une propriété qu'aucun autre oracle ne couvrait :
@@ -210,7 +210,7 @@ test.describe('Mouvement réduit — le correctif d’hydratation n’a pas tué
      * ⚠️ PLUSIEURS TENTATIVES, ET CE N'EST PAS UNE FAIBLESSE — C'EST LA
      * PROPRIÉTÉ QUI EST « PEUT », PAS « À CHAQUE FOIS ».
      *
-     * Mesuré en CI le 2026-07-31, contre un build de production : cette
+     * Mesuré en CI, contre un build de production : cette
      * observation échoue puis réussit à l'essai suivant, sans qu'une ligne de
      * code ait changé. La lecture qui colle : l'animation dure quelques
      * centaines de millisecondes, et sur un agent chargé le fil principal peut
@@ -229,19 +229,19 @@ test.describe('Mouvement réduit — le correctif d’hydratation n’a pas tué
      * chose, en moins honnête : elle cache la tolérance dans la configuration
      * au lieu de l'écrire ici.
      *
-     * ⚠️ ET LA BOUCLE A RÉFUTÉ MA PROPRE EXPLICATION. Relancé avec 3 essais sur
+     * ⚠️ ET LA BOUCLE A RÉFUTÉ L'EXPLICATION PAR LA CHARGE. Relancé avec 3 essais sur
      * l'agent CI, contre un build de production : **9 navigations sur 9** sans
      * une seule valeur intermédiaire. Ce n'est donc PAS un saut d'images dû à
      * la charge — sur ce runner, l'entrée ne s'observe jamais. Elle s'observe
      * pourtant en local contre le même type de build (10/10, `--retries=0`) et
      * dans les quatre shards requis. L'écart n'est pas « dev vs production » :
-     * c'est « ce runner vs cette machine », et je n'ai pas su le reproduire.
+     * c'est « ce runner vs cette machine », et il n'a pas été reproduit.
      *
      * Conséquence assumée, écrite dans `e2e-prod-build.yml` : ce test est
      * EXCLU du job « build de production » tant que la question est ouverte, et
      * il reste armé partout ailleurs. Deux lectures subsistent — l'entrée ne
      * joue vraiment pas sans GPU (alors c'est le composant qu'il faut revoir,
-     * et la mesure du 2026-07-30 aura été faite dans les conditions les plus
+     * et la mesure faite plus tôt aura eu lieu dans les conditions les plus
      * favorables), ou l'observation ne survit pas à ce runner. Tant que ce
      * n'est pas tranché, personne ne devrait desserrer ce test pour le rendre
      * vert.

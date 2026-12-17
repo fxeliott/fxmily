@@ -1,0 +1,151 @@
+{
+  "cues": [
+    {
+      "debutMs": 0,
+      "finMs": 9850,
+      "i": 0,
+      "texte": "bonjour à tous, aujourd'hui on parle de la préparation du matin, ce moment calme où le graphique n'a encore rien demandé"
+    },
+    {
+      "debutMs": 10400,
+      "finMs": 20250,
+      "i": 1,
+      "texte": "avant d'ouvrir la moindre fenêtre de courtier je prends une feuille et j'écris la question du jour sur le haut de la page"
+    },
+    {
+      "debutMs": 20800,
+      "finMs": 30650,
+      "i": 2,
+      "texte": "la question est toujours la même, qui pousse le prix cette semaine et pour quelle raison profonde, pas pour quelle bougie"
+    },
+    {
+      "debutMs": 30000,
+      "finMs": 39850,
+      "i": 3,
+      "texte": "si je ne sais pas répondre en deux phrases simples alors je considère que je n'ai pas encore de direction à défendre"
+    },
+    {
+      "debutMs": 40400,
+      "finMs": 50250,
+      "i": 4,
+      "texte": "et sans direction on ne prend aucune position, on regarde, on apprend, on laisse passer le train sans regret."
+    },
+    {
+      "debutMs": 50800,
+      "finMs": 60650,
+      "i": 5,
+      "texte": "une fois la direction posée je descends d'une unité de temps et je cherche l'endroit où les vendeurs ont déjà abandonné"
+    },
+    {
+      "debutMs": 60000,
+      "finMs": 69850,
+      "i": 6,
+      "texte": "ces endroits je les appelle des paliers, ce sont des marches où le prix s'est reposé avant de repartir avec force"
+    },
+    {
+      "debutMs": 70400,
+      "finMs": 80250,
+      "i": 7,
+      "texte": "je trace deux ou trois paliers maximum, jamais davantage, parce qu'un écran couvert de lignes finit par tout justifier"
+    },
+    {
+      "debutMs": 80800,
+      "finMs": 90650,
+      "i": 8,
+      "texte": "ensuite je note à côté de chaque palier ce que je veux voir arriver pour y croire, une réaction nette et lisible"
+    },
+    {
+      "debutMs": 90000,
+      "finMs": 99850,
+      "i": 9,
+      "texte": "si la réaction ne vient pas le palier reste un dessin et je ne lui dois rien du tout."
+    },
+    {
+      "debutMs": 100400,
+      "finMs": 110250,
+      "i": 10,
+      "texte": "maintenant parlons du risque, parce que c'est la seule chose que je décide vraiment avant d'entrer sur le marché"
+    },
+    {
+      "debutMs": 110800,
+      "finMs": 120650,
+      "i": 11,
+      "texte": "le montant perdu si l'idée est fausse doit être connu, écrit et accepté avant que le doigt touche la souris"
+    },
+    {
+      "debutMs": 120000,
+      "finMs": 129850,
+      "i": 12,
+      "texte": "je préfère une petite perte décidée à froid qu'une grosse perte subie à chaud en espérant un retour miraculeux"
+    },
+    {
+      "debutMs": 130400,
+      "finMs": 140250,
+      "i": 13,
+      "texte": "le stop n'est pas une punition, c'est le prix d'entrée pour savoir si mon scénario tenait debout ou non"
+    },
+    {
+      "debutMs": 140800,
+      "finMs": 150650,
+      "i": 14,
+      "texte": "et quand le stop est touché la bonne réaction est de noter ce qui s'est passé, pas de repartir aussitôt."
+    },
+    {
+      "debutMs": 150000,
+      "finMs": 159850,
+      "i": 15,
+      "texte": "le journal justement, beaucoup le remplissent le soir avec des phrases vagues qui ne servent à personne"
+    },
+    {
+      "debutMs": 160400,
+      "finMs": 170250,
+      "i": 16,
+      "texte": "moi je veux trois lignes, la direction que j'avais, le palier que j'attendais et ce que le prix a réellement fait"
+    },
+    {
+      "debutMs": 170800,
+      "finMs": 180650,
+      "i": 17,
+      "texte": "au bout d'un mois ces trois lignes racontent mieux votre façon de travailler que n'importe quel tableau de gains"
+    },
+    {
+      "debutMs": 180000,
+      "finMs": 189850,
+      "i": 18,
+      "texte": "vous verrez vite si vous respectez votre propre plan ou si vous improvisez dès que le marché accélère"
+    },
+    {
+      "debutMs": 190400,
+      "finMs": 200250,
+      "i": 19,
+      "texte": "et c'est ce respect du plan qui se mesure, pas le résultat d'une journée prise isolément."
+    },
+    {
+      "debutMs": 200800,
+      "finMs": 210650,
+      "i": 20,
+      "texte": "pour finir, gardez en tête que la patience fait partie du travail et qu'elle se pratique comme un geste"
+    },
+    {
+      "debutMs": 210000,
+      "finMs": 219850,
+      "i": 21,
+      "texte": "attendre le bon palier, attendre la réaction, attendre que tout soit écrit, c'est déjà trader correctement"
+    },
+    {
+      "debutMs": 220400,
+      "finMs": 230250,
+      "i": 22,
+      "texte": "la semaine prochaine on reprendra un exemple complet ensemble sur un graphique vierge, étape par étape"
+    },
+    {
+      "debutMs": 230800,
+      "finMs": 240650,
+      "i": 23,
+      "texte": "d'ici là, préparez vos feuilles du matin et apportez vos questions, on les traitera en début de séance."
+    }
+  ],
+  "origine": "asr-local",
+  "produitPar": "fixture fictive vtt-minutes.test",
+  "videoId": "1000000001"
+}

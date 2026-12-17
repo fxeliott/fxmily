@@ -557,6 +557,14 @@ export default async function AdminMemberDetailPage({ params, searchParams }: De
               <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--t-4)]" strokeWidth={1.75} />
               <span className="min-w-0 break-all">{detail.email}</span>
             </p>
+            {/* The way in for every member: the one who wrote nothing is in no list of answers. */}
+            <Link
+              href={`/admin/formation/membres/${memberId}`}
+              prefetch={false}
+              className="t-cap inline-flex min-h-11 w-fit items-center text-[var(--acc)] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--acc)]"
+            >
+              Avant l’appel
+            </Link>
             {emailSuppression ? (
               <p className="t-cap text-[var(--bad)]">
                 {emailSuppression.reason === 'hard_bounce'

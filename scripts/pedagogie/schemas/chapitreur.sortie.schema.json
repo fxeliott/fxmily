@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["chapitres"],
+  "properties": {
+    "chapitres": {
+      "description": "Chapitres contigus dans l ordre, du cue 0 au dernier cue, au plus 25.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cueDebut", "cueFin", "titre", "gestes", "couche"],
+        "properties": {
+          "cueDebut": {
+            "description": "Index du premier cue du chapitre.",
+            "type": "integer"
+          },
+          "cueFin": {
+            "description": "Index du dernier cue du chapitre.",
+            "type": "integer"
+          },
+          "titre": {
+            "description": "Expression dite dans les cues du chapitre, mots exacts, 8 mots au plus.",
+            "type": "string"
+          },
+          "gestes": {
+            "description": "Actions que le membre peut refaire, 5 au plus, liste vide sinon.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "couche": {
+            "description": "Couche du chapitre.",
+            "type": "string",
+            "enum": [
+              "enseignable",
+              "contextuel-jete",
+              "correction-en-direct-avant",
+              "correction-en-direct-apres"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

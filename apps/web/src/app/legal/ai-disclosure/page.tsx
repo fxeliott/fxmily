@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 
 import { LegalLayout } from '@/components/legal/legal-layout';
+import { AI_DISCLOSURE, openingDay } from '@/lib/legal/preavis-formation';
+import { lireTextesLegaux } from '@/lib/pedagogie/acces-formation';
 
 /**
  * `/legal/ai-disclosure` — Transparence IA (EU AI Act §50).
@@ -32,12 +35,15 @@ export const metadata: Metadata = {
     "Comment Fxmily utilise l'intelligence artificielle (Claude, Anthropic), limites, garanties, et ce qu'elle ne fait jamais.",
 };
 
-export default function AIDisclosurePage(): React.ReactElement {
+// Closed, this page renders exactly the live text; the added sentence shows only once `ouverte_le` has passed.
+export default async function AIDisclosurePage(): Promise<React.ReactElement> {
+  await connection();
+  const { ouvert, ouverteLe } = await lireTextesLegaux();
   return (
     <LegalLayout
       eyebrow="Transparence IA"
       title="Comment Fxmily utilise l'IA"
-      lastUpdatedIso="2026-06-11"
+      lastUpdatedIso={ouvert ? openingDay(ouverteLe) : '2026-06-11'}
       summary={
         <>
           Fxmily utilise une IA générative (Claude, Anthropic) pour{' '}
@@ -133,6 +139,7 @@ export default function AIDisclosurePage(): React.ReactElement {
           expressions argot trading), un message t’orientant vers les ressources de soutien national
           (3114, SOS Amitié, Suicide Écoute) s’affiche, et la donnée est conservée mais marquée pour
           revue humaine par Eliott. L’IA n’est pas appelée sur ce contenu.
+          {ouvert ? ` ${AI_DISCLOSURE.crisisFilter}` : ''}
         </li>
         <li>
           <strong>Budget plafonné</strong> : chaque appel IA est limité à $15 de tokens. Au-delà, la

@@ -7,7 +7,7 @@
 
 Application **Next.js 16** (App Router, Turbopack) qui sert l'app Fxmily — front + API + service worker (PWA, Jalon 9).
 
-État au 2026-05-09 : **J0 → J10 livrés** (Phases A → P). Branche `claude/j10-prod-deploy` HEAD `0588d12`, 18 commits granulaires, [PR #35](https://github.com/fxeliott/fxmily/pull/35) ouverte avec CI verte. **Smoke prod end-to-end** bloqué par 7 pré-requis externes Eliot — voir §J10 plus bas + `docs/runbook-prod-smoke-test.md`.
+État au 2026-05-09 : **J0 → J10 livrés** (Phases A → P). Branche `claude/j10-prod-deploy` HEAD `0588d12`, 18 commits granulaires, [PR #35](https://github.com/fxeliott/fxmily/pull/35) ouverte avec CI verte. **Smoke prod end-to-end** bloqué par 7 pré-requis externes Eliott — voir §J10 plus bas + `docs/runbook-prod-smoke-test.md`.
 
 ## Aliases d'import
 
@@ -204,7 +204,7 @@ Variables CSS dans `src/app/globals.css` : tokens privés (`:root` sombre + `.li
 # 1. Postgres (depuis la racine du repo, pas le worktree)
 docker compose -f D:/Fxmily/docker-compose.dev.yml up -d
 
-# 2. .env worktree (à créer manuellement par Eliot — pattern .env* est en deny rule Claude)
+# 2. .env worktree (à créer manuellement par Eliott — pattern .env* est en deny rule Claude)
 # Contenu minimal : NODE_ENV=development, DATABASE_URL=postgresql://fxmily:fxmily_dev@localhost:5432/fxmily?schema=public,
 #                   AUTH_SECRET=$(openssl rand -base64 48), AUTH_URL=http://localhost:3000
 # (RESEND_API_KEY optionnel : sans, le lien d'invitation est loggué dans la console serveur)

@@ -59,3 +59,26 @@ export function stripSensitiveUrlParams(url: string): string {
     return url;
   }
 }
+
+/**
+ * Headers never sent to the error service, whatever their case: the secrets, and every header that
+ * carries the client's address. One rule for the three runtimes.
+ */
+export const FILTERED_HEADER_RE =
+  /^(cookie|authorization|x-cron-secret|x-forwarded-for|x-real-ip|cf-connecting-ip|true-client-ip|forwarded|x-client-ip|fastly-client-ip|x-cluster-client-ip|forwarded-for)$/i;
+
+type WithRequestHeaders = { request?: { headers?: { [key: string]: string } } };
+
+/**
+ * The same event, each filtered header of its request replaced by `[Filtered]`, the others kept.
+ * Pure: the event given is never changed. For an error (`beforeSend`) and for a transaction
+ * (`beforeSendTransaction`) alike, since `beforeSend` never sees a transaction.
+ */
+export function scrubRequestHeaders<E extends WithRequestHeaders>(event: E): E {
+  const headers = event.request?.headers;
+  if (!headers) return event;
+  const scrubbed = Object.fromEntries(
+    Object.entries(headers).map(([k, v]) => [k, FILTERED_HEADER_RE.test(k) ? FILTERED : v]),
+  );
+  return { ...event, request: { ...event.request, headers: scrubbed } };
+}

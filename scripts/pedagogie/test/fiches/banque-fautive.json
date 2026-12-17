@@ -1,0 +1,73 @@
+{
+  "items": [
+    {
+      "id": "f-1",
+      "notionId": "comprehension-de-marche.biais-directeur",
+      "claimId": "1000000001-c001",
+      "forme": "qcm",
+      "enonce": "Que regarde-t-on avant la seance ?",
+      "options": ["le dollar et les taux", "la meteo"],
+      "reponse": 0,
+      "explication": "Le biais se pose sur le dollar et les taux.",
+      "ancre": { "videoId": "1000000001", "debutMs": 0 },
+      "abstention": false
+    },
+    {
+      "id": "f-2",
+      "notionId": "comprehension-de-marche.zone-de-cession",
+      "claimId": "1000000001-c003",
+      "forme": "qcm",
+      "enonce": "Quelle zone cherche-t-on ?",
+      "options": ["une zone de cession", "un plus haut"],
+      "reponse": 0,
+      "explication": "",
+      "ancre": { "videoId": "1000000001", "debutMs": 60000 },
+      "abstention": false
+    },
+    {
+      "id": "f-3",
+      "notionId": "comprehension-de-marche.lecture-mixte",
+      "claimId": "1000000001-c008",
+      "forme": "vrai-faux",
+      "enonce": "Le biais du jour se lit en quatre heures.",
+      "options": ["vrai", "faux"],
+      "reponse": 0,
+      "explication": "Unite de temps dite dans la video fictive.",
+      "ancre": { "videoId": "1000000001", "debutMs": -5 },
+      "abstention": false
+    },
+    {
+      "id": "f-4",
+      "notionId": "comprehension-de-marche.biais-directeur",
+      "forme": "qcm",
+      "enonce": "Quand pose-t-on son biais ?",
+      "options": ["avant la seance", "apres la cloture"],
+      "reponse": 0,
+      "explication": "Avant la seance, jamais apres.",
+      "ancre": { "videoId": "1000000001", "debutMs": 0 },
+      "abstention": false
+    },
+    {
+      "id": "f-5",
+      "notionId": "comprehension-de-marche.zone-de-cession",
+      "claimId": "1000000001-c003",
+      "forme": "qcm",
+      "enonce": "Qui a cede dans la zone ?",
+      "options": ["les vendeurs", "les acheteurs"],
+      "reponse": 0,
+      "explication": "Les vendeurs ont deja cede.",
+      "ancre": { "videoId": "1000000001", "debutMs": 60000 },
+      "abstention": false
+    },
+    {
+      "id": "f-6",
+      "notionId": "comprehension-de-marche.lecture-mixte",
+      "claimId": "1000000001-c009",
+      "forme": "qcm",
+      "enonce": "Que montre une longue meche ?",
+      "options": ["un rejet", "une hausse sure"],
+      "reponse": 0,
+      "abstention": false
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+import type { CleCopy } from './copy';
+
+/**
+ * The line of his reviews, shown on both screens beside the tracking (`LigneDeChoix`): on, with its confirmation, then
+ * stopped. One state shows at a time ; a version covers every word its screen can show, so both states are under it.
+ */
+const MOTS_DES_REVISIONS = [
+  'choix.revisions.actives',
+  'choix.revisions.arreter',
+  'choix.revisions.confirmer',
+  'choix.revisions.oui',
+  'choix.revisions.non',
+  'choix.revisions.arretees',
+  'choix.revisions.reprendre',
+] as const satisfies readonly CleCopy[];
+
+/**
+ * The words he read when he chose the follow-up. The proof of a consent is the text that was
+ * shown (GDPR, article 7(1)), so the event of his choice (`preference_modifiee`, field `refusSuivi`) carries the
+ * version of the words of the screen he chose on, set by the server (`refuserAdaptationAction`), never received from
+ * the browser (its payload is strict). Two screens, two versions: « Avant de commencer » (his first choice) and
+ * « Tes choix ». A version names one exact text: when a word under its keys changes in `copy.ts`, its version takes
+ * the next number, and its test, which pins the fingerprint of the words of each version, turns red until it does.
+ * A version once written is never reused, and the contract keeps each one with its words. A version covers EVERY word
+ * its screen shows at the moment of the choice, in the order of the screen (who reads, the titles, the line of his
+ * reviews, the link), not only the words of the tracking: the screen tests walk the rendered words against this list.
+ * « Tes choix » covers its block (the rest of the Formation page is not the choice) ; neither covers the privacy page
+ * its link opens, which has its own text (CONTRAT-DONNEES.md). The first lists left words of
+ * the screen out ; no line was written in production, so the versions kept their number `.1` (contract).
+ */
+export const MOTS_DU_SUIVI = {
+  'avant-de-commencer': {
+    version: 'avant-de-commencer.1',
+    cles: [
+      'avant-de-commencer.surtitre',
+      'avant-de-commencer.titre',
+      'qui-lit.phrase',
+      'avant-de-commencer.suivi.titre',
+      'avant-de-commencer.suivi.texte',
+      'avant-de-commencer.accepter',
+      'avant-de-commencer.refuser',
+      'avant-de-commencer.revisions.titre',
+      ...MOTS_DES_REVISIONS,
+      'avant-de-commencer.changer',
+      'ouverture.avant.garde-lien',
+    ],
+  },
+  'tes-choix': {
+    version: 'tes-choix.1',
+    cles: [
+      'choix.titre',
+      ...MOTS_DES_REVISIONS,
+      'choix.suivi.actif',
+      'choix.suivi.refuser',
+      'choix.suivi.confirmer',
+      'choix.suivi.oui',
+      'choix.suivi.non',
+      'choix.suivi.jamais',
+      'choix.suivi.refuse',
+      'choix.suivi.accepter',
+    ],
+  },
+} as const satisfies Record<
+  string,
+  { readonly version: string; readonly cles: readonly CleCopy[] }
+>;
+
+export type EcranDuSuivi = keyof typeof MOTS_DU_SUIVI;
+
+/** The version of the words of the screen of a choice: « Avant de commencer » for his first choice, « Tes choix » after. */
+export function versionDesMots(premierChoix: boolean): string {
+  return MOTS_DU_SUIVI[premierChoix ? 'avant-de-commencer' : 'tes-choix'].version;
+}

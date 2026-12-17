@@ -10,31 +10,11 @@ import path from 'node:path';
  * manifeste JSON (`src/app/guide/guide-shots.manifest.json`), qui est de la
  * donnée pure.
  *
- * ⚠️ CE FICHIER A LONGTEMPS DÉCRIT UN GARDE QUI N'EXISTE PAS. Rectifié le
- * 2026-07-30, après qu'une revue adverse l'a mesuré.
+ * Le champ `sourceHash` du manifeste est ÉCRIT par le générateur
+ * (`tests/e2e/guide-surfaces-walk.spec.ts`) et RELU par deux gardes, décrits
+ * ci-dessous. Une description qui ne dirait pas cela mentirait sur la couverture.
  *
- * Le texte précédent affirmait, comme un fait : « le garde
- * (`guide-shots.test.ts`) RECALCULE ce hash et casse s'il a bougé […] une
- * capture prise avant une refonte de `dashboard/page.tsx` devient rouge ».
- * Vérifiable en une commande — `grep -rn sourceHash apps/web/src apps/web/tests`
- * — et faux : le champ est ÉCRIT par le générateur
- * (`tests/e2e/guide-surfaces-walk.spec.ts:342`) et n'est LU par personne. Aucune
- * péremption n'est détectée nulle part dans le dépôt.
- *
- * Un commentaire qui ment est pire qu'un commentaire absent : il fait passer le
- * relecteur suivant — moi compris — à côté du trou en le lui décrivant comme
- * couvert. D'où cette rectification, avant tout autre travail sur le sujet.
- *
- * ⚠️ ET CETTE RECTIFICATION-LÀ A VIEILLI EN UNE JOURNÉE. Tout ce qui précède
- * décrit l'état du MATIN du 2026-07-30 ; il est conservé parce que l'erreur
- * initiale mérite d'être lisible, mais il ne décrit plus le dépôt. Le paragraphe
- * qui suivait affirmait encore, quatre fois, que personne ne lit `sourceHash`
- * (« n'est LU par personne », « AUCUNE assertion ne lit ce champ », « la
- * péremption n'est rattrapée par aucun automatisme »). C'EST FAUX DEPUIS LE SOIR
- * MÊME — et c'est une revue qui a dû me le dire, dans le fichier dont le seul
- * objet est de ne plus mentir sur ce sujet.
- *
- * CE QUE LE CHAMP EST, AUJOURD'HUI :
+ * CE QUE LE CHAMP EST :
  *  - `guide-shots-staleness.test.ts` le RELIT et le recalcule chaque nuit
  *    (`guide-surfaces.yml`, `GUIDE_SHOTS_STALENESS=1`), et signale les vignettes
  *    prises avant une refonte de leur route ;
@@ -42,10 +22,9 @@ import path from 'node:path';
  *    seulement si la route n'a pas de dossier propre), pour que le champ ne
  *    puisse pas se vider en silence et rendre le rapport vert par vacuité.
  *
- * Le mot d'ordre reste le même, et il vaut pour ce paragraphe autant que pour le
- * précédent : quiconque « nettoie » ce champ casse ces deux gardes.
+ * Quiconque « nettoie » ce champ casse ces deux gardes.
  *
- * POURQUOI TOUJOURS PAS DE PORTE BLOQUANTE, décision mesurée et maintenue :
+ * POURQUOI PAS DE PORTE BLOQUANTE, décision mesurée :
  * `dashboard/page.tsx` totalise 13 commits sur 30 jours, l'ensemble des routes
  * plus de 130. Une assertion de péremption serait rouge une PR sur deux et
  * exigerait à chaque fois une régénération Playwright complète pour un commit
@@ -111,7 +90,7 @@ export function routeDir(href: string): string | null {
  * ⚠️ LES FINS DE LIGNE SONT NORMALISÉES, ET C'EST OBLIGATOIRE — pas une
  * élégance. Sans ça, l'empreinte dépend de la plateforme : ce dépôt se checkout
  * en CRLF sur un poste Windows et en LF sur un runner Linux, donc CHAQUE octet
- * de CHAQUE fichier diffère entre les deux. Mesuré le 2026-07-30, et par le
+ * de CHAQUE fichier diffère entre les deux. Mesuré, et par le
  * pire chemin : le rapport de péremption était vert en local et signalait
  * **les 24 captures** sur le premier run CI. Un rapport rouge intégralement,
  * toutes les nuits, ne dit plus rien — on apprend à ne plus le lire, et la
@@ -158,12 +137,11 @@ export function routeSourceHash(href: string): string | null {
         // vignette périmée et réclamait une régénération Playwright + base de
         // données pour rien.
         //
-        // Mesuré le 2026-07-31 : **6 des 24 routes** du catalogue hébergent au
+        // Mesuré : **6 des 24 routes** du catalogue hébergent au
         // moins un test dans leur dossier propre, pour **9 fichiers** de test au
-        // total. La première rédaction annonçait « ~9 des 24 routes » : j'avais
-        // repris le chiffre d'un relecteur sans le mesurer, et confondu le
-        // nombre de FICHIERS avec le nombre de ROUTES — 50 % de surestimation,
-        // sur la seule justification chiffrée de cet élargissement. Le dépôt
+        // total. Ne pas confondre le nombre de FICHIERS avec le nombre de ROUTES :
+        // annoncer « ~9 des 24 routes » surestimerait de 50 % la seule
+        // justification chiffrée de cet élargissement. Le dépôt
         // porte déjà le canon « une mesure empruntée n'est pas une preuve » ;
         // il vaut aussi quand le chiffre arrange l'argument.
         //

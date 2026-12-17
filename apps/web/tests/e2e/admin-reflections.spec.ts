@@ -230,6 +230,13 @@ test.describe('J6 item 4 — admin reflections view (real DB + admin session)', 
     ).toBe(307);
     expect(anonFeed.headers()['location'] ?? '').toContain('/login');
 
+    // A9 — the feed of the formation's free answers is gated the same way.
+    const anonAnswers = await request.get('/admin/formation/reponses', { maxRedirects: 0 });
+    expect(anonAnswers.status(), `anon answers: expected 307, got ${anonAnswers.status()}`).toBe(
+      307,
+    );
+    expect(anonAnswers.headers()['location'] ?? '').toContain('/login');
+
     // --- Authenticated NON-admin member: proxy `authorized()` returns
     // `role === 'admin'` = false → 307 redirect to /login. `page.request`
     // inherits the member session cookie copied onto the page context.
@@ -248,5 +255,12 @@ test.describe('J6 item 4 — admin reflections view (real DB + admin session)', 
     });
     expect(memberTab.status(), `member tab: expected 307, got ${memberTab.status()}`).toBe(307);
     expect(memberTab.headers()['location'] ?? '').toContain('/login');
+
+    const memberAnswers = await page.request.get('/admin/formation/reponses', { maxRedirects: 0 });
+    expect(
+      memberAnswers.status(),
+      `member answers: expected 307, got ${memberAnswers.status()}`,
+    ).toBe(307);
+    expect(memberAnswers.headers()['location'] ?? '').toContain('/login');
   });
 });

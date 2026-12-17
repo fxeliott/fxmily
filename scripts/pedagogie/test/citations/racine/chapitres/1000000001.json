@@ -1,0 +1,31 @@
+{
+  "chapitres": [
+    {
+      "claimIds": [],
+      "couche": "enseignable",
+      "cueDebut": 0,
+      "cueFin": 4,
+      "debutMs": 0,
+      "finMs": 28000,
+      "gestes": [],
+      "index": 1,
+      "notions": [],
+      "titre": "La lecture du marché"
+    },
+    {
+      "claimIds": [],
+      "couche": "enseignable",
+      "cueDebut": 5,
+      "cueFin": 8,
+      "debutMs": 60000,
+      "finMs": 90000,
+      "gestes": [],
+      "index": 2,
+      "notions": [],
+      "titre": "le carnet de bord"
+    }
+  ],
+  "patron": "chapitreur",
+  "produitPar": "fixture fictive",
+  "videoId": "1000000001"
+}

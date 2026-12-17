@@ -1,6 +1,6 @@
 # `ops/stress` — suite de tests de charge k6 (J7)
 
-Suite **versionnée et exécutable** qui reproduit les 4 scénarios de pointe
+Suite **versionnée et exécutable** qui reproduit les 5 scénarios de pointe
 réalistes de Fxmily. Objectif J7 : mesurer les surfaces membre sous charge,
 prouver que les goulots identifiés par la revue sont fermés (ou chiffrés en
 TODO), et documenter les chiffres avant/après dans [`RESULTS.md`](./RESULTS.md).
@@ -20,14 +20,15 @@ TODO), et documenter les chiffres avant/après dans [`RESULTS.md`](./RESULTS.md)
 | Docker                             | —                                  | Postgres de vérif (`fxmily-j7`, port 55432). |
 | pnpm                               | 10                                 | build + start du serveur.                    |
 
-## Les 4 scénarios
+## Les 5 scénarios
 
-| Fichier                                              | Scénario                                        | Charge                                        | Verdict (seuil)                                    |
-| ---------------------------------------------------- | ----------------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
-| [`s1-checkin-burst.js`](./s1-checkin-burst.js)       | **S1** — burst de check-ins 21h                 | 100 VUs, lecture dashboard+checkin+classement | `http_req_failed < 1%` et `p95 < 800 ms` par route |
-| [`s2-uploads.js`](./s2-uploads.js)                   | **S2** — uploads simultanés                     | 50 VUs, preuve MT5 ~5 Mo                      | `upload_server_errors == 0` (0 OOM/5xx)            |
-| [`s3-leaderboard-read.js`](./s3-leaderboard-read.js) | **S3** — lecture leaderboard                    | montée VUs sur 1000 membres seedés            | `p95 < 800 ms`, `p99 < 1500 ms`, `failed < 1%`     |
-| [`s4-api-under-batch.js`](./s4-api-under-batch.js)   | **S4** — API membre sous charge du worker batch | batch recompute en boucle + cohorte membre    | `{scope:member} failed < 1%` et `p95 < 800 ms`     |
+| Fichier                                                            | Scénario                                        | Charge                                                                               | Verdict (seuil)                                         |
+| ------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| [`s1-checkin-burst.js`](./s1-checkin-burst.js)                     | **S1** — burst de check-ins 21h                 | 100 VUs, lecture dashboard+checkin+classement                                        | `http_req_failed < 1%` et `p95 < 800 ms` par route      |
+| [`s2-uploads.js`](./s2-uploads.js)                                 | **S2** — uploads simultanés                     | 50 VUs, preuve MT5 ~5 Mo                                                             | `upload_server_errors == 0` (0 OOM/5xx)                 |
+| [`s3-leaderboard-read.js`](./s3-leaderboard-read.js)               | **S3** — lecture leaderboard                    | montée VUs sur 1000 membres seedés                                                   | `p95 < 800 ms`, `p99 < 1500 ms`, `failed < 1%`          |
+| [`s4-api-under-batch.js`](./s4-api-under-batch.js)                 | **S4** — API membre sous charge du worker batch | batch recompute en boucle + cohorte membre                                           | `{scope:member} failed < 1%` et `p95 < 800 ms`          |
+| [`s5-formation-apres-reunion.js`](./s5-formation-apres-reunion.js) | **S5** — la formation après la réunion          | 150 VUs en 10 min : accord ou refus du suivi, texte libre, carte franchie, maîtrises | `failed < 1%`, `checks > 99%`, `p95 < 800 ms` par route |
 
 Config partagée pilotée par env : [`lib/config.js`](./lib/config.js). Login
 Auth.js v5 (CSRF → callback credentials → cookie de session) :
@@ -94,6 +95,81 @@ k6 run -e UPLOAD_EMAIL=... -e UPLOAD_PASSWORD=... -e UPLOAD_ACCOUNT_ID=... \
 Sans ces variables, `setup()` échoue avec un message explicite (pas de faux
 vert). Le fix du goulot d'upload (#8, sémaphore de concurrence `sharp`) est
 prouvé **unitairement** indépendamment de ce run (cf. `RESULTS.md`).
+
+### S5 (la formation) — prérequis particulier
+
+S5 se joue à la répétition, jamais sur la prod : image de production, web à
+1024 Mo et Postgres à 1500 Mo comme la prod, cohorte seedée, formation en mode
+« tous » (setup() échoue si `/formation` ne répond pas 200 au premier membre,
+ou si ce membre a déjà choisi le suivi).
+L'espace de répétition est sur la même machine que la prod : fenêtre calme
+(2 h à 8 h) et `--cpus=2`.
+
+Chaque VU est un membre NEUF (il n'a jamais choisi le suivi) qui fait une fois
+le chemin de la porte à sa première carte franchie, puis lit jusqu'à la fin :
+
+1. Accueil, `/formation` (« Commencer » y mène à `/formation/avant-de-commencer`).
+2. « Avant de commencer » : un formulaire du serveur qui marche sans script ;
+   k6 renvoie les champs cachés du bouton tiré (la moitié accepte le suivi,
+   l'autre le refuse, au hasard fixe de `S5_GRAINE`) et attend la redirection
+   vers `/formation`. Rien à capturer pour cette étape.
+3. Les envois capturés, dans leur ordre (`S5_ETAPES`) : au moins `texte_libre`
+   (la question « avant », sur `/formation`), `video` (« J'ai déjà vu cette
+   vidéo » avec la BONNE réponse : sans elle la carte reste fermée,
+   `step_closed`) et `production` (la réponse de la carte `S5_CARTE`, qui la
+   franchit). Avant `production`, la carte est lue et une trace de lecture part
+   (`/formation/geste`, 204 qu'il ait accepté ou refusé le suivi).
+4. « Tes maîtrises » (`/formation/maitrises`).
+   L'avant-test (« D'où tu pars », un envoi par question, facultatif : « Passer ») se capture s'il est
+   répondu, sous `avant_test_1`, `avant_test_2`... et AVANT `video` : après, il répond `step_closed`
+   (refusé à la lecture du fichier).
+
+Ces envois sont des Server Actions : leur identifiant change à chaque build.
+Dans le navigateur de la répétition, sur la même image, avec un membre neuf qui
+n'est pas dans la cohorte du run, faire ce chemin et relever pour chaque envoi
+la page, l'en-tête `Next-Action`, le corps et (facultatif) l'en-tête
+`Next-Router-State-Tree`, dans `ops/stress/.results/s5-etapes.json` (dossier
+gitignoré, jamais commité : les corps portent des clés de questions du cours) :
+
+```json
+[
+  { "nom": "texte_libre", "page": "/formation", "action": "<Next-Action>", "corps": "<corps>" },
+  { "nom": "video", "page": "<page de la vidéo>", "action": "<Next-Action>", "corps": "<corps>" },
+  {
+    "nom": "production",
+    "page": "/formation/<module>/<carte>",
+    "action": "<Next-Action>",
+    "corps": "<corps>"
+  }
+]
+```
+
+Un autre envoi du même chemin (le jeton de la question, une pré-question)
+s'ajoute à sa place ; `attendu` (par défaut `"ok":true`) dit ce que sa réponse
+doit contenir. Mettre `__VU__` dans les réponses libres. Les clés d'un corps
+(événement, tentative) sont uniques par membre : le même corps rejoué par 150
+membres écrit 150 lignes. Un fichier mal formé arrête le run avant le premier
+membre, chaque défaut nommé. Chemin ABSOLU dans `-e S5_ETAPES` : un chemin
+relatif dépend du dossier d'où k6 le résout.
+
+```bash
+k6 run -e S5_CARTE=/formation/<module>/<carte> \
+       -e S5_ETAPES="$PWD/ops/stress/.results/s5-etapes.json" \
+       ops/stress/s5-formation-apres-reunion.js --summary-export ops/stress/.results/s5.json
+```
+
+Vert : `http_req_failed < 1 %`, `checks > 99 %`, chaque famille de checks
+au-dessus de 99,9 % (`parcours` : un seul membre arrêté avant sa carte suffit à
+rougir), p95 < 800 ms par nom de requête (lectures, choix, envois, trace), et
+`parcours_complets >= S5_VUS` (chaque membre a franchi sa carte).
+
+Un membre qui a déjà choisi n'est plus neuf : un second run sur la même base
+prend d'autres membres (`-e S5_OFFSET=150`). Réglages : `S5_VUS` (150),
+`S5_RAMP` (`10m`), `S5_HOLD` (`2m`, palier au pic), `S5_GRAINE`, `S5_PAUSE`
+(1 s entre deux tours de lecture : la marge de capacité ; 20 environ
+pour le rythme d'un membre qui lit). Chaque VU porte sa propre adresse
+`X-Forwarded-For` (198.18.0.0/15) : sans Caddy, sinon, toutes les connexions
+partageraient le seau « unknown » (10 connexions, puis 1 par minute).
 
 ## Secrets & posture (repo PUBLIC)
 

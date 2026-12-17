@@ -1,0 +1,43 @@
+{
+  "videoId": "1000000001",
+  "produitPar": "fixture fictive",
+  "origine": "asr-local",
+  "cues": [
+    {
+      "i": 0,
+      "debutMs": 0,
+      "finMs": 30000,
+      "texte": "Avant la seance je regarde le dollar et les taux pour poser mon biais."
+    },
+    {
+      "i": 1,
+      "debutMs": 30000,
+      "finMs": 60000,
+      "texte": "Le biais du jour se lit sur le graphique en quatre heures."
+    },
+    {
+      "i": 2,
+      "debutMs": 60000,
+      "finMs": 90000,
+      "texte": "Ensuite je cherche une zone ou les vendeurs ont deja cede."
+    },
+    {
+      "i": 3,
+      "debutMs": 90000,
+      "finMs": 120000,
+      "texte": "Une bougie a longue meche montre un rejet net du prix."
+    },
+    {
+      "i": 4,
+      "debutMs": 120000,
+      "finMs": 150000,
+      "texte": "Le marche monte toujours de dix pour cent le lundi."
+    },
+    {
+      "i": 5,
+      "debutMs": 150000,
+      "finMs": 180000,
+      "texte": "Je note le processus et pas le resultat de la journee."
+    }
+  ]
+}

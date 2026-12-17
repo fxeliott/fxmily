@@ -24,16 +24,23 @@
 #   - scratch postgres never ready   → exit 3
 #   - restore (psql) failure         → exit 4
 #   - verification (0 tables / 0 rows in every key table) → exit 5
+#   - formation (step 5b: a copy that carries the formation migration but
+#     lacks one of its tables, triggers or enum values) → exit 5
 #
 # It NEVER writes to prod, NEVER uploads anything, NEVER deletes a backup.
+#
+# Off-production runs (the defaults are the production paths, so the scheduled
+# drill is unchanged): RESTORE_DRILL_CRON_ENV points at another cron.env and
+# RESTORE_DRILL_BACKUP_DIR at another dump folder.
 
 set -euo pipefail
 
-# shellcheck disable=SC1091
-source /etc/fxmily/cron.env  # GPG_PASS_FILE, CRON_LOG, HEALTHCHECK_PING_URL_RESTORE
+CRON_ENV_FILE="${RESTORE_DRILL_CRON_ENV:-/etc/fxmily/cron.env}"
+# shellcheck disable=SC1090
+source "$CRON_ENV_FILE"  # GPG_PASS_FILE, CRON_LOG, HEALTHCHECK_PING_URL_RESTORE
 
 CRON_LOG="${CRON_LOG:-/var/log/fxmily/cron.log}"
-BACKUP_DIR="/etc/fxmily/backups"
+BACKUP_DIR="${RESTORE_DRILL_BACKUP_DIR:-/etc/fxmily/backups}"
 # Same official image the prod compose uses, so the restore is representative.
 PG_IMAGE="${RESTORE_DRILL_PG_IMAGE:-postgres:17-bookworm}"
 SCRATCH_NAME="fxmily-restore-drill-$$"
@@ -174,6 +181,99 @@ done
 # table carries rows — proof the dump holds real member data, not just DDL.
 if (( nonempty == 0 )); then
   log "FAIL restored schema has tables but ZERO rows across all key tables (${KEY_TABLES[*]}) — dump may be structure-only"
+  exit 5
+fi
+
+# ---- 5b. Formation : tables, triggers, enum values (copies that carry it) --
+# One read-only query against the scratch DB. Kept outside the sliced block
+# below so its test can stand in a simulated psql.
+drill_sql() {
+  docker exec "$SCRATCH_NAME" psql -tAX -U fxmily -d fxmily </dev/null -c "$1" 2>/dev/null
+}
+
+# >>> formation-verdict (sliced and executed by fxmily-restore-drill.formation.test.sh)
+# A copy taken after the formation shipped must restore the formation AND its
+# guarantees. The append-only triggers live in pg_dump's post-data section: a
+# copy that lost them restores "fine" and silently drops the promise that what
+# a member did is never rewritten. Lists read on 2026-11-17 from
+# apps/web/prisma/schema.prisma (section "pedagogie v3, phase 04", 10 tables)
+# and the migrations 20260927000000_pedagogie_v3_modeles (9 tables, 6
+# triggers), 20261110170000_pedagogie_exercice_joue (enum value) and
+# 20261111120000_formation_reglage (1 table, 1 trigger, 1 enum value) ; then
+# 20261125000000_formation_traces swaps learning_unit_states (never written)
+# for learning_traces (no trigger: a refusal of the follow-up erases its rows).
+# Both are empty on a fresh base, and a table is judged present, never by its
+# rows. A copy taken between the gate migration and the traces one lacks
+# learning_traces and fails: the drill restores the freshest dump, which
+# follows the deployment. A copy without the gate migration is older than the
+# formation: logged, not judged.
+# Fails closed: an unreadable answer is a FAIL, never a pass.
+FORMATION_GATE_MIGRATION="20261111120000_formation_reglage"
+FORMATION_TABLES=(
+  "learning_traces" "learning_events" "learning_quiz_attempts"
+  "formation_free_answers" "formation_deliveries" "formation_preferences"
+  "training_ex_antes" "formation_contenus" "notion_refs" "formation_reglage"
+)
+# <table>:<trigger>, user-defined only (NOT tgisinternal) and not disabled.
+FORMATION_TRIGGERS=(
+  "learning_events:learning_events_ajout_seul"
+  "learning_events:learning_events_sans_vidage"
+  "learning_quiz_attempts:learning_quiz_attempts_ajout_seul"
+  "learning_quiz_attempts:learning_quiz_attempts_sans_vidage"
+  "training_ex_antes:training_ex_antes_ajout_seul"
+  "training_ex_antes:training_ex_antes_sans_vidage"
+  "users:users_oublie_formation_reglage"
+)
+FORMATION_ENUM_VALUES=("exercice_joue" "accord_testeur")
+formation_verdict() {
+  local gate tbl rows want triggers enums failed=0
+  gate="$(drill_sql "SELECT CASE WHEN to_regclass('public._prisma_migrations') IS NULL THEN -1 ELSE (SELECT count(*) FROM public._prisma_migrations WHERE migration_name = '${FORMATION_GATE_MIGRATION}' AND rolled_back_at IS NULL) END;" | tr -d '[:space:]')"
+  if [[ ! "$gate" =~ ^-?[0-9]+$ ]]; then
+    log "FAIL formation: cannot read _prisma_migrations (got <${gate}>)"
+    return 1
+  fi
+  if (( gate < 0 )); then
+    log "FAIL formation: the restored DB has no _prisma_migrations table"
+    return 1
+  fi
+  if (( gate == 0 )); then
+    log "formation: copy older than the formation (no ${FORMATION_GATE_MIGRATION}), not judged"
+    return 0
+  fi
+  for tbl in "${FORMATION_TABLES[@]}"; do
+    rows="$(drill_sql "SELECT CASE WHEN to_regclass('public.${tbl}') IS NULL THEN -1 ELSE (SELECT count(*) FROM public.${tbl}) END;" | tr -d '[:space:]')"
+    if [[ "$rows" =~ ^[0-9]+$ ]]; then
+      log "  formation table ${tbl}: ${rows} rows"
+    else
+      log "  FAIL formation table ${tbl}: ABSENT or unreadable (got <${rows}>)"; failed=1
+    fi
+  done
+  triggers="$(drill_sql "SELECT c.relname || ':' || t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT t.tgisinternal AND t.tgenabled <> 'D' AND n.nspname = 'public' ORDER BY 1;")"
+  for want in "${FORMATION_TRIGGERS[@]}"; do
+    if grep -qxF -- "$want" <<<"$triggers"; then
+      log "  formation trigger ${want}: present"
+    else
+      log "  FAIL formation trigger ${want}: MISSING or disabled (append-only guarantee lost)"; failed=1
+    fi
+  done
+  enums="$(drill_sql "SELECT e.enumlabel FROM pg_enum e JOIN pg_type ty ON ty.oid = e.enumtypid WHERE ty.typname = 'LearningEventKind' ORDER BY 1;")"
+  for want in "${FORMATION_ENUM_VALUES[@]}"; do
+    if grep -qxF -- "$want" <<<"$enums"; then
+      log "  formation enum LearningEventKind.${want}: present"
+    else
+      log "  FAIL formation enum LearningEventKind.${want}: MISSING"; failed=1
+    fi
+  done
+  if (( failed != 0 )); then
+    log "FAIL formation: the copy carries ${FORMATION_GATE_MIGRATION} but not the whole formation"
+    return 1
+  fi
+  log "formation: ${#FORMATION_TABLES[@]} tables, ${#FORMATION_TRIGGERS[@]} triggers, ${#FORMATION_ENUM_VALUES[@]} enum values present"
+  return 0
+}
+# <<< formation-verdict
+
+if ! formation_verdict; then
   exit 5
 fi
 log "PASS restore drill verified — schema + real rows present"

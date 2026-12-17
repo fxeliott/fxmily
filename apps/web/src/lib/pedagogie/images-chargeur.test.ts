@@ -1,0 +1,247 @@
+import { describe, expect, it } from 'vitest';
+
+import { dimensionsWebp } from './captures';
+import { moduleParcours } from './parcours';
+
+/**
+ * What the loader accepts of the image of a question. In memory, as the loader's own bench builds a deposit:
+ * fictive cards, items and file names, no base, no spawn.
+ */
+type Chargeur = {
+  construire: (
+    src: {
+      commit: string;
+      noms: string[];
+      lire: (nom: string) => string;
+      octets: (nom: string) => Buffer;
+    },
+    portee: null,
+  ) => { refus: string[] };
+  estWebp: (b: Buffer) => boolean;
+};
+const M = 'prop-firms';
+const AUTRE = 'comprehension-de-marche';
+const ID = '1000000001_591';
+const FICHIER = `captures/1000000001/${ID}.webp`;
+const bloc = (legende = 'Une legende fictive.', id = ID) =>
+  `::: capture id=${id} source=tradingview\n${legende}\n:::\n`;
+/** The first bytes of a WebP of 1600 x 526 in each of its three forms, and nothing more: no image of anyone. */
+const webp = (forme: 'VP8X' | 'VP8L' | 'VP8 ' = 'VP8 ') => {
+  const b = Buffer.alloc(30);
+  b.write('RIFF', 0, 'latin1');
+  b.writeUInt32LE(22, 4);
+  b.write(`WEBP${forme}`, 8, 'latin1');
+  if (forme === 'VP8X') {
+    b.writeUIntLE(1599, 24, 3);
+    b.writeUIntLE(525, 27, 3);
+  } else if (forme === 'VP8L') {
+    b[20] = 0x2f;
+    b.writeUInt32LE(1599 | (525 << 14), 21);
+  } else {
+    b.writeUIntBE(0x9d012a, 23, 3);
+    b.writeUInt16LE(1600, 26);
+    b.writeUInt16LE(526, 28);
+  }
+  return b;
+};
+const item = (k: number, plus: Record<string, unknown> = {}) => ({
+  id: `b-${k}`,
+  notionId: `${M}.notion-fictive`,
+  claimId: null,
+  forme: 'qcm',
+  enonce: `Enonce fictif ${k}`,
+  options: ['Les Vendeurs fatigués, à la fin', 'Autre option', 'Encore une'],
+  reponse: 0,
+  explication: 'Explication fictive.',
+  ancre: null,
+  abstention: false,
+  ...plus,
+});
+const charger = async () => {
+  const url = new URL('../../../../../scripts/pedagogie/chargeur.mjs', import.meta.url).href;
+  return (await import(/* @vite-ignore */ url)) as Chargeur;
+};
+const refus = async (depot: Record<string, unknown>) => {
+  const lire = (nom: string) => {
+    const v = depot[nom];
+    return typeof v === 'string' ? v : JSON.stringify(v);
+  };
+  const octets = (nom: string) => depot[nom] as Buffer;
+  const src = { commit: 'racine-fictive', noms: Object.keys(depot), lire, octets };
+  return (await charger()).construire(src, null).refus;
+};
+/** One card of the module that carries the capture, its file, and one question that names it. */
+const depot = (
+  plus: Record<string, unknown> = {},
+  carte = bloc(),
+  fichier: Buffer | null = webp(),
+) => ({
+  [`cours/${M}/carte-fictive.md`]: `Texte fictif.\n\n${carte}`,
+  ...(fichier ? { [FICHIER]: fichier } : {}),
+  [`banques/questions/${M}.json`]: { items: [item(1), item(2, { image: ID, ...plus })] },
+});
+const non = (raison: string) => [`banque-questions ${M} ${raison}`];
+
+describe('le chargeur et l image d une question', () => {
+  it('une capture d une carte du meme module, son fichier present : acceptee, dans les trois banques', async () => {
+    expect(await refus(depot())).toEqual([]);
+    expect(await refus(depot({ imageFacultative: true }))).toEqual([]);
+    const cas = { image: ID, difficulte: 1, pieges: [null, 'idee-a', 'idee-b'] };
+    expect(
+      await refus({
+        ...depot(),
+        [`banques/tests/${M}.json`]: {
+          items: Array.from({ length: 8 }, (_, k) => item(10 + k, k === 0 ? { image: ID } : {})),
+        },
+        [`banques/cas/${M}.json`]: { items: [item(30, cas)] },
+      }),
+    ).toEqual([]);
+  });
+
+  it('un nom qui n a pas la forme d une capture est hors schema', async () => {
+    for (const image of ['constructor', '../secret', '123_4', `${ID}.webp`, '', 4])
+      expect(await refus(depot({ image })), String(image)).toEqual([
+        `banque-questions banques/questions/${M}.json hors-schema`,
+      ]);
+    expect(await refus(depot({ imageFacultative: 'oui' }))).toEqual([
+      `banque-questions banques/questions/${M}.json hors-schema`,
+    ]);
+  });
+
+  it('une capture qui n est que dans un autre module, dans un commentaire ou sans legende est refusee', async () => {
+    const ailleurs = {
+      ...depot({}, ''),
+      [`cours/${AUTRE}/carte-fictive.md`]: `Texte fictif.\n\n${bloc()}`,
+    };
+    expect(await refus(ailleurs)).toEqual(non('image-hors-module'));
+    for (const carte of [
+      '',
+      `<!--\n${bloc()}-->\n`,
+      bloc(''),
+      bloc('Une legende.', '1000000001_59'),
+    ])
+      expect(await refus(depot({}, carte)), carte).toEqual(non('image-hors-module'));
+    // Another block that carries the same id is not a capture.
+    expect(await refus(depot({}, bloc().replace('capture', 'citation')))).toEqual(
+      non('image-hors-module'),
+    );
+  });
+
+  it('une capture sans son fichier dans le meme depot est refusee', async () => {
+    expect(await refus(depot({}, bloc(), null))).toEqual(non('image-sans-fichier'));
+  });
+
+  it('un fichier que l app ne saurait pas dessiner est refuse, ses trois formes entieres passent', async () => {
+    const { estWebp } = await charger();
+    const abime = (f: (b: Buffer) => unknown, forme?: 'VP8L') => {
+      const b = webp(forme);
+      f(b);
+      return b;
+    };
+    const lus: readonly [Buffer, boolean][] = [
+      [webp(), true],
+      [webp('VP8X'), true],
+      [webp('VP8L'), true],
+      [Buffer.alloc(0), false],
+      [webp().subarray(0, 29), false],
+      [Buffer.alloc(30), false],
+      [abime((b) => b.write('RIFX', 0, 'latin1')), false],
+      [abime((b) => b.writeUInt32LE(21, 4)).subarray(0, 29), false],
+      [abime((b) => b.write('WAVE', 8, 'latin1')), false],
+      [abime((b) => b.write('VP9 ', 12, 'latin1')), false],
+      [abime((b) => b.writeUIntBE(0, 23, 3)), false],
+      [abime((b) => b.writeUInt16LE(0, 26)), false],
+      [abime((b) => b.writeUInt16LE(0, 28)), false],
+      [abime((b) => (b[20] = 0), 'VP8L'), false],
+    ];
+    for (const [k, [b, bon]] of lus.entries()) {
+      expect(estWebp(b), String(k)).toBe(bon);
+      // The app reads the same bytes the same way.
+      expect(dimensionsWebp(b) !== null, String(k)).toBe(bon);
+      expect(await refus(depot({}, bloc(), b)), String(k)).toEqual(
+        bon ? [] : non('image-illisible'),
+      );
+    }
+    // A copy cut short keeps its head: the size it says is longer than the file.
+    expect(
+      await refus(
+        depot(
+          {},
+          bloc(),
+          abime((b) => b.writeUInt32LE(23, 4)),
+        ),
+      ),
+    ).toEqual(non('image-illisible'));
+  });
+
+  it('une carte se lit comme l app la lit : sans son en-tete, son dernier id, une legende sans ses minutes', async () => {
+    const AUTRE_ID = '1000000001_59';
+    const minute = ' [1000000001 09:14]';
+    for (const carte of [bloc(minute.trim()), bloc().replace('source=', `id=${AUTRE_ID} source=`)])
+      expect(await refus(depot({}, carte)), carte).toEqual(non('image-hors-module'));
+    expect(
+      await refus(depot({}, bloc('Une legende.', AUTRE_ID).replace('source=', `id=${ID} source=`))),
+    ).toEqual([]);
+    expect(await refus(depot({}, bloc(`Une legende${minute}.`)))).toEqual([]);
+    // A minute is not shown: what it would write says nothing of the answer.
+    expect(
+      await refus(depot({ options: ['09:14', 'b', 'c'] }, bloc(`Une legende${minute}.`))),
+    ).toEqual([]);
+    const dansLEnTete = depot({}, '');
+    dansLEnTete[`cours/${M}/carte-fictive.md`] = `---\nnotions: []\n${bloc()}---\nTexte fictif.\n`;
+    expect(await refus(dansLEnTete)).toEqual(non('image-hors-module'));
+  });
+
+  it('une legende qui contient la bonne option, accents et casse a part, est refusee ; une autre option passe', async () => {
+    expect(await refus(depot({}, bloc('Ici les vendeurs fatigues a la fin : regarde.')))).toEqual(
+      non('image-donne-la-reponse'),
+    );
+    expect(
+      await refus(depot({ reponse: [1, 'Encore une'] }, bloc('Voici encore une marche.'))),
+    ).toEqual(non('image-donne-la-reponse'));
+    expect(await refus(depot({}, bloc('Une autre option que la bonne.')))).toEqual([]);
+    // A short one is an answer all the same.
+    for (const [bonne, legende] of [
+      ['Buy', 'Ici un buy, puis une pause.'],
+      ['50 %', 'Le retour a 50 % de la jambe.'],
+    ] as const)
+      expect(await refus(depot({ options: [bonne, 'b', 'c'] }, bloc(legende))), bonne).toEqual(
+        non('image-donne-la-reponse'),
+      );
+    // One letter names nothing: « a » is in every legend.
+    expect(await refus(depot({ options: ['a', 'b', 'c'] }, bloc('Il y a une hausse.')))).toEqual(
+      [],
+    );
+  });
+
+  it('une etape doit pouvoir se fermer sans image : un test tout en images est refuse', async () => {
+    const tests = (n: number, plus: Record<string, unknown>) => ({
+      ...depot(),
+      [`banques/tests/${M}.json`]: {
+        items: Array.from({ length: 8 }, (_, k) =>
+          item(10 + k, k < n ? { image: ID, ...plus } : {}),
+        ),
+      },
+    });
+    expect(await refus(tests(8, {}))).toEqual([`banque-tests ${M} test-tout-en-images`]);
+    expect(await refus(tests(7, {}))).toEqual([]);
+    expect(await refus(tests(8, { imageFacultative: true }))).toEqual([]);
+  });
+
+  it('une video dont la seule question demande une image est refusee', async () => {
+    const M1 = 'independance-education';
+    const VIDEO = moduleParcours(M1).videos.find((v) => v.role === 'principale')!.vimeoId;
+    const q = (k: number, plus = {}) =>
+      item(k, { notionId: `${M1}.notion-fictive`, ancre: { videoId: VIDEO, debutMs: 0 }, ...plus });
+    const d = (...items: unknown[]) => ({
+      [`cours/${M1}/carte-fictive.md`]: `Texte fictif.\n\n${bloc()}`,
+      [FICHIER]: webp(),
+      [`banques/questions/${M1}.json`]: { items },
+    });
+    expect(await refus(d(q(1, { image: ID })))).toEqual([
+      `banque-questions ${M1} video-sans-question`,
+    ]);
+    expect(await refus(d(q(1, { image: ID }), q(2)))).toEqual([]);
+    expect(await refus(d(q(1, { image: ID, imageFacultative: true })))).toEqual([]);
+  });
+});

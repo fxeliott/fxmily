@@ -65,7 +65,7 @@ const resultRSchema = z.coerce
   .optional();
 
 /** J1 — the training backtest now REQUIRES a TradingView link in place of the
- * former mandatory screenshot (pivot capture → lien, actée par Eliott). The
+ * former mandatory screenshot (pivot capture → lien). The
  * link validation + hardening (length cap, Trojan-Source reject, HTTPS-only +
  * tradingview.com host allowlist) lives in the shared `lib/schemas/
  * tradingview-url` module so the journal (entry + exit) and training surfaces

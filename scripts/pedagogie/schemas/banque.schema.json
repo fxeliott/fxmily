@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "banques/questions/<slug>.json et banques/tests/<slug>.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "notionId",
+          "claimId",
+          "forme",
+          "enonce",
+          "options",
+          "reponse",
+          "explication",
+          "ancre",
+          "abstention"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notionId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "claimId": {
+            "type": ["string", "null"]
+          },
+          "forme": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enonce": {
+            "type": "string",
+            "minLength": 1
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reponse": {
+            "type": ["string", "integer", "array"],
+            "items": {
+              "type": ["string", "integer"]
+            }
+          },
+          "explication": {
+            "type": ["string", "null"]
+          },
+          "ancre": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["videoId", "debutMs"],
+            "properties": {
+              "videoId": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "debutMs": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "abstention": {
+            "type": "boolean"
+          },
+          "image": {
+            "type": "string",
+            "pattern": "^[0-9]{6,12}_[0-9]{1,4}$"
+          },
+          "imageFacultative": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

@@ -85,7 +85,14 @@ ENV SENTRY_AUTH_TOKEN=${SENTRY_AUTH_TOKEN} \
 # `apps/web/src/generated/prisma/`).
 RUN pnpm --filter @fxmily/web prisma:generate
 
-RUN pnpm --filter @fxmily/web build
+# V8 heap ceiling for `next build` ONLY. The value is set on this RUN line,
+# never as ENV, so it does not reach the runner stage: runtime memory stays
+# exactly as before (the web container cap lives in compose). Default 4096 MB
+# fits the GitHub runner; a smaller host passes `--build-arg
+# NEXT_BUILD_HEAP_MB=3072`. A value that is too low makes the build fail with
+# a heap OOM, which is how this knob is proven to be read.
+ARG NEXT_BUILD_HEAP_MB=4096
+RUN NODE_OPTIONS="--max-old-space-size=${NEXT_BUILD_HEAP_MB}" pnpm --filter @fxmily/web build
 
 # ---- Stage 3 : sharp native binaries (clean linux/x64 install) -------------
 # `sharp` (MT5-proof normalisation) is externalised (serverExternalPackages), so
@@ -107,7 +114,7 @@ RUN pnpm --filter @fxmily/web build
 FROM node:22-bookworm-slim AS sharp
 WORKDIR /opt/sharp
 RUN npm init -y >/dev/null \
- && npm install --no-audit --no-fund --os=linux --cpu=x64 sharp@0.35.3 \
+ && npm install --no-audit --no-fund --os=linux --cpu=x64 sharp@0.35.5 \
  && test -n "$(find node_modules/@img/sharp-libvips-linux-x64/lib -name 'libvips*.so*' 2>/dev/null)" \
  && node -e "require('sharp'); console.log('[docker] sharp native binary (incl. libvips dlopen) OK')"
 
@@ -171,7 +178,7 @@ RUN set -e; \
     rm -rf /opt/img-native; \
     echo "[docker] overlaid ${overlaid} native @img package dir(s) onto the pnpm store"; \
     [ "$overlaid" -ge 2 ] || { echo "::error:: expected >=2 @img overlays (sharp-linux-x64 + sharp-libvips), got ${overlaid}"; exit 1; }; \
-    SHARP_DIR="$(find /app/node_modules/.pnpm -maxdepth 1 -type d -name 'sharp@0.35.3*' | head -1)/node_modules/sharp"; \
+    SHARP_DIR="$(find /app/node_modules/.pnpm -maxdepth 1 -type d -name 'sharp@0.35.5*' | head -1)/node_modules/sharp"; \
     node -e "require('${SHARP_DIR}'); console.log('[docker] pnpm-store sharp resolves OK (dlopen incl. libvips)')"
 
 # Production entrypoint — self-heals the uploads volume ownership as root, then

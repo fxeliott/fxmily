@@ -1,0 +1,140 @@
+{
+  "videoId": "1000000001",
+  "patron": "redacteur-claims",
+  "produitPar": "fixture fictive",
+  "claims": [
+    {
+      "id": "1000000001-c001",
+      "cueIndex": 0,
+      "cueFin": 0,
+      "verbatim": "Avant la seance je regarde le dollar et les taux pour poser mon biais.",
+      "texte": "Avant la seance je regarde le dollar et les taux pour poser mon biais.",
+      "type": "CADRE",
+      "notion": "biais-directeur",
+      "cadre": "biais",
+      "confiance": "SUR",
+      "abandonne": false,
+      "libelleNotion": "poser mon biais"
+    },
+    {
+      "id": "1000000001-c002",
+      "cueIndex": 0,
+      "cueFin": 1,
+      "verbatim": "Avant la seance je regarde le dollar et les taux pour poser mon biais. Le biais du jour se lit sur le graphique en quatre heures.",
+      "texte": "Avant la seance je regarde le dollar et les taux pour poser mon biais. Le biais du jour se lit sur le graphique en quatre heures.",
+      "type": "CADRE",
+      "notion": "biais-directeur",
+      "cadre": "biais",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c003",
+      "cueIndex": 2,
+      "cueFin": 2,
+      "verbatim": "Ensuite je cherche une zone ou les vendeurs ont deja cede.",
+      "texte": "Ensuite je cherche une zone ou les vendeurs ont deja cede.",
+      "type": "CADRE",
+      "notion": "zone-de-cession",
+      "cadre": "technique",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c004",
+      "cueIndex": 4,
+      "cueFin": 4,
+      "verbatim": "Le marche monte toujours de dix pour cent le lundi.",
+      "texte": "Le marche monte toujours de dix pour cent le lundi.",
+      "type": "CADRE",
+      "notion": "hausse-du-lundi",
+      "cadre": "autre",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c005",
+      "cueIndex": 3,
+      "cueFin": 3,
+      "verbatim": "Une bougie a longue meche montre un rejet net du prix.",
+      "texte": "Une bougie a longue meche montre un rejet net du prix.",
+      "type": "CADRE",
+      "notion": "meche-de-rejet",
+      "cadre": "technique",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c006",
+      "cueIndex": 3,
+      "cueFin": 3,
+      "verbatim": "Une bougie a longue meche montre un rejet net du prix.",
+      "texte": "Une bougie a longue meche montre un rejet net du prix.",
+      "type": "CADRE",
+      "notion": "ancien-cadre",
+      "cadre": "technique",
+      "confiance": "SUR",
+      "abandonne": true
+    },
+    {
+      "id": "1000000001-c007",
+      "cueIndex": 5,
+      "cueFin": 5,
+      "verbatim": "Je note le processus et pas le resultat de la journee.",
+      "texte": "Je note le processus et pas le resultat de la journee.",
+      "type": "CADRE",
+      "notion": "processus",
+      "cadre": "autre",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c008",
+      "cueIndex": 1,
+      "cueFin": 1,
+      "verbatim": "Le biais du jour se lit sur le graphique en quatre heures.",
+      "texte": "Le biais du jour se lit sur le graphique en quatre heures.",
+      "type": "CADRE",
+      "notion": "lecture-mixte",
+      "cadre": "biais",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c009",
+      "cueIndex": 3,
+      "cueFin": 3,
+      "verbatim": "Une bougie a longue meche montre un rejet net du prix.",
+      "texte": "Une bougie a longue meche montre un rejet net du prix.",
+      "type": "CADRE",
+      "notion": "lecture-mixte",
+      "cadre": "technique",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c010",
+      "cueIndex": 5,
+      "cueFin": 5,
+      "verbatim": "Je note le processus et pas le resultat de la journee.",
+      "texte": "Je note le processus et pas le resultat de la journee.",
+      "type": "CADRE",
+      "notion": "",
+      "cadre": "autre",
+      "confiance": "SUR",
+      "abandonne": false
+    },
+    {
+      "id": "1000000001-c011",
+      "cueIndex": 99,
+      "cueFin": 99,
+      "verbatim": "cue inexistant",
+      "texte": "cue inexistant",
+      "type": "CADRE",
+      "notion": "fantome",
+      "cadre": "biais",
+      "confiance": "SUR",
+      "abandonne": false
+    }
+  ]
+}

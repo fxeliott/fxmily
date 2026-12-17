@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "corpus/norm/<id>.cues.json",
+  "$comment": "contrat : REGLES §14, section Generateurs ; sous-ensemble ferme de lib/schema.mjs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["videoId", "produitPar", "origine", "cues"],
+  "properties": {
+    "videoId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "produitPar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "origine": {
+      "type": "string",
+      "enum": ["asr-local"]
+    },
+    "cues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["i", "debutMs", "finMs", "texte"],
+        "properties": {
+          "i": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "debutMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "texte": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

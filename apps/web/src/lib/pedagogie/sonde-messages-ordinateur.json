@@ -1,0 +1,3238 @@
+{
+  "source": "sonde du lecteur Vimeo, ordinateur, page visible",
+  "messages": [
+    {
+      "t": 3079,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "chaine-json",
+      "visible": "visible",
+      "donnee": {
+        "event": "ready"
+      }
+    },
+    {
+      "t": 3147,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "play"
+      }
+    },
+    {
+      "t": 3147,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "playing"
+      }
+    },
+    {
+      "t": 3147,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "pause"
+      }
+    },
+    {
+      "t": 3147,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "ended"
+      }
+    },
+    {
+      "t": 3148,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "timeupdate"
+      }
+    },
+    {
+      "t": 3148,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "seeking"
+      }
+    },
+    {
+      "t": 3148,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "seeked"
+      }
+    },
+    {
+      "t": 3148,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "progress"
+      }
+    },
+    {
+      "t": 3150,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "bufferstart"
+      }
+    },
+    {
+      "t": 3150,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "bufferend"
+      }
+    },
+    {
+      "t": 3151,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "loaded",
+        "data": {
+          "id": 123456789
+        }
+      }
+    },
+    {
+      "t": 3151,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "loaded"
+      }
+    },
+    {
+      "t": 3151,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "playbackratechange"
+      }
+    },
+    {
+      "t": 3151,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "volumechange"
+      }
+    },
+    {
+      "t": 3152,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "error"
+      }
+    },
+    {
+      "t": 3152,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "finish"
+      }
+    },
+    {
+      "t": 3152,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "playProgress"
+      }
+    },
+    {
+      "t": 3152,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "addEventListener",
+        "value": "seek"
+      }
+    },
+    {
+      "t": 3323,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "bufferstart"
+      }
+    },
+    {
+      "t": 10081,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "play",
+        "data": {
+          "seconds": 0,
+          "percent": 0,
+          "duration": 1132
+        }
+      }
+    },
+    {
+      "t": 10325,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 5.994,
+          "percent": 0.005,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 10591,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "playing",
+        "data": {
+          "seconds": 0,
+          "percent": 0,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 10591,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 5.994,
+          "percent": 0.005,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 10592,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "bufferend"
+      }
+    },
+    {
+      "t": 10618,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 0.012,
+          "percent": 0,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 10880,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 0.223,
+          "percent": 0,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 11142,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 0.487,
+          "percent": 0,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 11406,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 6.033,
+          "percent": 0.005,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 11410,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 0.755,
+          "percent": 0.001,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 11675,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1.021,
+          "percent": 0.001,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 11937,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1.283,
+          "percent": 0.001,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 12228,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1.563,
+          "percent": 0.001,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 12487,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 11.994,
+          "percent": 0.011,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 12493,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1.835,
+          "percent": 0.002,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 12758,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 2.1,
+          "percent": 0.002,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 13015,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 2.36,
+          "percent": 0.002,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 13284,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 2.626,
+          "percent": 0.002,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 13549,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 2.894,
+          "percent": 0.003,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 13562,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 12.067,
+          "percent": 0.011,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 13816,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 3.161,
+          "percent": 0.003,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 14082,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 3.427,
+          "percent": 0.003,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 14343,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 3.688,
+          "percent": 0.003,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 14609,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 3.955,
+          "percent": 0.003,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 14640,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 17.994,
+          "percent": 0.016,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 14882,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 4.226,
+          "percent": 0.004,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 15143,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 4.485,
+          "percent": 0.004,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 15358,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 18.1,
+          "percent": 0.016,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 15406,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 4.751,
+          "percent": 0.004,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 15685,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 5.03,
+          "percent": 0.004,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 15718,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 23.994,
+          "percent": 0.021,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 15937,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 5.282,
+          "percent": 0.005,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 16204,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 5.548,
+          "percent": 0.005,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 16475,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 5.819,
+          "percent": 0.005,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 16737,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 6.081,
+          "percent": 0.005,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 17003,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 6.348,
+          "percent": 0.006,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 17271,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 6.615,
+          "percent": 0.006,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 17537,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 6.882,
+          "percent": 0.006,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 17798,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 7.144,
+          "percent": 0.006,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 18063,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 7.409,
+          "percent": 0.007,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 18266,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 24.133,
+          "percent": 0.021,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 18343,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 7.687,
+          "percent": 0.007,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 18610,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 7.955,
+          "percent": 0.007,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 18876,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 8.222,
+          "percent": 0.007,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 19142,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 8.487,
+          "percent": 0.008,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 19346,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 29.994,
+          "percent": 0.027,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 19405,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 8.75,
+          "percent": 0.008,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 19670,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 9.016,
+          "percent": 0.008,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 19947,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 9.293,
+          "percent": 0.008,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 20254,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 9.556,
+          "percent": 0.008,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 20304,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "pause"
+      }
+    },
+    {
+      "t": 20307,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 9.647,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 20313,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "pause",
+        "data": {
+          "seconds": 9.647,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 22836,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "play",
+        "data": {
+          "seconds": 9.7,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 22837,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "playing",
+        "data": {
+          "seconds": 9.7,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 22837,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 29.994,
+          "percent": 0.027,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 22837,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "play"
+      }
+    },
+    {
+      "t": 23097,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 9.903,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 23363,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 10.169,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 23631,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 10.436,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 23889,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 10.695,
+          "percent": 0.009,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 24158,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 10.964,
+          "percent": 0.01,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 24424,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 11.229,
+          "percent": 0.01,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 24696,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 11.502,
+          "percent": 0.01,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 24959,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 11.764,
+          "percent": 0.01,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 25233,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 12.037,
+          "percent": 0.011,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 25483,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 12.289,
+          "percent": 0.011,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 25748,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 12.554,
+          "percent": 0.011,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 26017,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 12.823,
+          "percent": 0.011,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 26262,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 30.167,
+          "percent": 0.027,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 26292,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 13.097,
+          "percent": 0.012,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 27724,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 30.167,
+          "percent": 0.027,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 28814,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 300,
+          "percent": 0.265,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 29782,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "seeking",
+        "data": {
+          "seconds": 300,
+          "percent": 0.265,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 29793,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 300,
+          "percent": 0.265,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 29794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 305.994,
+          "percent": 0.27,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 29794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "seeked",
+        "data": {
+          "seconds": 300,
+          "percent": 0.265,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 29794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "setCurrentTime",
+        "value": 300
+      }
+    },
+    {
+      "t": 29794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "playing",
+        "data": {
+          "seconds": 300,
+          "percent": 0.265,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 29794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 305.994,
+          "percent": 0.27,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 29918,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 305.994,
+          "percent": 0.27,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 30049,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 300.193,
+          "percent": 0.265,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 30312,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 300.457,
+          "percent": 0.266,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 30577,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 300.723,
+          "percent": 0.266,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 30849,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 300.991,
+          "percent": 0.266,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 30996,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 306.033,
+          "percent": 0.27,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 31718,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 306.033,
+          "percent": 0.27,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 33529,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 306.033,
+          "percent": 0.27,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34398,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "seeking",
+        "data": {
+          "seconds": 60,
+          "percent": 0.053,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34409,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 60,
+          "percent": 0.053,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34410,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 65.994,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34410,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "seeked",
+        "data": {
+          "seconds": 60,
+          "percent": 0.053,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34410,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "setCurrentTime",
+        "value": 60
+      }
+    },
+    {
+      "t": 34411,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "playing",
+        "data": {
+          "seconds": 60,
+          "percent": 0.053,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34411,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 65.994,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34639,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 65.994,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34671,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 60.197,
+          "percent": 0.053,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 34937,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 60.462,
+          "percent": 0.053,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 35202,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 60.727,
+          "percent": 0.054,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 35454,
+      "local": "visibilitychange",
+      "visible": "hidden"
+    },
+    {
+      "t": 35459,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 66.033,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 35486,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 61.004,
+          "percent": 0.054,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 35780,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 61.288,
+          "percent": 0.054,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 36023,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 61.541,
+          "percent": 0.054,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 36281,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 61.806,
+          "percent": 0.055,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 36482,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 71.994,
+          "percent": 0.064,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 36549,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 62.074,
+          "percent": 0.055,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 36823,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 62.349,
+          "percent": 0.055,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 37078,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 62.604,
+          "percent": 0.055,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 37363,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 62.882,
+          "percent": 0.056,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 37589,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 72.067,
+          "percent": 0.064,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 37623,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 63.149,
+          "percent": 0.056,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 37882,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 63.408,
+          "percent": 0.056,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 38141,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 63.666,
+          "percent": 0.056,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 38409,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 63.934,
+          "percent": 0.057,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 38679,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 64.204,
+          "percent": 0.057,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 38693,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 77.994,
+          "percent": 0.069,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 38942,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 64.468,
+          "percent": 0.057,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 39217,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 64.741,
+          "percent": 0.057,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 39468,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 64.994,
+          "percent": 0.057,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 39739,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 65.263,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 39805,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 78.1,
+          "percent": 0.069,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 39999,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 65.524,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 40272,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 65.798,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 40534,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 66.06,
+          "percent": 0.058,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 40798,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 66.323,
+          "percent": 0.059,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 40902,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 83.994,
+          "percent": 0.074,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 41071,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 66.595,
+          "percent": 0.059,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 41305,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 84.133,
+          "percent": 0.074,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 41338,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 66.862,
+          "percent": 0.059,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 41595,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 67.119,
+          "percent": 0.059,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 41869,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 67.395,
+          "percent": 0.06,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 42135,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 67.661,
+          "percent": 0.06,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 42407,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 67.932,
+          "percent": 0.06,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 42676,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 68.201,
+          "percent": 0.06,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 42947,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 68.472,
+          "percent": 0.061,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 43235,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 68.757,
+          "percent": 0.061,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 43487,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 69.013,
+          "percent": 0.061,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 43748,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 69.274,
+          "percent": 0.061,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 44017,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 69.543,
+          "percent": 0.061,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 44203,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 89.994,
+          "percent": 0.08,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 44280,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 69.806,
+          "percent": 0.062,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 44556,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 70.082,
+          "percent": 0.062,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 44817,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 70.343,
+          "percent": 0.062,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 45153,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 70.626,
+          "percent": 0.062,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 45361,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 70.887,
+          "percent": 0.063,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 45627,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 71.153,
+          "percent": 0.063,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 45906,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 71.427,
+          "percent": 0.063,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 46168,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 71.694,
+          "percent": 0.063,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 46794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 71.954,
+          "percent": 0.064,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 46794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 72.223,
+          "percent": 0.064,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 46956,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 72.482,
+          "percent": 0.064,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 47230,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "hidden",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 72.751,
+          "percent": 0.064,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 47445,
+      "local": "visibilitychange",
+      "visible": "visible"
+    },
+    {
+      "t": 47491,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 73.01,
+          "percent": 0.065,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 47502,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 90.167,
+          "percent": 0.08,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 47751,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 73.277,
+          "percent": 0.065,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 48014,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 73.54,
+          "percent": 0.065,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 48286,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 73.812,
+          "percent": 0.065,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 48551,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 74.078,
+          "percent": 0.065,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 48817,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 74.34,
+          "percent": 0.066,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 49076,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 74.602,
+          "percent": 0.066,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 49349,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 74.874,
+          "percent": 0.066,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 49609,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 75.134,
+          "percent": 0.066,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 49875,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 75.401,
+          "percent": 0.067,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 51162,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 306.033,
+          "percent": 0.27,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52565,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "seeking",
+        "data": {
+          "seconds": 1125,
+          "percent": 0.994,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52607,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 1127.994,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52656,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1125,
+          "percent": 0.994,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52657,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 1127.994,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52657,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "seeked",
+        "data": {
+          "seconds": 1125,
+          "percent": 0.994,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52658,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "method": "setCurrentTime",
+        "value": 1125
+      }
+    },
+    {
+      "t": 52658,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "playing",
+        "data": {
+          "seconds": 1125,
+          "percent": 0.994,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52658,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 1127.994,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 52924,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1125.21,
+          "percent": 0.994,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 53190,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1125.472,
+          "percent": 0.995,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 53459,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1125.744,
+          "percent": 0.995,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 53697,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 1128.6,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 53719,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1126.005,
+          "percent": 0.995,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 53994,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1126.28,
+          "percent": 0.995,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 54257,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1126.543,
+          "percent": 0.996,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 54520,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1126.805,
+          "percent": 0.996,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 54521,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 1131.5,
+          "percent": 1,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 54780,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1127.066,
+          "percent": 0.996,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 54794,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "progress",
+        "data": {
+          "seconds": 1131.5,
+          "percent": 1,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 55061,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1127.346,
+          "percent": 0.996,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 55314,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1127.6,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 55579,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1127.865,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 55846,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1128.131,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 56115,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1128.401,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 56381,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1128.666,
+          "percent": 0.997,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 56641,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1128.926,
+          "percent": 0.998,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 56911,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1129.196,
+          "percent": 0.998,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 57181,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1129.467,
+          "percent": 0.998,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 57438,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1129.723,
+          "percent": 0.998,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 57711,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1129.997,
+          "percent": 0.999,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 57975,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1130.261,
+          "percent": 0.999,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 58235,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1130.521,
+          "percent": 0.999,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 58508,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1130.794,
+          "percent": 0.999,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 58764,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1131.051,
+          "percent": 1,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 59030,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1131.316,
+          "percent": 1,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 59223,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "timeupdate",
+        "data": {
+          "seconds": 1131.5,
+          "percent": 1,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 59231,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "pause",
+        "data": {
+          "seconds": 1131.5,
+          "percent": 1,
+          "duration": 1131.5
+        }
+      }
+    },
+    {
+      "t": 59239,
+      "origine": "https://player.vimeo.com",
+      "duCadre": true,
+      "forme": "object",
+      "visible": "visible",
+      "donnee": {
+        "event": "ended",
+        "data": {
+          "seconds": 1131.5,
+          "percent": 1,
+          "duration": 1131.5
+        }
+      }
+    }
+  ]
+}

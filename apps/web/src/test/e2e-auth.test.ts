@@ -21,7 +21,7 @@ import { loginAs, nextSyntheticCallerIp } from './e2e-auth';
  * `callerIdTrusted()`. Under `next dev` in CI there is no Caddy and no
  * `x-forwarded-for` / `x-real-ip`, so `callerIdTrusted()` returns the
  * literal key `'unknown'` for EVERY request. The whole suite (76 specs,
- * 151 `loginAs` calls — re-measured 2026-07-31) then
+ * 151 `loginAs` calls — re-measured) then
  * shares one bucket: after ~10 cumulative logins it is drained, refill is
  * far too slow (1/min) to recover between specs, and every later login
  * gets `authorize() === null` → `CredentialsSignin` → no session cookie.
@@ -88,7 +88,7 @@ describe('e2e loginAs rate-limit interaction (deterministic root-cause repro)', 
 
   // Why this matters: this is the executable proof of the fix. The figure is
   // pinned to the REAL suite, not to a round number: 151 `loginAs` calls
-  // (re-measured 2026-07-31) × 3 attempts with Playwright's CI retries = 453,
+  // (re-measured) × 3 attempts with Playwright's CI retries = 453,
   // so 500 dominates it. The previous version simulated 60 and called that
   // "far larger than the real one" — it had been true when the suite had 15
   // call sites, and had quietly become false.
@@ -384,7 +384,7 @@ describe('loginAs — un login refusé ne doit JAMAIS rendre la session du login
     // sur un pot vide, aucune session étrangère ne peut sortir de l'appel. Ce
     // test épingle la propriété, faute de quoi quelqu'un « simplifiera » en
     // rendant le whoami systématique et re-fera exploser le budget d'un test
-    // déjà au bord (`smoke-tour-j6`, 2026-07-31).
+    // déjà au bord (`smoke-tour-j6`).
     const h = makeHarness({ 'a@fxmily.local': 'bon-mdp' });
 
     await loginAs(h.page, h.request, 'a@fxmily.local', 'bon-mdp');

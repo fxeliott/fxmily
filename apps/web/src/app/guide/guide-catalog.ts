@@ -122,10 +122,18 @@ export const GUIDE_ROUTE_EXEMPTIONS: Readonly<Record<string, string>> = {
     "Écran d'une carte de la formation, fermé comme /formation jusqu'à son ouverture (interrupteur d'ouverture) : son entrée au guide se pose avec celle de la formation.",
   '/formation/fin/[module]':
     "Fin d'un module de la formation (son test, puis son miroir), fermée comme /formation jusqu'à son ouverture (interrupteur d'ouverture) : son entrée au guide se pose avec celle de la formation.",
+  '/formation/epreuve/[module]':
+    "L'épreuve à la fin d'un module de la formation, fermée comme /formation jusqu'à son ouverture (interrupteur d'ouverture) : son entrée au guide se pose avec celle de la formation.",
+  '/formation/compte-rendu/[module]':
+    "Compte rendu de replay des modules 4 et 5, fermé comme /formation jusqu'à son ouverture (interrupteur d'ouverture), atteint par la fin du test : son entrée au guide se pose avec celle de la formation.",
   '/formation/revoir':
     "Révisions dues de la formation, fermée comme /formation jusqu'à son ouverture (interrupteur d'ouverture), atteinte par le bloc « À revoir » : son entrée au guide se pose avec celle de la formation.",
   '/formation/maitrises':
     "Page « Tes maîtrises » de la formation, fermée comme /formation jusqu'à son ouverture (interrupteur d'ouverture), atteinte par le lien du bloc « Ton niveau » de l'entrée : son entrée au guide se pose avec celle de la formation.",
+  '/formation/pratique':
+    "Page « Pratique » de la formation, fermée comme /formation jusqu'à son ouverture (interrupteur d'ouverture), atteinte par sa porte de l'accueil une fois le module 5 fait : son entrée au guide se pose avec celle de la formation.",
+  '/formation/pratique/[exercice]':
+    "Un exercice de la page « Pratique » de la formation, fermé comme /formation jusqu'à son ouverture (interrupteur d'ouverture), atteint par cette page : son entrée au guide se pose avec celle de la formation.",
   '/formation/avant-de-commencer':
     "Écran « Avant de commencer » de la formation : vu une seule fois, avant la première carte, pour son choix du suivi ; fermé comme /formation jusqu'à son ouverture (interrupteur d'ouverture), il s'explique lui-même : son entrée au guide se pose avec celle de la formation.",
   '/formation/video/[module]':

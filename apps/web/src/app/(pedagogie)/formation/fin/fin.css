@@ -1,0 +1,57 @@
+/*
+ * The end of a module: only what its folds need where nobody can open them. On paper and without script, what a
+ * correction folds is written, without its button ; elsewhere the native fold (formation.css, `.fx-carte-repli`).
+ */
+@supports selector(::details-content) {
+  @media print {
+    [data-formation] .fx-test-repli::details-content {
+      display: block;
+      block-size: auto;
+      content-visibility: visible;
+    }
+    [data-formation] .fx-test-repli > summary {
+      display: none;
+    }
+  }
+  @media (scripting: none) {
+    [data-formation] .fx-test-repli::details-content {
+      display: block;
+      block-size: auto;
+      content-visibility: visible;
+    }
+    [data-formation] .fx-test-repli > summary {
+      display: none;
+    }
+  }
+}
+/* The fold of the five reasons is opened by their question: said once, and still the name of the group. */
+[data-formation] .fx-test-raison .fx-raison-ligne {
+  display: none;
+}
+/* That question is a whole sentence: two lines on a phone. On one, it pushed the page 72 px out at 320. */
+[data-formation] .fx-test-raison > .fx-carte-bouton {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-block: 10px;
+  border-radius: var(--fx-carte-rayon);
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+}
+/* Its buttons need a hand and a script: on paper, or without script, the whole fold leaves. */
+@media print, (scripting: none) {
+  [data-formation] .fx-test-raison {
+    display: none;
+  }
+}
+/* On paper a statement is whole: its two lines are a limit of the folded screen (formation.css). */
+@media print {
+  [data-formation]
+    .fx-test-corrections
+    li[data-reussie='oui']:not(:has(details[open]))
+    .fx-question-libelle {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: none;
+  }
+}

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,7 +34,11 @@ vi.mock('@/lib/pedagogie/acces-formation', () => ({
   // The entry reads the legal texts for the link « Ce que l'app garde » ; closed here (no link), never a failure.
   lireTextesLegaux: async () => ({ ouvert: false, ouverteLe: null }),
 }));
-vi.mock('@/lib/pedagogie/faits', () => ({ lireOuEnEst: async () => ({}), ouEnEst: ouMock }));
+vi.mock('@/lib/pedagogie/faits', () => ({
+  lireOuEnEst: async () => ({}),
+  ouEnEst: ouMock,
+  faitsDepuisJournal: () => ({ sousUnites: new Set<string>(), actes: {} }),
+}));
 // The page reads the served cards of his module ; never the real base in a test.
 vi.mock('@/lib/pedagogie/lecons', () => ({ cartesServies: async () => [] }));
 vi.mock('@/app/(pedagogie)/formation/actions', () => ({ commencerFormationAction: vi.fn() }));
@@ -101,12 +105,12 @@ vi.mock('@/lib/pedagogie/parcours', async (orig) => {
 pub.p = TOUS;
 
 describe('la promesse en dessins (visuel p9, W2-B)', () => {
-  it('trois tuiles entre le bloc d ouverture et la methode, aucune ne dit ou', async () => {
+  it('trois tuiles dans la feuille « Aller plus loin », apres la methode, aucune ne dit ou', async () => {
     await entree();
-    const section = screen
-      .getByRole('heading', { name: COPY['promesse.titre'] })
-      .closest('section')!;
-    const tuiles = within(section).getAllByRole('listitem');
+    const section = document
+      .getElementById('promesse-titre')!
+      .closest<HTMLElement>('section.fx-promesse')!;
+    const tuiles = [...section.querySelectorAll<HTMLElement>('.fx-promesse-tuile')];
     expect(tuiles.map((t) => t.querySelector('h3')!.textContent)).toEqual([
       COPY['promesse.lire'],
       COPY['promesse.ecrire'],
@@ -116,12 +120,9 @@ describe('la promesse en dessins (visuel p9, W2-B)', () => {
     // teaches, never where ; no « Module 4 · ... » under a module to come, nor a number under any tile.
     expect(tuiles.map((t) => t.querySelector('.fx-promesse-module'))).toEqual([null, null, null]);
     for (const t of tuiles) expect(t.textContent).not.toMatch(/Module\s*\d/);
-    const bouton = screen.getByRole('button', { name: COPY['entree.commencer'] });
-    const methode = screen
-      .getByRole('heading', { name: COPY['methode.titre'] })
-      .closest('section')!;
-    expect(bouton.compareDocumentPosition(section) & SUIT).toBeTruthy();
-    expect(section.compareDocumentPosition(methode) & SUIT).toBeTruthy();
+    const methode = document.getElementById('methode-titre')!.closest('section')!;
+    expect(section.closest('[popover]')).toBe(methode.closest('[popover]'));
+    expect(methode.compareDocumentPosition(section) & SUIT).toBeTruthy();
     // A drawing, never a control, never a figure: hidden from a reader, its title says it.
     for (const t of tuiles) {
       const dessin = t.querySelector('.fx-promesse-dessin')!;
@@ -347,48 +348,10 @@ describe('la promesse en dessins (visuel p9, W2-B)', () => {
 });
 
 describe('les couvertures : une tuile calme sans couverture D26 (visuel p9, W2-B, puis PORT-b)', () => {
-  it('pile, carte du module en cours, vignettes, affiche et coque : sans couverture D26, chacune une tuile calme, aucune plaque', async () => {
-    const { container } = await entree();
-    // No cover here (no content root): no image anywhere. Style A: no pile on the entry ; the station of the
-    // member carries the living drawing in place of its tile ; the two modules to come draw nothing (hidden there) ;
-    // the four later in the chain keep a calm tile each.
-    expect(container.querySelectorAll('.fx-pile, .fx-station-vignette img')).toHaveLength(0);
-    expect(
-      container.querySelectorAll(
-        ".fx-station[data-etat='courant'] .fx-station-vignette canvas.fx-station-lumiere",
-      ),
-    ).toHaveLength(1);
-    expect(
-      container.querySelectorAll(
-        ".fx-station[data-etat='plus-tard'] .fx-station-vignette .fx-tuile",
-      ),
-    ).toHaveLength(4);
-    expect(container.querySelectorAll('.fx-station-vignette .fx-tuile')).toHaveLength(4);
-    cleanup();
+  it('sans couverture, une tuile calme, aucune plaque ni fond pose a la main', () => {
     const seule = render(createElement(ImagePlaque, {})).container;
     expect(seule.querySelector('img')).toBeNull();
     expect(seule.querySelectorAll('.fx-tuile')).toHaveLength(1);
     expect(seule.querySelector('.fx-tuile')!.getAttribute('style')).toBeNull();
-  });
-});
-
-describe('le parcours en vraies cartes (visuel p9, W2-B)', () => {
-  it('le module en cours dit Tu es ici dans sa tete ; chaque module ferme a son cadenas pose sur son image', async () => {
-    await entree();
-    const parcours = screen.getByRole('heading', { name: COPY['rail.titre'] }).closest('section')!;
-    const stations = within(parcours).getAllByRole('listitem');
-    expect(stations[0]!.querySelector('.fx-station-numero .fx-ici')!.textContent).toBe(
-      COPY['rail.ici'],
-    );
-    expect(
-      stations.map((s) => {
-        const verrou = s.querySelector('.fx-station-repere');
-        return verrou === null
-          ? 'aucun'
-          : verrou.closest('.fx-station-vignette')
-            ? 'sur-l-image'
-            : 'a-cote';
-      }),
-    ).toEqual(['aucun', ...Array<string>(6).fill('sur-l-image')]);
   });
 });

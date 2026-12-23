@@ -151,6 +151,11 @@ jobs:
         # only, fixtures in a temp dir, no database, no network; exits non-zero on any failed case.
         run: node scripts/pedagogie/test/chargeur-statut.test.mjs
 
+      - name: Subtitles bench (cut, moments that left the course, no word of a member)
+        # Same gap, same shape: node: modules only, invented sentences in memory, no
+        # database, no network; exits non-zero on any failed case.
+        run: node scripts/pedagogie/test/sous-titres.test.mjs
+
       # ── B2 — the release chain benches (formation) ─────────────────────────
       # Same gap again: four benches written with the scripts they judge, run by
       # no gate until these lines. Pure bash, fakes first on PATH (docker, curl,

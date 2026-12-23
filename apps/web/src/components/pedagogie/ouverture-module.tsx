@@ -15,8 +15,11 @@ import {
 } from '@/components/pedagogie/carte/bloc-question-libre';
 import { issueDeLEnvoi, ReponseNonEnregistree } from '@/components/pedagogie/carte/envoi';
 import { EcranRetenu, ecrireRetenu, useRetenue } from '@/components/pedagogie/ecran-retenu';
+import { AideDuTexteRange } from '@/components/pedagogie/aide-de-crise';
 import { useFiletDuContinuer } from '@/components/pedagogie/filet-ecran';
+import { pagePerimee, RechargerLaPage } from '@/components/pedagogie/page-perimee';
 import { COPY } from '@/lib/pedagogie/copy';
+import type { NiveauAlerte } from '@/lib/pedagogie/detection';
 import type { ModuleId } from '@/lib/pedagogie/parcours';
 
 /**
@@ -24,7 +27,8 @@ import type { ModuleId } from '@/lib/pedagogie/parcours';
  * before its question « avant » and its video. His sentence « si... alors » of the module before, read again above, then
  * one line on how it went in a real session (the field of the card screen, its crisis help on every outcome, kept
  * mounted once sent), or « Pas encore tradé », which opens the module too: nothing blocks him, no date, no duration, no
- * pressing button. A module whose sentence he never wrote says so and opens by « Continuer ». Stored, the line says so
+ * pressing button. A module whose sentence he never wrote says so and opens by one « Continuer »: nothing to read here
+ * afterwards, so nothing holds the screen. Stored, the line says so
  * and takes the focus ; the revalidated page has opened the module under it (its opening, its video), so its « Continuer »
  * is calm and only gives the place back: one filled button stays, the module's. The screen never
  * moves by itself.
@@ -32,6 +36,7 @@ import type { ModuleId } from '@/lib/pedagogie/parcours';
 export function RetourDeSeance({
   module,
   phrase,
+  niveau,
   enonce,
   enonceVu,
   sansModule,
@@ -40,6 +45,8 @@ export function RetourDeSeance({
   module: ModuleId;
   /** His sentence of the module before, or null when he never wrote one. */
   phrase: string | null;
+  /** The crisis level the server read on that sentence: the help stands under it. */
+  niveau?: NiveauAlerte | null | undefined;
   enonce: string;
   enonceVu: string;
   /** The token the server signed when it served this question: sent back with his line, never read here. */
@@ -68,6 +75,7 @@ export function RetourDeSeance({
   const [deja, setDeja] = useState(false);
   // A gesture over the bound of sends (`rate_limited`) says when to try again.
   const [limite, setLimite] = useState(false);
+  const [perime, setPerime] = useState(false);
   const statut = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (issue === 'rangee') statut.current?.focus();
@@ -111,20 +119,28 @@ export function RetourDeSeance({
       setIssue((i) => (i === 'envoi' ? 'aucune' : i));
     }
   };
-  async function geste(g: 'pas-encore' | 'sans-phrase') {
+  async function geste(g: 'pas-encore' | 'sans-phrase', bouton: Element) {
     if (issue === 'envoi') return;
     setIssue('envoi');
     // Before the write: the page it revalidates no longer renders this screen once the return is stored.
-    retenue?.retenir();
+    if (g === 'pas-encore') retenue?.retenir();
     let r: ResultatFormation | null = null;
+    let perte: unknown;
     try {
       r = await deposerSeanceAction(
         g === 'pas-encore' ? { ...commun(), geste: g, enonceVu } : { ...commun(), geste: g },
       );
-    } catch {
+    } catch (err) {
       // The answer was lost, not refused: the same key goes again.
+      perte = err;
     }
     if (r && (r.ok || r.error === 'already_answered')) {
+      if (g === 'sans-phrase') {
+        // The same touch shows the module ; still here after the wait, one reload (filet-ecran.ts).
+        router.refresh();
+        filet(bouton);
+        return;
+      }
       setParGeste(true);
       setIssue('rangee');
       return;
@@ -132,6 +148,7 @@ export function RetourDeSeance({
     // Refused or lost, nothing is held: the boundary shows what the server sends.
     retenue?.relacher();
     setLimite(Boolean(r && r.error === 'rate_limited'));
+    setPerime(pagePerimee(perte));
     setIssue('erreur');
     // A gesture carries no text, so a refusal means the screen no longer matches the server (his
     // sentence written elsewhere, a changed statement): the page reads it again ; a lost answer keeps its key.
@@ -156,25 +173,24 @@ export function RetourDeSeance({
         {COPY['seance.titre']}
       </h2>
       {phrase === null ? (
-        rangee ? null : (
-          <>
-            <p>{COPY['seance.sans-phrase']}</p>
-            <button
-              type="button"
-              className="fx-btn"
-              aria-disabled={issue === 'envoi' || undefined}
-              onClick={() => void geste('sans-phrase')}
-            >
-              {COPY['etape.continuer']}
-            </button>
-          </>
-        )
+        <>
+          <p>{COPY['seance.sans-phrase']}</p>
+          <button
+            type="button"
+            className="fx-btn"
+            aria-disabled={issue === 'envoi' || undefined}
+            onClick={(e) => void geste('sans-phrase', e.currentTarget)}
+          >
+            {COPY['etape.continuer']}
+          </button>
+        </>
       ) : (
         <>
           <div className="fx-miroir-cote fx-seance-phrase">
             <p className="fx-surtitre">{rappel}</p>
             <p className="fx-miroir-reponse">{phrase}</p>
           </div>
+          <AideDuTexteRange niveau={niveau} />
           {parGeste ? null : (
             <BlocQuestionLibre
               id={`${module}.seance`}
@@ -182,32 +198,26 @@ export function RetourDeSeance({
               videoId={null}
               envoyer={envoyer}
               onFranchie={() => setIssue('rangee')}
+              acote={
+                rangee || sansModule ? null : (
+                  <button
+                    type="button"
+                    className="fx-btn fx-btn-calme"
+                    aria-disabled={issue === 'envoi' || undefined}
+                    onClick={(e) => void geste('pas-encore', e.currentTarget)}
+                  >
+                    {COPY['seance.pas-encore']}
+                  </button>
+                )
+              }
             />
-          )}
-          {rangee || sansModule ? null : (
-            <button
-              type="button"
-              className="fx-btn fx-btn-calme"
-              aria-disabled={issue === 'envoi' || undefined}
-              onClick={() => void geste('pas-encore')}
-            >
-              {COPY['seance.pas-encore']}
-            </button>
           )}
         </>
       )}
       {rangee ? (
         <>
           <p ref={statut} tabIndex={-1} role="status" className="fx-etape-rangee">
-            {
-              COPY[
-                sansModule
-                  ? 'seance.attente.rangee'
-                  : phrase === null || deja
-                    ? 'seance.ouvert'
-                    : 'seance.rangee'
-              ]
-            }
+            {COPY[sansModule ? 'seance.attente.rangee' : deja ? 'seance.ouvert' : 'seance.rangee']}
           </p>
           <button
             type="button"
@@ -224,10 +234,13 @@ export function RetourDeSeance({
         </>
       ) : null}
       {issue === 'erreur' ? (
-        <p className="fx-question-etat" role="status">
-          {/* A gesture has no text, so its error never speaks of one. */}
-          {COPY[limite ? 'seance.limite' : 'seance.erreur']}
-        </p>
+        <>
+          <p className="fx-question-etat" role="status">
+            {/* A gesture has no text, so its error never speaks of one. */}
+            {COPY[limite ? 'seance.limite' : perime ? 'carte.erreur.invalide' : 'seance.erreur']}
+          </p>
+          {perime ? <RechargerLaPage /> : null}
+        </>
       ) : null}
     </section>
   );
@@ -248,6 +261,7 @@ export function RetourDeSeanceRetenu({
   /** His return is due: what the page read ; null otherwise. */
   seance: {
     readonly phrase: string | null;
+    readonly niveau?: NiveauAlerte | null | undefined;
     readonly enonce: string;
     readonly enonceVu: string;
     readonly affichage?: string | undefined;
@@ -259,6 +273,7 @@ export function RetourDeSeanceRetenu({
         <RetourDeSeance
           module={module}
           phrase={seance.phrase}
+          niveau={seance.niveau}
           enonce={seance.enonce}
           enonceVu={seance.enonceVu}
           sansModule={sansModule}

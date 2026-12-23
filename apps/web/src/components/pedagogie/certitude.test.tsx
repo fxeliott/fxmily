@@ -311,12 +311,15 @@ describe('le test du module : la ligne et ses pastilles sous chaque question', (
     render(<TestDeNotion items={ITEMS} cleEtape="etape-fictive" />);
     expect(question(0).querySelector('.fx-certitude')).toBeNull();
     fireEvent.click(screen.getByLabelText('Choix A'));
-    const groupe = question(0).querySelector('fieldset.fx-certitude')!;
-    expect(groupe.querySelector('legend')!.textContent).toBe(COPY['certitude.question']);
+    const groupe = question(0).querySelector('[role="group"].fx-certitude')!;
+    // Named by its line, never a `legend` (Safari would keep it at the top of its box).
+    expect(document.getElementById(groupe.getAttribute('aria-labelledby')!)!.textContent).toBe(
+      COPY['certitude.question'],
+    );
     expect([...groupe.querySelectorAll('input')].map((i) => [i.type, i.value])).toEqual(
       CERTITUDES.map((c) => ['radio', c]),
     );
-    const enonce = question(0).querySelector('legend.fx-question-libelle')!;
+    const enonce = question(0).querySelector('.fx-question-libelle')!;
     const derniereOption = question(0).querySelectorAll('.fx-porte-options input')[1]!;
     const suit = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & 4);
     expect([suit(enonce, derniereOption), suit(derniereOption, groupe)]).toEqual([true, true]);
@@ -329,6 +332,8 @@ describe('le test du module : la ligne et ses pastilles sous chaque question', (
     fireEvent.click(screen.getByLabelText('Choix A'));
     fireEvent.click(pastille(0, 'certain'));
     fireEvent.click(screen.getByLabelText('Choix D'));
+    // All his answers first: the one screen the test is sent from.
+    fireEvent.click(document.querySelector('button.fx-scene-ou')!);
     const envoyer = screen.getByRole('button', { name: COPY['test.valider'] });
     fireEvent.click(envoyer);
     expect(m.tenterTest).not.toHaveBeenCalled();

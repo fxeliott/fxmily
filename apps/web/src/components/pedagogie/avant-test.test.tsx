@@ -198,9 +198,8 @@ const regle = (selecteur: string) => FEUILLE.includes(`[data-formation] ${select
 describe('AvantTest, drawn as the screens beside it', () => {
   it('each answer is a choice of the end test, « Passer » the calm button of the opening', () => {
     // Two classes no sheet defined drew four lines of centred text and a bare word.
-    const fin = lire('fin-du-module.tsx');
-    expect(fin).toContain('className="fx-porte-options"');
-    expect(fin).toContain('className="fx-porte-option"');
+    expect(lire('test-de-notion.tsx')).toContain('className="fx-porte-options"');
+    expect(lire('question-en-salle.tsx')).toContain('className="fx-porte-option"');
     expect(lire('ouverture-module.tsx')).toContain('className="fx-btn fx-btn-calme"');
     for (const s of ['.fx-porte-options', '.fx-porte-option', '.fx-btn', '.fx-btn.fx-btn-calme'])
       expect(regle(s), s).toBe(true);

@@ -38,4 +38,19 @@ describe('the use-server files of the formation export no list (RAPPORT-VRAI-2)'
       .map((f) => path.relative(process.cwd(), f));
     expect(fautifs).toEqual([]);
   });
+
+  // An action no screen calls stays callable by anyone who holds a session: it is removed, not kept « for later ».
+  it('chaque action de formation/actions.ts a un appelant dans l app', () => {
+    const actions = serveur.find((f) => f.endsWith(path.join('formation', 'actions.ts')))!;
+    const noms = [
+      ...readFileSync(actions, 'utf8').matchAll(/^export async function (\w+)\(/gm),
+    ].map((m) => m[1]!);
+    expect(noms.length).toBeGreaterThan(10);
+    const appelants = ['src/app/(pedagogie)', 'src/components/pedagogie']
+      .flatMap((r) => fichiers(path.resolve(process.cwd(), r)))
+      .filter((f) => f !== actions)
+      // A comment that names it calls nothing.
+      .map((f) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''));
+    expect(noms.filter((n) => !appelants.some((t) => t.includes(n)))).toEqual([]);
+  });
 });

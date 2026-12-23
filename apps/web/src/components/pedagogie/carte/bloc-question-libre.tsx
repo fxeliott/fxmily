@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronRight, MessageSquare, Phone } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import {
   type FormEvent,
   type ReactNode,
@@ -11,7 +11,20 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { AideDeCrise } from '@/components/pedagogie/aide-de-crise';
+import {
+  aideDuBrouillon,
+  garderAideDuBrouillon,
+  garderBrouillon,
+  lireBrouillon,
+  mettreEnAttente,
+  oublierLAttente,
+  sansAbonnement,
+  useCleBrouillon,
+  useGarderAide,
+} from '@/components/pedagogie/brouillon-onglet';
 import { EnvoiGarde } from '@/components/pedagogie/envoi-garde';
+import { pagePerimee } from '@/components/pedagogie/page-perimee';
 import { COPY } from '@/lib/pedagogie/copy';
 import type { DerouleEcrit } from '@/lib/pedagogie/deroule';
 import { mesurerEcrit, type MesureEcrit } from '@/lib/pedagogie/deroule-mesure';
@@ -66,14 +79,12 @@ export type EnvoyerReponse = (
   deroule?: DerouleEcrit,
 ) => Promise<IssueEnvoi>;
 
+/** Sent again as it is, it would be refused again: he is not called back for it. */
+const REFUS_FERMES: ReadonlySet<string> = new Set(['invalid_input', 'unknown_item', 'step_closed']);
+
 const RE_SANS_MONTANT = /\s*Sans montant\.?\s*$/u;
 const RE_DEMANDE_UN_TRADE = /dernier trade|trade pris/iu;
 const RE_ITEM = /^(\d+)\.\s+(.*)$/u;
-
-/** A French number read in pairs (09 72 39 40 50) ; a short number stays whole. */
-function enPaires(numero: string): string {
-  return numero.length > 4 ? (numero.match(/\d{1,2}/g) ?? [numero]).join(' ') : numero;
-}
 
 /**
  * A field fits on the screen when it is no taller than the room the page leaves between its scroll paddings (the bar
@@ -86,25 +97,6 @@ function tientDansLEcran(champ: HTMLElement): boolean {
     (parseFloat(racine.scrollPaddingTop) || 0) -
     (parseFloat(racine.scrollPaddingBottom) || 0);
   return champ.getBoundingClientRect().height <= place;
-}
-
-/** No subscription: the draft belongs to this tab and this field only ; React reads it again on each render. */
-const sansAbonnement = () => () => {};
-function lireBrouillon(cle: string): string | null {
-  try {
-    return window.sessionStorage.getItem(cle);
-  } catch {
-    // No storage (private window, blocked site data): the draft lives in the page only.
-    return null;
-  }
-}
-function garderBrouillon(cle: string, valeur: string): void {
-  try {
-    if (valeur) window.sessionStorage.setItem(cle, valeur);
-    else window.sessionStorage.removeItem(cle);
-  } catch {
-    // Same as above: nothing to do, the text stays on screen.
-  }
 }
 
 function Consigne({
@@ -152,75 +144,6 @@ function Consigne({
   );
 }
 
-/**
- * The numbers of an immediate danger, as the public health site gives them (sante.fr): two
- * calls, and a text message for who cannot speak or hear. They live here, not in `lib/safety`, which the rest of the
- * app shares.
- */
-const URGENCES = [
-  { numero: '15', lien: 'tel:15', mot: 'carte.aide.urgence.15' },
-  { numero: '112', lien: 'tel:112', mot: 'carte.aide.urgence.112' },
-  { numero: '114', lien: 'sms:114', mot: 'carte.aide.urgence.114' },
-] as const;
-
-/**
- * The verb a screen reader hears before a row's own content. An `aria-label` would replace that content: a blind member
- * heard « Appeler SOS Amitié » and never its number nor its hours.
- */
-function Verbe({ sms = false }: { sms?: boolean }) {
-  return <span className="sr-only">{COPY[sms ? 'carte.aide.ecrire' : 'carte.aide.appeler']} </span>;
-}
-
-function Aide({ ressources }: { ressources: readonly CrisisResource[] }) {
-  return (
-    <div className="fx-aide" role="status">
-      <p className="fx-aide-titre">{COPY['carte.aide.titre']}</p>
-      <p className="fx-aide-texte">{COPY['carte.aide.texte']}</p>
-      <ul className="fx-aide-liste">
-        {ressources.map((r) => (
-          <li key={r.phone}>
-            <a className="fx-aide-appel" href={`tel:${r.phone}`}>
-              <Phone aria-hidden="true" strokeWidth={1.75} />
-              <span className="fx-aide-numero">
-                <Verbe />
-                {enPaires(r.phone)}
-              </span>
-              <span className="fx-aide-detail">
-                {r.name === r.phone
-                  ? r.description
-                  : `${r.name}, ${r.description.charAt(0).toLowerCase()}${r.description.slice(1)}`}
-                {`, ${r.hours}`}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="fx-aide-titre">{COPY['carte.aide.urgence']}</p>
-      {/* One row per number, like the listening lines: three targets side by side left 51 px to a word at 320 px, and a
-          press could fall on a neighbour once the text is enlarged. */}
-      <ul className="fx-aide-liste">
-        {URGENCES.map((u) => {
-          const sms = u.lien.startsWith('sms:');
-          const Icone = sms ? MessageSquare : Phone;
-          return (
-            <li key={u.numero}>
-              <a className="fx-aide-appel" href={u.lien}>
-                <Icone aria-hidden="true" strokeWidth={1.75} />
-                <span className="fx-aide-numero">
-                  <Verbe sms={sms} />
-                  {u.numero}
-                </span>
-                <span className="fx-aide-detail">{COPY[u.mot]}</span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="fx-aide-texte">{COPY['carte.aide.pays']}</p>
-    </div>
-  );
-}
-
 export function BlocQuestionLibre({
   id,
   consigne,
@@ -232,7 +155,9 @@ export function BlocQuestionLibre({
   texteInitial,
   exemple = false,
   lien = false,
+  ajout = false,
   note,
+  acote,
   recharger = () => window.location.reload(),
 }: {
   /**
@@ -259,12 +184,16 @@ export function BlocQuestionLibre({
    * (the journal's guard, on the server alone) ; another one comes back `invalid_link` with its sentence, his text kept.
    */
   lien?: boolean | undefined;
+  /** A sentence he may add to a card his hand has crossed: stored, it is only stored, it crosses nothing. */
+  ajout?: boolean | undefined;
   /**
    * A short and frank note: what the app keeps, said under the module's first field, right
    * under the zone and named by it (`aria-describedby`). Never next to the crisis help: a member who wrote that he is not
    * well reads the numbers, never « pas de ta santé » under them.
    */
   note?: ReactNode;
+  /** The other answer he may give without a word (« Pas encore tradé »): beside the button that sends, never under it. */
+  acote?: ReactNode;
   /** Reloads the page (a statement changed since it was read) ; the tests hand their own. */
   recharger?: (() => void) | undefined;
 }) {
@@ -278,7 +207,8 @@ export function BlocQuestionLibre({
   // hydrated its button is natively disabled (`EnvoiGarde`, the only reader of the hydration), its fields
   // carry no name, and the form is a POST all the same ; `data-fx-brouillon` names the draft the inline recovery of the
   // layout keeps while React is not there.
-  const cle = `fx-carte-brouillon:${id}`;
+  const cle = useCleBrouillon('fx-carte-brouillon', id);
+  const garderAide = useGarderAide();
   // The draft is read during the render (after hydration ; the server reads none), never in an
   // effect, and never for a question served as answered: a card already crossed is not reopened by its old draft.
   const reprendre =
@@ -295,17 +225,26 @@ export function BlocQuestionLibre({
     etatInitial ?? (texteInitial?.trim() ? 'en-cours' : 'vide'),
   );
   const etat: EtatQuestion = etatPose === 'vide' && texte.trim() ? 'en-cours' : etatPose;
-  const [ressources, setRessources] = useState<readonly CrisisResource[]>(
+  const [posees, setRessources] = useState<readonly CrisisResource[]>(
     etatInitial === 'aide' ? CRISIS_RESOURCES_FR : [],
   );
+  // The draft shown is one whose send already showed the help (brouillon-onglet.ts): it comes back with his words.
+  const aideRevenue = useSyncExternalStore(
+    sansAbonnement,
+    () => reprendre && aideDuBrouillon(cle),
+    () => false,
+  );
+  const ressources = posees.length === 0 && aideRevenue ? getCrisisResources('high') : posees;
   // The statement changed since the page was read (`content_changed`): every new try would be refused
   // the same way, so the screen offers to reload the page, never "Réessayer" ; the draft survives the reload.
   const [perime, setPerime] = useState(false);
+  // The app was updated, or his session ended, since the page was read (page-perimee.ts): the same remedy, its own words.
+  const [ancienne, setAncienne] = useState(false);
   // The send went over the bound of free texts (`rate_limited`): its sentence says when to send again.
   const [limite, setLimite] = useState(false);
   // The link is kept in the tab like the text, under its own key, and read the same way (never in an
   // effect): « Recharger la page » brings back both.
-  const cleLien = `${cle}:lien`;
+  const cleLien = cle && `${cle}:lien`;
   const lienGarde = useSyncExternalStore(
     sansAbonnement,
     () => (lien && reprendre ? lireBrouillon(cleLien) : null),
@@ -328,6 +267,11 @@ export function BlocQuestionLibre({
     document.addEventListener('visibilitychange', surVisibilite);
     return () => document.removeEventListener('visibilitychange', surVisibilite);
   }, []);
+
+  // Stored by another device or another tab meanwhile, his sentence of this tab is no longer waited for.
+  useEffect(() => {
+    if (!reprendre) oublierLAttente(cle);
+  }, [reprendre, cle]);
 
   const termine = etat === 'envoyee' || etat === 'aide';
   const vide = texte.trim() === '';
@@ -353,7 +297,7 @@ export function BlocQuestionLibre({
 
   const repondre = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (vide || etat === 'envoi' || termine || perime) return;
+    if (vide || etat === 'envoi' || termine || perime || ancienne) return;
     // A field still showing the draft of this tab started from it.
     if (saisie === null && brouillon) mesure.current?.reprendreBrouillon();
     mesure.current?.envoi();
@@ -365,11 +309,17 @@ export function BlocQuestionLibre({
     // The text sent is held by the field: a stored answer removes the draft, the field keeps showing what was sent.
     setSaisie(texte);
     setAdresse(adresse);
+    // So is the help that came back with it: a stored answer removes the draft, never the numbers on screen.
+    setRessources(ressources);
     setEtat('envoi');
     try {
       const issue = await envoyer(texte, lienEnvoye || undefined, deroule);
       const aide = getCrisisResources(issue.niveau);
-      setRessources(aide);
+      // Shown by an earlier try, the help stays: a text sent again without its words of distress never takes it away.
+      if (aide.length > 0) {
+        setRessources(aide);
+        garderAide();
+      }
       venantDEnvoyer.current = true;
       if (issue.deja) {
         setDeja(true);
@@ -377,23 +327,29 @@ export function BlocQuestionLibre({
         setAdresse('');
       }
       setEtat(aide.length > 0 ? 'aide' : 'envoyee');
-      try {
-        window.sessionStorage.removeItem(cle);
-        window.sessionStorage.removeItem(cleLien);
-      } catch {
-        // The draft stays ; the answer is stored.
-      }
+      garderBrouillon(cle, '');
+      garderBrouillon(cleLien, '');
       onFranchie?.();
     } catch (err) {
       // A refused write still carries the crisis level the server measured: the help shows next to the error,
       // the text and its draft stay, the card is not crossed, and the member may try again.
-      if (err instanceof ReponseNonEnregistree) setRessources(getCrisisResources(err.niveau));
+      const aideDuRefus =
+        err instanceof ReponseNonEnregistree ? getCrisisResources(err.niveau) : [];
+      if (aideDuRefus.length > 0) {
+        setRessources(aideDuRefus);
+        garderAide();
+        garderAideDuBrouillon(cle);
+      }
       // The server refused the link alone (its guard read again): nothing was stored, the link's sentence says why.
       if (err instanceof ReponseNonEnregistree && err.raison === 'invalid_link') {
         setLienRefuse(true);
         setEtat('en-cours');
         return;
       }
+      // Nothing holds him on a card his hand has crossed: gone on, he is told his sentence is still here.
+      if (ajout && !(err instanceof ReponseNonEnregistree && REFUS_FERMES.has(err.raison)))
+        mettreEnAttente(cle);
+      setAncienne(pagePerimee(err));
       setPerime(err instanceof ReponseNonEnregistree && err.raison === 'content_changed');
       setLimite(err instanceof ReponseNonEnregistree && err.raison === 'rate_limited');
       setEtat('erreur');
@@ -413,9 +369,11 @@ export function BlocQuestionLibre({
           ? COPY[
               perime
                 ? 'carte.question.perimee'
-                : limite
-                  ? 'carte.question.limite'
-                  : 'carte.question.erreur'
+                : ancienne
+                  ? 'carte.erreur.invalide'
+                  : limite
+                    ? 'carte.question.limite'
+                    : 'carte.question.erreur'
             ]
           : termine
             ? COPY[deja ? 'carte.question.deja' : 'carte.question.envoyee']
@@ -445,7 +403,7 @@ export function BlocQuestionLibre({
       <form className="fx-question-formulaire" method="post" data-fx-garde="" onSubmit={repondre}>
         <textarea
           className="fx-question-zone"
-          data-fx-brouillon={cle}
+          data-fx-brouillon={cle ?? undefined}
           value={texte}
           // WCAG 2.4.11: a browser brings the caret alone into view, so a field reached by Tab at the bottom of a phone kept
           // its last lines under the bar ; here its whole box, above the page's scroll padding (globals.css). Only a focus
@@ -508,7 +466,7 @@ export function BlocQuestionLibre({
             <input
               id={`${base}-lien`}
               className="fx-question-lien-champ"
-              data-fx-brouillon={cleLien}
+              data-fx-brouillon={cleLien ?? undefined}
               type="text"
               inputMode="url"
               autoComplete="off"
@@ -541,12 +499,12 @@ export function BlocQuestionLibre({
           <p ref={etatLu} tabIndex={-1} className="fx-question-etat" aria-live="polite">
             {message}
           </p>
-          {termine ? (
+          {termine && ajout ? null : termine ? (
             <p className="fx-question-franchi">
               <Check aria-hidden="true" strokeWidth={2} />
               {COPY['carte.question.franchie']}
             </p>
-          ) : perime ? (
+          ) : perime || ancienne ? (
             <button type="button" className="fx-btn" onClick={recharger}>
               {COPY['carte.question.recharger']}
             </button>
@@ -561,9 +519,10 @@ export function BlocQuestionLibre({
               {etat === 'erreur' ? null : <ChevronRight aria-hidden="true" strokeWidth={2} />}
             </EnvoiGarde>
           )}
+          {acote}
         </div>
       </form>
-      {aide ? <Aide ressources={ressources} /> : null}
+      <AideDeCrise ressources={ressources} />
     </section>
   );
 }

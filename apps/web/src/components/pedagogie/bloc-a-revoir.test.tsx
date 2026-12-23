@@ -38,6 +38,17 @@ describe('BlocARevoir : le bloc calme « A revoir »', () => {
     expect(await BlocARevoir({ userId: MEMBRE })).toBeNull();
   });
 
+  it('ce qui prend sa ligne sans question due, ou quand la lecture echoue ; jamais les deux', async () => {
+    const lignes = async () =>
+      renderToStaticMarkup(await BlocARevoir({ userId: MEMBRE, sinon: 'une autre ligne' }));
+    dues.mockResolvedValue([]);
+    expect(await lignes()).toBe('une autre ligne');
+    dues.mockRejectedValue(new Error('base fictive'));
+    expect(await lignes()).toBe('une autre ligne');
+    dues.mockResolvedValue([{ notionId: 'independance-education.notion-fictive' }]);
+    expect(await lignes()).not.toContain('une autre ligne');
+  });
+
   it('present quand une question est due : son titre, sa phrase, un lien vers /formation/revoir', async () => {
     dues.mockResolvedValue([{ notionId: 'independance-education.notion-fictive' }]);
     const div = await rendre();

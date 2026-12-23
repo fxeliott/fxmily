@@ -3,24 +3,26 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BoutonRegarder, LecteurDuModule } from '@/components/pedagogie/affiche-video';
 import { ParcoursVue } from '@/components/pedagogie/parcours-vue';
 import { LumiereDePlaque, LUMIERE_PLAQUE } from '@/components/pedagogie/plaques';
 import { PorteVideo } from '@/components/pedagogie/porte-video';
+import { reportError } from '@/lib/observability';
 import { COPY, type CleCopy } from '@/lib/pedagogie/copy';
 import { cleSeance } from '@/lib/pedagogie/evenements';
 import type { OuEnEst } from '@/lib/pedagogie/faits';
 import { MOMENT_SEANCE } from '@/lib/pedagogie/fin-du-module';
-import { perleDesEtapes } from '@/lib/pedagogie/gravure/lumiere';
 import { CIBLES, heureAffichage } from '@/lib/pedagogie/jeton-affichage';
-import { chaineOuverte, moduleParcours, type ModuleId } from '@/lib/pedagogie/parcours';
+import { chaineOuverte, moduleParcours, ORDRE, type ModuleId } from '@/lib/pedagogie/parcours';
+import { A_APPROUVER as RETOUR } from '@/lib/pedagogie/retour';
+import { A_VENIR } from '@/lib/pedagogie/videos-a-venir';
 import {
-  adresseFin,
+  adresseEpreuve,
   panneauDuModule,
-  resumeParcours,
   stationsDuParcours,
   videosPrincipales,
 } from '@/lib/pedagogie/vue-parcours';
@@ -35,6 +37,7 @@ import {
  */
 const {
   ouMock,
+  actesMock,
   cartesMock,
   questionsMock,
   ouvertureMock,
@@ -60,6 +63,8 @@ const {
   // The legal texts the page reads for the first field's link ; closed by default.
   textesMock: vi.fn(async () => ({ ouvert: false, ouverteLe: null as Date | null })),
   ouMock: vi.fn(),
+  /** The steps done of each module, as the journal gives them ; none by default. */
+  actesMock: vi.fn(() => ({}) as Record<string, unknown>),
   cartesMock: vi.fn(),
   questionsMock: vi.fn(),
   ouvertureMock: vi.fn(),
@@ -81,7 +86,7 @@ vi.mock('@/lib/pedagogie/acces-formation', () => ({
 vi.mock('@/lib/pedagogie/faits', () => ({
   lireOuEnEst: async () => ({ journal: [] }),
   ouEnEst: ouMock,
-  faitsDepuisJournal: () => ({ sousUnites: new Set<string>() }),
+  faitsDepuisJournal: () => ({ sousUnites: new Set<string>(), actes: actesMock() }),
 }));
 // The page reads the served cards when the card step is open or done ; never the real base here.
 vi.mock('@/lib/pedagogie/lecons', () => ({ cartesServies: cartesMock }));
@@ -120,6 +125,12 @@ vi.mock('@/components/pedagogie/lumiere-vivante', async () => {
   };
 });
 vi.mock('@/lib/observability', () => ({ reportError: vi.fn() }));
+// Section 9 with the sentence the return waits for (retour.ts), as if it were already said there.
+vi.mock('@/lib/legal/preavis-formation', async (importOriginal) => {
+  const vrai = await importOriginal<typeof import('@/lib/legal/preavis-formation')>();
+  const dite = { lead: '', text: 'quand tu rouvres la formation' };
+  return { ...vrai, PRIVACY_SECTION_9: [...vrai.PRIVACY_SECTION_9, dite] };
+});
 // The page reads his choices, the reviews due and, for the resume of the video, his video traces ; never the real
 // base here. « Tes choix » and « À revoir » are judged in their own tests: here, where each one sits.
 vi.mock('@/lib/db', () => ({ db: { learningTrace: { findMany: tracesMock } } }));
@@ -132,6 +143,7 @@ const gainsMock = vi.hoisted(() =>
 vi.mock('@/lib/pedagogie/maitrises-lecture', () => ({ lireGains: gainsMock }));
 vi.mock('@/lib/pedagogie/changer-preference', () => ({
   lireChoix: choixMock,
+  suiviDe: async (_u: string, c: { suiviRefuse: boolean }) => (c.suiviRefuse ? 0 : 1),
   suiviDejaChoisi: dejaMock,
 }));
 vi.mock('@/lib/pedagogie/revisions-lecture', () => ({ lireRevisionsDues: revisionsMock }));
@@ -141,6 +153,15 @@ vi.mock('@/lib/pedagogie/avant-test', () => ({
   avantTestAPoser: avantTestMock,
   lireAvantApres: vi.fn(async () => []),
 }));
+/** The line that says the owner answered: nothing drawn, as the setting off, until a test hands one. */
+const eliottMock = vi.hoisted(() => vi.fn(async (_: unknown): Promise<unknown> => null));
+vi.mock('@/components/pedagogie/reponse-eliott', () => ({ ReponseEliottAccueil: eliottMock }));
+/** The exam that comes back the day after ; none by default. */
+const revientMock = vi.hoisted(() => vi.fn(async (..._a: unknown[]): Promise<unknown> => null));
+vi.mock('@/lib/pedagogie/epreuve/questions', () => ({ epreuveQuiRevient: revientMock }));
+/** « J'ai dit non »: nothing drawn, as the setting off, until a test hands a block. */
+const refusMock = vi.hoisted(() => vi.fn(async (_: unknown): Promise<unknown> => null));
+vi.mock('@/components/pedagogie/refus', () => ({ RefusAccueil: refusMock }));
 vi.mock('@/app/(pedagogie)/formation/avant-test-actions', () => ({
   deposerAvantTestAction: vi.fn(),
 }));
@@ -154,8 +175,8 @@ vi.mock('@/components/pedagogie/tes-choix', async () => {
 vi.mock('@/components/pedagogie/bloc-a-revoir', async () => {
   const { createElement } = await import('react');
   return {
-    BlocARevoir: ({ userId }: { userId: string }) =>
-      createElement('section', { 'data-bloc-a-revoir': userId }),
+    BlocARevoir: ({ userId, sinon }: { userId: string; sinon?: ReactNode }) =>
+      createElement('section', { 'data-bloc-a-revoir': userId }, sinon),
   };
 });
 
@@ -167,6 +188,8 @@ import {
   deposerSeanceAction,
 } from '@/app/(pedagogie)/formation/actions';
 import { deposerAvantTestAction } from '@/app/(pedagogie)/formation/avant-test-actions';
+
+import { MODULE_PRATIQUE } from '@/lib/pedagogie/pratique/pratique';
 
 import FormationPage from './page';
 import { TOUS } from '@/lib/pedagogie/tous-publies.test-aide';
@@ -235,13 +258,66 @@ vi.mock('@/lib/pedagogie/parcours', async (orig) => {
 });
 pub.p = TOUS;
 
+/** « Regarder la vidéo » among the gestures, « Revoir la vidéo » among the quiet links: one button, in the first view. */
+const boutonDeLaColonne = (nom: string = COPY['lecteur.regarder']) =>
+  within(document.querySelector<HTMLElement>('.fx-ligne-vue:not([id])') ?? document.body).getByRole(
+    'button',
+    { name: nom },
+  );
+
+/** A sheet of the page: its content is there, closed until his touch (jsdom gives a closed popover no role). */
+const feuille = (id: string) => document.getElementById(id)!;
+const FERMEE = { hidden: true } as const;
+/** « Ton parcours », opened by its address ; its seven modules. */
+const parcoursDe = (c: ParentNode = document) => c.querySelector<HTMLElement>('#ton-parcours')!;
+const stationsDe = (c: ParentNode = document) => [
+  ...parcoursDe(c).querySelectorAll<HTMLElement>('.fx-ligne-station'),
+];
+/** The one gesture of the first view. */
+const gestes = (c: ParentNode) => c.querySelector('.fx-ligne-vue:not([id]) .fx-ligne-gestes')!;
+
 describe('Tes choix, A revoir et le suivi, donnees fictives', () => {
   /** True when `a` comes before `b` in the document. */
   const avant = (a: Node, b: Node) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-  const commencer = () => screen.getByText(COPY['entree.commencer']).closest('button')!;
+  const commencer = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: COPY['entree.commencer'] });
   const avecVideo = chaineOuverte().find((m) => moduleParcours(m.id).videos.length > 0)!;
   const enCours = () => etat({ module: avecVideo.id, etape: avecVideo.etapes[0]!.type });
+
+  it('la ligne d Eliott : lue pour ce membre, en tete de chaque etat de l accueil', async () => {
+    for (const ou of [etat({ entreeVue: false }), enCours()]) {
+      eliottMock.mockResolvedValueOnce(<p id="ligne-fictive">Ligne fictive</p>);
+      const { container, unmount } = await rendre(ou);
+      expect(eliottMock).toHaveBeenLastCalledWith({ userId: expect.any(String) });
+      expect(container.querySelector('main')?.firstElementChild?.id).toBe('ligne-fictive');
+      unmount();
+    }
+  });
+
+  it('« J ai dit non » : une seule place, sous le module en cours ou sous la tete quand tout est fait', async () => {
+    refusMock.mockClear();
+    refusMock.mockResolvedValue(<p id="refus-fictif">Bloc fictif</p>);
+    try {
+      const avant = await rendre(etat({ entreeVue: false }));
+      expect(refusMock).not.toHaveBeenCalled();
+      expect(avant.container.querySelector('#refus-fictif')).toBeNull();
+      avant.unmount();
+      for (const [ou, dessus] of [
+        [enCours(), 'fx-ligne-module'],
+        [etat({ entreeVue: true }), 'fx-ligne'],
+      ] as const) {
+        const { container, unmount } = await rendre(ou);
+        expect(refusMock).toHaveBeenLastCalledWith({ userId: expect.any(String) });
+        const blocs = container.querySelectorAll('#refus-fictif');
+        expect(blocs).toHaveLength(1);
+        expect(blocs[0]!.previousElementSibling?.className).toContain(dessus);
+        unmount();
+      }
+    } finally {
+      refusMock.mockResolvedValue(null);
+    }
+  });
 
   // The sentence on who reads, the link and « Tes choix » left the entry for the screen
   // « Avant de commencer », whose own test shows them there before any answer ; here, none is left on the entry.
@@ -259,18 +335,22 @@ describe('Tes choix, A revoir et le suivi, donnees fictives', () => {
     dejaMock.mockResolvedValueOnce(false);
     vi.mocked(commencerFormationAction).mockClear();
     const { container } = await rendre(etat({ entreeVue: false }));
-    const lien = screen.getByRole('link', { name: COPY['entree.commencer'] });
-    expect(lien.getAttribute('href')).toBe('/formation/avant-de-commencer');
-    expect(container.querySelector('.fx-entree .fx-action .fx-btn')).toBe(lien);
-    // Style A: the words, the one call, then the note (the order of the prototype ; formation-module too).
-    expect(avant(lien, container.querySelector('.fx-chapo')!)).toBe(true);
-    expect(container.querySelector('.fx-entree form')).toBeNull();
+    const lien = gestes(container).querySelector('.fx-btn')!;
+    expect([lien.tagName, lien.textContent]).toEqual(['A', COPY['entree.commencer']]);
+    // The path has the same gesture, to the same place: no other link of the page says « Commencer ».
+    const tous = screen.getAllByRole('link', { name: COPY['entree.commencer'] });
+    expect(tous.map((a) => a.getAttribute('href'))).toEqual([
+      '/formation/avant-de-commencer',
+      '/formation/avant-de-commencer',
+    ]);
+    expect(tous[0]).toBe(lien);
+    expect(container.querySelector('form')).toBeNull();
     expect(commencerFormationAction).not.toHaveBeenCalled();
   });
 
   it('entree, suivi deja choisi : Commencer reste le geste d aujourd hui, sans lien vers l ecran', async () => {
     const { container } = await rendre(etat({ entreeVue: false }));
-    expect(container.querySelector('.fx-entree .fx-action .fx-btn')).toBe(commencer());
+    expect(gestes(container).querySelector('.fx-btn')).toBe(commencer());
     expect(commencer().form!.hasAttribute('data-fx-garde')).toBe(true);
     expect(container.querySelector('a[href="/formation/avant-de-commencer"]')).toBeNull();
   });
@@ -286,31 +366,47 @@ describe('Tes choix, A revoir et le suivi, donnees fictives', () => {
     expect(tracesMock).not.toHaveBeenCalled();
   });
 
-  it('Tes choix au pied du module en cours et de l ecran tout fait, une fois, avant la note du risque', async () => {
+  it('Tes choix dans sa feuille, une fois, a une touche du module en cours et de l ecran tout fait ; le risque dans la sienne', async () => {
     choixMock.mockClear();
     for (const ou of [enCours(), etat({ module: null })]) {
       const { container } = await rendre(ou);
       const choix = container.querySelectorAll('[data-tes-choix]');
       expect(choix).toHaveLength(1);
-      expect(avant(container.querySelector('h1')!, choix[0]!)).toBe(true);
-      expect(avant(choix[0]!, container.querySelector('.fx-risque')!)).toBe(true);
+      expect(choix[0]!.closest('[popover]')).toBe(feuille('feuille-choix'));
+      const ouvre = [...container.querySelectorAll('[popovertarget="feuille-choix"]')];
+      expect(ouvre.map((b) => b.textContent)).toContain(COPY['choix.titre']);
+      // Its first sentence stays in sight in every view, and opens the whole of it.
+      const vues = [...container.querySelectorAll('.fx-ligne-vue')];
+      expect(vues).toHaveLength(2);
+      for (const v of vues) {
+        const risque = v.querySelector('.fx-ligne-risque')!;
+        expect(risque.getAttribute('popovertarget')).toBe('feuille-risque');
+        expect(COPY['entree.risque.texte'].startsWith(risque.textContent!)).toBe(true);
+        expect(risque.textContent).toMatch(/\.$/);
+      }
+      expect(feuille('feuille-risque').textContent).toContain(COPY['entree.risque.texte']);
       cleanup();
     }
     expect(choixMock).toHaveBeenCalledTimes(2);
   });
 
-  it('A revoir sous le module en cours, jamais ailleurs ; un seul calcul des revisions, celui du bloc', async () => {
+  it('A revoir sous le module en cours et une fois tout fait, jamais a l entree ; un seul calcul des revisions, celui du bloc', async () => {
     revisionsMock.mockClear();
     const { container } = await rendre(enCours());
     const bloc = container.querySelector('[data-bloc-a-revoir]')!;
     expect(bloc).not.toBeNull();
     expect(avant(bloc, container.querySelector('[data-tes-choix]')!)).toBe(true);
     cleanup();
-    for (const ou of [etat({ entreeVue: false }), etat({ module: null })]) {
-      const { container: c } = await rendre(ou);
-      expect(c.querySelector('[data-bloc-a-revoir]')).toBeNull();
-      cleanup();
-    }
+    // Between two modules his reviews are all he has to do: they go on there, unless he stopped them.
+    const blocs = async (ou: OuEnEst) =>
+      (await rendre(ou)).container.querySelectorAll('[data-bloc-a-revoir="u-fictif"]').length;
+    expect(await blocs(etat({ module: null }))).toBe(1);
+    cleanup();
+    choixMock.mockResolvedValueOnce({ revisionsArretees: true, suiviRefuse: false });
+    expect(await blocs(etat({ module: null }))).toBe(0);
+    cleanup();
+    expect(await blocs(etat({ entreeVue: false }))).toBe(0);
+    cleanup();
     // The block (its own test: absent with no question due) is the one computation of a load ; the page, never.
     expect(revisionsMock).not.toHaveBeenCalled();
   });
@@ -409,15 +505,22 @@ describe('ecrans des etapes 3 et 4, donnees fictives', () => {
   // Each case counts its own reads: the calls of the case before are cleared, the implementations stay.
   afterEach(() => vi.clearAllMocks());
 
-  it('etape 3 ouverte : son ecran, un groupe par objectif porte, et sa ligne d etape y mene', async () => {
+  /** The open step as the sheet of the module says it: over its own screen, so it is no link (the sheet would stay open). */
+  const etapeOuverte = () => {
+    const lignes = feuille('feuille-module').querySelectorAll('.fx-etape[data-etat="ouverte"]');
+    expect(lignes).toHaveLength(1);
+    expect(lignes[0]!.querySelector('a')).toBeNull();
+    return lignes[0]!.textContent;
+  };
+
+  it('etape 3 ouverte : son ecran, un groupe par objectif porte ; sa ligne d etape la dit, sans lien vers la page sous la feuille', async () => {
     const { container } = await rendre(etat({ module: id, etape: 'auto-evaluation' }), NOMS, {
       portes: PORTES,
     });
     const ecran = container.querySelector('#etape-auto-evaluation')!;
     expect(ecran).not.toBeNull();
     expect(within(ecran as HTMLElement).getAllByRole('group')).toHaveLength(2);
-    const lien = container.querySelector('a[href="#etape-auto-evaluation"]');
-    expect(lien?.textContent).toContain(COPY['etape.type.auto-evaluation']);
+    expect(etapeOuverte()).toContain(COPY['etape.type.auto-evaluation']);
     expect(portesMock).toHaveBeenCalledWith(
       id,
       servies(NOMS).map((c) => c.lecon),
@@ -431,7 +534,7 @@ describe('ecrans des etapes 3 et 4, donnees fictives', () => {
     expect(container.querySelector('a[href^="#etape-"]')).toBeNull();
   });
 
-  it('etape 4 ouverte : la question apres servie, sa ligne d etape y mene ; l etape 3 faite n a plus d ecran', async () => {
+  it('etape 4 ouverte : la question apres servie, sa ligne d etape la dit, sans lien ; l etape 3 faite n a plus d ecran', async () => {
     const { container } = await rendre(etat({ module: id, etape: 'question-libre' }), NOMS, {
       portes: PORTES,
       apres: APRES,
@@ -443,11 +546,30 @@ describe('ecrans des etapes 3 et 4, donnees fictives', () => {
     );
     const ecran = container.querySelector('#etape-question-libre')!;
     expect(within(ecran as HTMLElement).getByText('Apres inventee ?')).toBeTruthy();
-    expect(container.querySelector('a[href="#etape-question-libre"]')?.textContent).toContain(
-      COPY['etape.type.question-libre'],
-    );
+    expect(etapeOuverte()).toContain(COPY['etape.type.question-libre']);
     expect(container.querySelector('#etape-auto-evaluation')).toBeNull();
     expect(portesMock).not.toHaveBeenCalled();
+  });
+
+  it('aucun controle mort, feuille ouverte : a chaque etape de chaque module, aucun lien d une feuille ne vise la page sous elle', async () => {
+    for (const m of chaineOuverte())
+      for (const { type } of m.etapes) {
+        const { container } = await rendre(etat({ module: m.id, etape: type }), NOMS, {
+          portes: PORTES,
+          apres: APRES,
+        });
+        const liens = [...container.querySelectorAll('[popover] a')].map((a) =>
+          a.getAttribute('href'),
+        );
+        expect([m.id, type, liens.filter((h) => !h?.startsWith('/'))]).toEqual([m.id, type, []]);
+        // The gesture itself is on the screen under the sheet.
+        if (type === 'auto-evaluation' || type === 'question-libre')
+          expect([type, !!container.querySelector(`.fx-ligne-vue #etape-${type}`)]).toEqual([
+            type,
+            true,
+          ]);
+        cleanup();
+      }
   });
 
   it('les cartes en cours : ni l un ni l autre ecran, ni lu', async () => {
@@ -575,7 +697,7 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
   const pleins = (racine: ParentNode) => [
     ...racine.querySelectorAll<HTMLButtonElement>('.fx-module-action .fx-btn:not(.fx-btn-calme)'),
   ];
-  const regarder = () => screen.getByRole('button', { name: COPY['lecteur.regarder'] });
+  const regarder = () => boutonDeLaColonne();
   const AVEC_QUESTION: Ouverture = {
     objectifs: ['objectif invente pour ce banc'],
     citation: null,
@@ -625,9 +747,16 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
     }
   });
 
-  it('l ordre du code reste affiche, action, etapes, celui de la lecture et de Tab (temoin : l ordre inverse est vu)', async () => {
+  it('l ordre du code est celui de la lecture et de Tab : le fil, la ligne, le titre, le geste, le parcours, les feuilles', async () => {
     const parties = (racine: ParentNode) =>
-      ['.fx-affiche', '.fx-module-action', '.fx-module-etapes'].map((s) => racine.querySelector(s));
+      [
+        '.fx-ligne-fil',
+        '[role="slider"]',
+        'h1',
+        '.fx-module-action',
+        '#ton-parcours',
+        '.fx-etapes',
+      ].map((s) => racine.querySelector(s));
     const enOrdre = (els: readonly (Element | null)[]) =>
       els.every(
         (e, i) =>
@@ -635,14 +764,11 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
           (i === 0 ||
             (els[i - 1]!.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0),
       );
-    const temoin = document.createElement('div');
-    temoin.innerHTML =
-      '<div class="fx-module-action"></div><div class="fx-affiche"></div><section class="fx-module-etapes"></section>';
-    expect(enOrdre(parties(temoin))).toBe(false);
     const { container } = await rendre(etat({ module: id, etape: 'video' }), [], {
       ouverture: AVEC_QUESTION,
     });
-    expect(enOrdre(parties(container.querySelector('.fx-module')!))).toBe(true);
+    expect(enOrdre(parties(container))).toBe(true);
+    expect(enOrdre(parties(container).reverse())).toBe(false);
   });
 
   /**
@@ -653,10 +779,10 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
    * the defect), then the server's own HTML, rendered to a string, at each state it can serve without a script.
    */
   it('a chaque etat de l entree du module, un seul bouton plein pour tout l ecran, celui de la regle 1', async () => {
-    // While the video plays and nothing comes before it, « J'ai déjà vu cette vidéo » is filled ; the video seen, the
+    // While the video plays nothing presses him ; left on the way, it is still the next gesture ; the video seen, the
     // open step of another page has its filled link « Continuer » ; a state the list names nothing for carries the
     // mark A TRANCHER, the only rows that may wait for no filled button.
-    // The four states with no filled button are pinned ZERO VOULU with their reason, the report step A CONSTRUIRE ;
+    // The four states with no filled button are pinned ZERO VOULU with their reason ;
     // further states are added with the real served cards, and after each « Continuer » ; the server's HTML has three
     // more states.
     // The calm of `.fx-btn-calme`, read in the sheet (as A6 does for the mirror): every rule with its very declarations
@@ -671,20 +797,28 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
       .filter((r) => r.corps === calme.corps)
       .flatMap((r) => r.prelude.split(/,(?![^(]*\))/))
       .map((s) => s.trim().replace(/^\[data-formation\]\s+/, ''));
-    const pleinsDe = (racine: ParentNode) =>
-      [...racine.querySelectorAll('.fx-btn')]
+    // The room stands over the page (salle-avant.tsx): what is on the screen is the room, its filled button its own.
+    const pleinsDe = (racine: ParentNode) => {
+      const salle = racine.querySelector('.fx-av');
+      if (salle)
+        return [...salle.querySelectorAll('.fx-scene-principal')]
+          .filter((b) => !b.closest('[hidden]'))
+          .map((b) => b.textContent!.trim());
+      return [...racine.querySelectorAll('.fx-btn')]
         .filter((b) => !CALMES.some((s) => b.matches(s)))
         .map(
           (b) =>
             `${b.closest('.fx-seance') ? 'seance : ' : ''}${b.tagName === 'A' ? 'lien : ' : ''}${b.textContent?.trim()}`,
         );
+    };
     const QUESTIONS = [
       { id: 'q-fictive-1', enonce: 'Enonce invente ?', options: ['Option inventee A', 'Option B'] },
     ];
     const tel = { normalizer: (s: string) => s };
-    // The open gate fills its three certitude buttons (K2C §1) ; a click sends by « Certain ».
+    // A click sends by « Certain ».
     const VALIDER = COPY['certitude.certain'];
-    const PLEINS = [COPY['certitude.devine'], COPY['certitude.plutot'], VALIDER];
+    const REESSAYER = COPY['carte.question.reessayer'];
+    const FERMER = COPY['scene.loin.fermer'];
     const CONTINUER = COPY['etape.continuer'];
     const REPONDU = COPY['carte.question.repondre'];
     const REGARDER = COPY['lecteur.regarder'];
@@ -693,7 +827,19 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
     const SANS_AVANT: Ouverture = { ...AVEC_QUESTION, avant: null };
     const SEANCE = etat({ module: id, seance: true });
     phraseMock.mockResolvedValue('Si phrase inventee, alors inventee.');
-    const bouton = (nom: string) => screen.getByRole('button', { name: nom });
+    const bouton = (nom: string) => {
+      const salle = document.querySelector<HTMLElement>('.fx-av');
+      if (salle) return within(salle).getAllByRole('button', { name: nom }).at(-1)!;
+      return /^Re(?:garder|voir) la /.test(nom)
+        ? boutonDeLaColonne(nom)
+        : screen.getByRole('button', { name: nom });
+    };
+    /** His answer ticked without his hand, then « Continuer » leads to how sure he is. */
+    const repondre = () => {
+      fireEvent.click(screen.getByLabelText('Option inventee A'));
+      fireEvent.click(bouton(COPY['etape.continuer']));
+      fireEvent.click(bouton(VALIDER));
+    };
     const vus: [string, string[]][] = [];
     const voulus: [string, string[]][] = [];
     const noter = (nom: string, racine: ParentNode, voulu: readonly string[]) => {
@@ -702,15 +848,13 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
     };
     // The rule of one strong action, written from its statement, never from the code.
     const regle = (q: string, p: string, lecture: boolean) =>
-      p === 'ouverte' || p === 'echec'
-        ? PLEINS
-        : p === 'validee'
-          ? [CONTINUER]
-          : q === 'ouverte'
-            ? [REPONDU]
-            : lecture
-              ? [DECLARER]
-              : [REGARDER];
+      p === 'ouverte' || (p === 'fermee' && lecture)
+        ? []
+        : p === 'echec'
+          ? [REESSAYER]
+          : p === 'validee'
+            ? [CONTINUER]
+            : [q === 'ouverte' ? REPONDU : REGARDER];
     // The video not seen: the question (none, open, answered or set aside on the screen) x the gate (closed, open,
     // failed, validated: one part of two, the page still serving it) x the video playing or not. None is impossible.
     for (const q of ['absente', 'ouverte', 'rangee', 'passee'] as const)
@@ -744,18 +888,22 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
             fireEvent.click(bouton(COPY['visionnage.declarer']));
           }
           if (p === 'echec' || p === 'validee') {
-            fireEvent.click(screen.getByLabelText('Option inventee A'));
-            fireEvent.click(bouton(VALIDER));
-            if (p === 'validee') await screen.findByRole('button', { name: CONTINUER });
-            else
-              await waitFor(() =>
-                expect(container.querySelector('.fx-porte .fx-question-etat')?.textContent).toBe(
-                  `${COPY['visionnage.a-revoir']} ${COPY['certitude.apres.certain-faux']}`,
-                ),
-              );
+            repondre();
+            const dit = () => container.querySelector('.fx-av')!.textContent!;
+            if (p === 'validee')
+              await waitFor(() => expect(dit()).toContain(COPY['visionnage.partie-validee']));
+            else await waitFor(() => expect(dit()).toContain(COPY['certitude.apres.certain-faux']));
           }
           const nom = `question ${q}, porte ${p}${lecture ? ', video en lecture' : ''}`;
-          noter(nom, container, regle(q, p, lecture));
+          const seul = regle(q, p, lecture);
+          const pourquoi =
+            p === 'ouverte' ? 'ses reponses sont le geste' : 'la video joue, rien ne la presse';
+          noter(seul.length === 0 ? `ZERO VOULU (${pourquoi}) : ${nom}` : nom, container, seul);
+          if (lecture && p === 'fermee') {
+            // The cross gives the page back: a video left on the way is still the next gesture.
+            fireEvent.click(bouton(FERMER));
+            noter(`${nom}, puis la croix`, container, [q === 'ouverte' ? REPONDU : REGARDER]);
+          }
           cleanup();
         }
     // The video seen (the card step open): « Revoir », calm since AUDIT-A ; neither the gate nor the opening is served
@@ -776,9 +924,9 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
     {
       const { container } = await rendre(etat({ module: id, etape: 'carte' }), NOMS);
       fireEvent.click(bouton(COPY['lecteur.revoir']));
-      noter('video vue, le cours ecrit ouvert, video revue en lecture', container, [
-        `lien : ${CONTINUER}`,
-      ]);
+      noter('ZERO VOULU (la video joue) : video vue, revue en lecture', container, []);
+      fireEvent.click(bouton(FERMER));
+      noter('video revue, puis la croix : le cours ecrit', container, [`lien : ${CONTINUER}`]);
       cleanup();
     }
     noter(
@@ -791,8 +939,8 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
       const { container } = await rendre(etat({ module: id, etape: 'auto-evaluation' }), NOMS, {
         portes: [{ id: `${id}.objectif-fictif-a`, contenu: 'Objectif invente A' }],
       });
-      // Its send button, by its place: the one submit of its own screen.
-      const envoi = container.querySelector('#etape-auto-evaluation button[type="submit"]');
+      // Its door, by its place: the page has one full button, the one that opens the arch ; its send waits inside.
+      const envoi = container.querySelector('#etape-auto-evaluation .fx-fin-ouvrir');
       noter('video vue, l auto-evaluation ouverte', container, [
         envoi?.textContent?.trim() ?? 'absent',
       ]);
@@ -849,10 +997,9 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
       });
       vi.mocked(declarerVisionnageAction).mockResolvedValue({ ok: false, error: 'unknown' });
       fireEvent.click(bouton(COPY['visionnage.declarer']));
-      fireEvent.click(screen.getByLabelText('Option inventee A'));
-      fireEvent.click(bouton(VALIDER));
+      repondre();
       await screen.findByText(COPY['carte.erreur.inconnue'], tel);
-      noter(`question ${q}, porte en erreur d envoi`, container, PLEINS);
+      noter(`question ${q}, porte en erreur d envoi`, container, [REESSAYER]);
       cleanup();
     }
     // The question before the video stale (its statement changed): « Recharger la page » ; the gate open holds it.
@@ -868,7 +1015,9 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
       ecrire('Texte invente pour ce banc.');
       await screen.findByRole('button', { name: RECHARGER });
       if (p === 'ouverte') fireEvent.click(bouton(COPY['visionnage.declarer']));
-      noter(`question perimee, porte ${p}`, container, p === 'ouverte' ? PLEINS : [RECHARGER]);
+      if (p === 'ouverte')
+        noter('ZERO VOULU (ses reponses sont le geste) : question perimee, porte', container, []);
+      else noter('question perimee, porte fermee', container, [RECHARGER]);
       cleanup();
     }
     // Module 5, two videos: while one part plays, « Regarder » offers the next ; one part validated, « Continuer »
@@ -880,9 +1029,11 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
         questions: QUESTIONS,
       });
       fireEvent.click(bouton(partie(1)));
-      noter('module a deux videos, partie 1 en lecture', container, [partie(2)]);
+      noter('ZERO VOULU (la video joue) : deux videos, partie 1 en lecture', container, []);
+      fireEvent.click(bouton(FERMER));
+      noter('module a deux videos, partie 1 lue, puis la croix', container, [partie(2)]);
       fireEvent.click(bouton(DECLARER));
-      noter('module a deux videos, partie 1 en lecture, porte ouverte', container, PLEINS);
+      noter('ZERO VOULU (ses reponses sont le geste) : deux videos, porte ouverte', container, []);
       cleanup();
     }
     for (const lecture of [false, true]) {
@@ -897,14 +1048,13 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
         etapeFaite: false,
       });
       fireEvent.click(bouton(DECLARER));
-      fireEvent.click(screen.getByLabelText('Option inventee A'));
-      fireEvent.click(bouton(VALIDER));
-      fireEvent.click(await screen.findByRole('button', { name: CONTINUER }));
-      await screen.findByRole('button', { name: DECLARER });
+      repondre();
+      await waitFor(() => fireEvent.click(bouton(CONTINUER)));
+      await waitFor(() => expect(bouton(DECLARER)).toBeTruthy());
       noter(
         `module a deux videos, une partie validee puis Continuer${lecture ? ', partie 1 en lecture' : ''}`,
         container,
-        [partie(lecture ? 2 : 1)],
+        [partie(1)],
       );
       cleanup();
     }
@@ -926,8 +1076,7 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
         };
       });
       fireEvent.click(bouton(COPY['visionnage.declarer']));
-      fireEvent.click(screen.getByLabelText('Option inventee A'));
-      fireEvent.click(bouton(VALIDER));
+      repondre();
       await screen.findByRole('button', { name: CONTINUER });
       noter('question ouverte, porte validee, etape faite, page resservie', container, [CONTINUER]);
       vus.push([
@@ -975,7 +1124,7 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
     // The page served again inside the write as Next does, with the real served cards (the states could not be seen
     // without them: no card, no address, no link).
     const gabarit = (racine: ParentNode) => [
-      racine.querySelector('.fx-module')?.getAttribute('data-panneau') ?? 'absent',
+      racine.querySelector('.fx-ligne-module')?.getAttribute('data-panneau') ?? 'absent',
     ];
     {
       const { container, rerender } = await rendre(etat({ module: id, etape: 'video' }), [], {
@@ -994,8 +1143,7 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
         };
       });
       fireEvent.click(bouton(DECLARER));
-      fireEvent.click(screen.getByLabelText('Option inventee A'));
-      fireEvent.click(bouton(VALIDER));
+      repondre();
       await screen.findByRole('button', { name: CONTINUER });
       noter('B1 : porte validee, page resservie avec ses cartes', container, [CONTINUER]);
       vus.push(['B1 : le gabarit garde sa valeur (M1)', gabarit(container)]);
@@ -1087,10 +1235,10 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
       cleanup();
     }
     noter(
-      'A CONSTRUIRE (aucun ecran ne sert le compte rendu ; son lot posera son bouton) : compte-rendu ouvert',
+      'compte-rendu ouvert : son bouton mene a sa page',
       (await rendre(etat({ module: 'comprehension-de-marche', etape: 'compte-rendu' }), NOMS))
         .container,
-      [],
+      [`lien : ${CONTINUER}`],
     );
     cleanup();
     // Without JavaScript no gesture happens: the server's HTML, rendered to a string, at each state it can serve.
@@ -1142,15 +1290,15 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
       noter(nom, boite, voulu);
     }
     expect(vus).toEqual(voulus);
-    // No row waits for zero filled buttons without its mark: each line can turn red. 75 states and 6 controls.
+    // No row waits for zero filled buttons without its mark: each line can turn red. 81 states and 6 controls.
     expect(
       voulus.filter(([n, v]) => v.length === 0 && !/^(ZERO VOULU|A CONSTRUIRE) \(/.test(n)),
     ).toEqual([]);
-    expect(voulus.filter(([n]) => /^(ZERO VOULU|A CONSTRUIRE)/.test(n))).toHaveLength(5);
-    expect(vus).toHaveLength(81);
+    expect(voulus.filter(([n]) => /^(ZERO VOULU|A CONSTRUIRE)/.test(n))).toHaveLength(20);
+    expect(vus).toHaveLength(87);
   }, 120_000);
 
-  it('le gabarit du bureau suit l etape ouverte, ecrite par le serveur sur .fx-module', async () => {
+  it('le gabarit suit l etape ouverte, ecrite par le serveur sur l ecran du module', async () => {
     // Read through `data-panneau`, never a `:has()` on the panel's content.
     const QUESTIONS = [
       { id: 'q-fictive-1', enonce: 'Enonce invente ?', options: ['Option inventee A', 'Option B'] },
@@ -1191,7 +1339,7 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
     const vus: (string | boolean | null)[][] = [];
     for (const [nom, ou, noms, options] of cas) {
       const { container } = await rendre(ou, noms, options);
-      const ecran = () => container.querySelector('.fx-module')!;
+      const ecran = () => container.querySelector('.fx-ligne-module')!;
       const lu = (n: string) => [
         n,
         ecran().getAttribute('data-panneau'),
@@ -1289,9 +1437,9 @@ describe('un ecran garde son issue apres son propre envoi, malgre la revalidatio
     cleanup();
   });
 
-  it('etape test ouverte : sa ligne mene a la fin du module, seule voie vers les etapes 5 et 6 (R1)', async () => {
+  it('etape test ouverte : sa ligne mene a l epreuve, sans detour par la fin du module', async () => {
     const { container } = await rendre(etat({ module: id, etape: 'test-de-notion' }), NOMS);
-    const lien = container.querySelector(`.fx-module-etapes a[href="${adresseFin(id)}"]`);
+    const lien = container.querySelector(`.fx-etapes a[href="${adresseEpreuve(id)}"]`);
     expect(lien).not.toBeNull();
   });
 });
@@ -1342,6 +1490,7 @@ describe('porte de l etape video et ouverture du module, donnees fictives', () =
     });
     fireEvent.click(screen.getByRole('button', { name: COPY['visionnage.declarer'] }));
     fireEvent.click(screen.getByLabelText('Oui'));
+    fireEvent.click(screen.getByRole('button', { name: COPY['etape.continuer'] }));
     fireEvent.click(screen.getByRole('button', { name: COPY['certitude.certain'] }));
     const brut = { normalizer: (s: string) => s };
     const ligne = await screen.findByText(COPY['visionnage.reussie'], brut);
@@ -1373,15 +1522,65 @@ describe('porte de l etape video et ouverture du module, donnees fictives', () =
     avantTestMock.mockResolvedValueOnce(AVANT);
     await rendre(etat({ module: id, etape: 'video' }));
     const titre = screen.getByText(COPY['avant-test.titre']);
-    const regarder = screen.getByRole('button', { name: COPY['lecteur.regarder'] });
+    const regarder = boutonDeLaColonne();
     expect(titre.compareDocumentPosition(regarder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The block says what it is ; its first question comes at his touch, in the room.
+    expect(screen.queryByText('Avant-test invente ?')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: COPY['entree.commencer'] }));
     expect(screen.getByText('Avant-test invente ?')).toBeTruthy();
     expect(avantTestMock).toHaveBeenLastCalledWith('u-fictif', id, expect.anything());
     cleanup();
     avantTestMock.mockRejectedValueOnce(new Error('base fictive'));
     await rendre(etat({ module: id, etape: 'video' }));
     expect(screen.queryByText(COPY['avant-test.titre'])).toBeNull();
-    expect(screen.getByRole('button', { name: COPY['lecteur.regarder'] })).toBeTruthy();
+    expect(boutonDeLaColonne()).toBeTruthy();
+  });
+
+  it('avant-test a faire : le dessin du module, qui en ecrit des reponses, attend la video ; vue, il revient', async () => {
+    for (const m of chaineOuverte().filter((x) => principales(x.id).length > 0)) {
+      const legende = COPY[`schema-module.${m.id}.legende` as CleCopy];
+      avantTestMock.mockResolvedValueOnce(AVANT);
+      const { container, rerender } = await rendre(etat({ module: m.id, etape: 'video' }));
+      expect([m.id, container.querySelector('.fx-schema')]).toEqual([m.id, null]);
+      expect(container.textContent).not.toContain(legende);
+      // The before-test is offered, never imposed: the video plays at once, the questions stay under it.
+      fireEvent.click(
+        [...container.querySelectorAll('button')].find((b) =>
+          /^Regarder la /.test(b.textContent!),
+        )!,
+      );
+      expect(container.querySelector('iframe')).not.toBeNull();
+      expect(screen.getByText(COPY['avant-test.titre'])).toBeTruthy();
+      // Every choice made, the video is still to see and its gate still to answer: the drawing waits.
+      rerender(await FormationPage());
+      expect([m.id, container.querySelector('.fx-schema')]).toEqual([m.id, null]);
+      ouMock.mockReturnValue(etat({ module: m.id, etape: 'carte' }));
+      rerender(await FormationPage());
+      expect([m.id, container.querySelector('.fx-schema') !== null]).toEqual([m.id, true]);
+      cleanup();
+    }
+  });
+
+  it('la porte de la video pose ses questions sans le dessin, qui en ecrit une reponse ; ratee, il ne revient pas', async () => {
+    vi.mocked(declarerVisionnageAction).mockResolvedValue({
+      ok: true,
+      reussie: false,
+      porte: { itemId: 'q-fictive-1', reussie: false, ancre: null },
+      etapeFaite: false,
+    });
+    const { container } = await rendre(etat({ module: id, etape: 'video' }), [], {
+      questions: ITEMS,
+    });
+    const reponse = COPY['schema-module.independance-education.mauvaise-gain'];
+    fireEvent.click(screen.getByRole('button', { name: COPY['visionnage.declarer'] }));
+    expect(screen.getByText('Question inventee ?')).toBeTruthy();
+    expect(container.querySelector('.fx-schema')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Non'));
+    fireEvent.click(screen.getByRole('button', { name: COPY['etape.continuer'] }));
+    fireEvent.click(screen.getByRole('button', { name: COPY['certitude.certain'] }));
+    await waitFor(() => expect(vi.mocked(declarerVisionnageAction)).toHaveBeenCalled());
+    expect(container.querySelector('.fx-schema')).toBeNull();
+    expect(container.textContent).not.toContain(reponse);
   });
 
   it('avant-test : apres le dernier choix, la page rechargee sans avant-test garde « C est note »', async () => {
@@ -1393,8 +1592,10 @@ describe('porte de l etape video et ouverture du module, donnees fictives', () =
       rerender(await FormationPage());
       return { ok: true } as const;
     });
+    fireEvent.click(screen.getByRole('button', { name: COPY['entree.commencer'] }));
     fireEvent.click(screen.getByRole('button', { name: 'Choix B invente' }));
-    expect(await screen.findByText(COPY['avant-test.fin'])).toBeTruthy();
+    // The light lands on the floor first.
+    expect(await screen.findByText(COPY['avant-test.fin'], {}, { timeout: 4000 })).toBeTruthy();
     expect(vi.mocked(deposerAvantTestAction)).toHaveBeenCalledWith({
       module: id,
       itemId: 'av-fictif-1',
@@ -1421,6 +1622,7 @@ describe('porte de l etape video et ouverture du module, donnees fictives', () =
       const r = await rendre(etat({ module: id, etape: 'video' }), [], { questions: TROIS });
       fireEvent.click(screen.getByRole('button', { name: COPY['visionnage.declarer'] }));
       fireEvent.click(screen.getByLabelText('Oui'));
+      fireEvent.click(screen.getByRole('button', { name: COPY['etape.continuer'] }));
       fireEvent.click(screen.getByRole('button', { name: COPY['certitude.devine'] }));
       return r;
     };
@@ -1433,35 +1635,52 @@ describe('porte de l etape video et ouverture du module, donnees fictives', () =
     expect(document.body.textContent).not.toContain('reviendra');
   });
 
-  it('l etape video faite : ni porte ni ouverture, et ni la banque ni l ouverture lues', async () => {
-    await rendre(etat({ module: id, etape: 'carte' }), [], {
+  it('l etape video faite : ni porte, ni question avant, ni banque lue ; ce que le module apprend reste dans sa feuille', async () => {
+    const { container } = await rendre(etat({ module: id, etape: 'carte' }), ['carte-fictive-1'], {
       questions: ITEMS,
       ouverture: OUVERTURE,
     });
     expect(screen.queryByRole('button', { name: COPY['visionnage.declarer'] })).toBeNull();
     expect(screen.queryByText(COPY['visionnage.indisponible'])).toBeNull();
-    expect(screen.queryByText(COPY['ouverture.objectifs'])).toBeNull();
+    expect(screen.queryByText('Avant inventee ?')).toBeNull();
     expect(questionsMock).not.toHaveBeenCalled();
-    expect(ouvertureMock).not.toHaveBeenCalled();
+    // From the cards already read, so no read more ; and whether his answer « avant » is stored is not asked again.
+    expect(cartesMock).toHaveBeenCalledTimes(1);
+    expect(avantMock).not.toHaveBeenCalled();
+    const lien = container.querySelector('.fx-ligne-liens [popovertarget="feuille-module"]')!;
+    expect(lien.textContent).toBe(COPY['ouverture.objectifs']);
+    expect(feuille('feuille-module').textContent).toContain('objectif invente pour ce banc');
+    // The quote opens the module with its video: it is said there only.
+    expect(screen.queryByText('Phrase inventee.')).toBeNull();
   });
 
-  it('a l ouverture : l objectif, la phrase citee et minutee, la question avant sautable, avant le bouton Regarder', async () => {
-    const { container } = await rendre(etat({ module: id, etape: 'video' }), [], {
-      ouverture: OUVERTURE,
+  it('des cartes sans objectif lisible : la feuille garde les etapes, sous leur nom', async () => {
+    ouvertureMock.mockImplementation(() => {
+      throw new Error('ouverture fictive');
     });
-    const titre = screen.getByRole('heading', { level: 2, name: COPY['ouverture.objectifs'] });
-    expect(screen.getByText('objectif invente pour ce banc')).toBeTruthy();
-    expect(screen.getByText('Phrase inventee.')).toBeTruthy();
+    ouMock.mockReturnValue(etat({ module: id, etape: 'carte' }));
+    cartesMock.mockResolvedValue(servies(['carte-fictive-1']));
+    const { container } = render(await FormationPage());
+    const lien = container.querySelector('.fx-ligne-liens [popovertarget="feuille-module"]')!;
+    expect(lien.textContent).toBe(COPY['formation.etapes']);
+    expect(feuille('feuille-module').querySelectorAll('.fx-etape').length).toBeGreaterThan(3);
+  });
+
+  it('a l ouverture : l objectif et la phrase citee et minutee dans la feuille, la question avant sautable, avant le bouton Regarder', async () => {
+    await rendre(etat({ module: id, etape: 'video' }), [], { ouverture: OUVERTURE });
+    const f = feuille('feuille-module');
+    expect(within(f).getByText('objectif invente pour ce banc')).toBeTruthy();
+    expect(within(f).getByText('Phrase inventee.')).toBeTruthy();
     expect(
-      screen.getByText(COPY['ouverture.citation.temps'].replace('{temps}', '3:12')),
+      within(f).getByText(COPY['ouverture.citation.temps'].replace('{temps}', '3:12')),
     ).toBeTruthy();
     expect(screen.getByText('Avant inventee ?')).toBeTruthy();
     const passer = screen.getByRole('button', { name: COPY['ouverture.avant.passer'] });
-    const regarder = screen.getByRole('button', { name: COPY['lecteur.regarder'] });
-    for (const el of [titre, passer])
-      expect(el.compareDocumentPosition(regarder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // No pressing button, no duration said in the opening (REGLES).
-    const ouvre = container.querySelector('.fx-module-ouverture')!;
+    expect(
+      passer.compareDocumentPosition(boutonDeLaColonne()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // No pressing button, no duration said beside the question (REGLES).
+    const ouvre = document.querySelector('.fx-ouverture-avant')!;
     expect(ouvre.textContent).not.toMatch(/\d+\s*min|minute|vite|maintenant/i);
   });
 
@@ -1520,8 +1739,6 @@ const principales = (id: ModuleId) =>
     .videos.filter((v) => v.role === 'principale')
     .map((v) => v.vimeoId);
 
-const fermees = (n: number) => Array.from({ length: n }, () => 'fermee');
-
 afterEach(() => {
   cleanup();
   ouMock.mockReset();
@@ -1532,60 +1749,85 @@ afterEach(() => {
 });
 
 describe('ecran du module en cours (visuel p8)', () => {
-  it('une bande de titre (Module n sur 7, le nom en h1, la promesse), puis l affiche ; chaque donnee dite une fois', async () => {
+  it('le fil (Module n sur 7), le nom en h1, la promesse ; la lumiere est un decor, sa puce la dit une fois', async () => {
     const id: ModuleId = 'independance-education';
     const { container } = await rendre(etat({ module: id, etape: 'video' }));
     const titre = screen.getByRole('heading', { level: 1 });
     expect(titre.textContent).toBe(COPY[`module.${id}.nom` as CleCopy]);
-    const ecran = titre.closest('section')!;
-    const position = within(ecran).getByText(
-      remplir(COPY['module.position'], { n: 1, t: 7 }),
-      brut,
-    );
-    const promesse = within(ecran).getByText(COPY[`module.${id}.promesse` as CleCopy], brut);
-    expect(titre.nextElementSibling).toBe(promesse);
-    const affiche = container.querySelector('.fx-affiche')!;
-    // The title names the page before its poster, for the eye and for a screen reader (R-DESIGN manque 1: S2, piege 3).
+    const vue = titre.closest<HTMLElement>('.fx-ligne-vue')!;
+    const position = remplir(COPY['module.position'], { n: 1, t: 7 });
+    const fil = within(vue).getByRole('link', { name: `${position}. ${COPY['rail.titre']}` });
+    expect(fil.getAttribute('href')).toBe('#ton-parcours');
+    const promesse = within(vue).getByText(COPY[`module.${id}.promesse` as CleCopy], brut);
     for (const [a, b] of [
-      [position, titre],
+      [fil, titre],
       [titre, promesse],
-      [promesse, affiche],
+      [promesse, vue.querySelector('.fx-module-action')!],
     ] as const)
       expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Style A (the cover drawn live): the poster draws the living light, the plate of « Avant de
-    // commencer » (same class, so the light that travels lands on light) ; no image, no tile any more. A decor: hidden
-    // from a reader, the length is said by its chip.
-    expect(affiche.querySelector('img')).toBeNull();
-    expect(affiche.querySelectorAll('.fx-tuile, .fx-illu')).toHaveLength(0);
-    // A direct child: the sheet hides it in forced colours by `.fx-affiche > .fx-plaque-lumiere`.
-    expect(affiche.querySelectorAll('canvas')).toHaveLength(1);
-    const toiles = affiche.querySelectorAll(':scope > canvas');
+    // One canvas for the whole screen, and the names laid on it: hidden from a reader, whom the slider tells the same.
+    const toiles = container.querySelectorAll('canvas');
     expect(toiles).toHaveLength(1);
-    expect(toiles[0]!.classList.contains('fx-plaque-lumiere')).toBe(true);
     expect(toiles[0]!.getAttribute('aria-hidden')).toBe('true');
-    // Each datum said once on the screen (SPEC-P9 §1: in p8, « 19 min » three times, « 0 sur 5 » and « Module 1 sur 7 » twice).
-    const fois = (s: string) => (container.textContent ?? '').split(s).length - 1;
-    expect(fois('19 min')).toBe(1);
-    expect(fois(remplir(COPY['module.position'], { n: 1, t: 7 }))).toBe(1);
-    expect(fois('0 sur 5')).toBe(1);
-    expect(fois(remplir(COPY['module.etapes.compte'], { f: 0, t: 5 }))).toBe(1);
+    expect(container.querySelector('.fx-ligne-noms')!.getAttribute('aria-hidden')).toBe('true');
+    // Style A: no image, no tile, nothing fetched for the first screen.
+    expect(container.querySelectorAll('img, .fx-tuile, .fx-illu')).toHaveLength(0);
+    // Each datum said once in the first view: its place, its count of steps in the path and in the sheet only.
+    const fois = (s: string) => (vue.textContent ?? '').split(s).length - 1;
+    expect(fois(position)).toBe(1);
+    expect(fois('0 sur 5')).toBe(0);
   });
 
-  it('la perle de l affiche suit l etape atteinte ; le reste de sa lumiere est celle de la plaque d Avant', async () => {
-    const lire = async (etape: 'video' | 'auto-evaluation') => {
-      const { container } = await rendre(etat({ module: 'independance-education', etape }));
-      const r = JSON.parse(
-        container.querySelector('.fx-affiche canvas')!.getAttribute('data-reglages')!,
-      );
-      cleanup();
-      return r as { perle: number };
-    };
+  it('la ligne : un arret par etape, le sien nomme avec la duree de la video ; les fleches disent ce qui ouvre les autres', async () => {
+    const { container } = await rendre(etat({ module: 'independance-education', etape: 'video' }));
+    const ligne = screen.getByRole('slider', { name: COPY['formation.etapes'] });
     const total = moduleParcours('independance-education').etapes.length;
-    const zero = await lire('video');
-    const deux = await lire('auto-evaluation');
-    expect(zero).toEqual({ ...LUMIERE_PLAQUE, perle: perleDesEtapes({ faites: 0, total }) });
-    expect(deux).toEqual({ ...LUMIERE_PLAQUE, perle: perleDesEtapes({ faites: 2, total }) });
-    expect(deux.perle).toBeGreaterThan(zero.perle);
+    expect([ligne.getAttribute('aria-valuenow'), ligne.getAttribute('aria-valuemax')]).toEqual([
+      '1',
+      String(total),
+    ]);
+    expect(ligne.getAttribute('aria-valuetext')).toContain(
+      `${COPY['etape.type.video']}${SEP}19 min`,
+    );
+    expect(container.querySelector('[data-ligne-mot="chip"]')!.textContent).toBe(
+      `${COPY['etape.type.video']}${SEP}19 min`,
+    );
+    fireEvent.keyDown(ligne, { key: 'ArrowRight' });
+    expect(ligne.getAttribute('aria-valuenow')).toBe('2');
+    const ouvre = remplir(COPY['etape.fermee'], { preuve: COPY['preuve.video-lue-ou-declaree'] });
+    expect(ligne.getAttribute('aria-valuetext')).toContain(ouvre);
+    expect(container.querySelector('.fx-ligne-point')!.textContent).toContain(ouvre);
+    // Back on his own step, the page's own words come back.
+    fireEvent.keyDown(ligne, { key: 'Home' });
+    expect(container.querySelector('.fx-ligne-point')!.textContent).toContain(
+      COPY['module.independance-education.promesse'],
+    );
+    for (let i = 0; i < 9; i++) fireEvent.keyDown(ligne, { key: 'ArrowRight' });
+    expect(ligne.getAttribute('aria-valuenow')).toBe(String(total));
+  });
+
+  it('ses cartes sur la ligne : la sienne dite par son titre, une carte faite se relit, une carte fermee n a pas de lien', async () => {
+    const noms = ['pour-l-argent-tu-vas-perdre', 'ou-tu-en-es-reellement', 'l-independance'];
+    const { container } = await rendre(
+      etat({ module: 'independance-education', etape: 'carte', carte: noms[1]! }),
+      noms,
+    );
+    const ligne = screen.getByRole('slider');
+    const point = () => container.querySelector('.fx-ligne-point')!;
+    expect(container.querySelector('[data-ligne-mot="chip"]')!.textContent).toBe(
+      remplir(COPY['carte.numero'], { n: 2, total: 3 }),
+    );
+    expect(point().textContent).toContain(COPY['carte.titre.ou-tu-en-es-reellement']);
+    fireEvent.keyDown(ligne, { key: 'ArrowLeft' });
+    const relire = point().querySelector('a')!;
+    expect([relire.textContent, relire.getAttribute('href')]).toEqual([
+      COPY['ligne.relire'],
+      `/formation/independance-education/${noms[0]}`,
+    ]);
+    fireEvent.keyDown(ligne, { key: 'ArrowRight' });
+    fireEvent.keyDown(ligne, { key: 'ArrowRight' });
+    expect(point().textContent).toContain(COPY['carte.titre.l-independance']);
+    expect(point().querySelector('a')).toBeNull();
   });
 
   it('une etape faite sur place : la lumiere de la plaque est redessinee avec sa nouvelle perle', () => {
@@ -1596,20 +1838,25 @@ describe('ecran du module en cours (visuel p8)', () => {
     expect(r).toEqual({ ...LUMIERE_PLAQUE, perle: 0.43 });
   });
 
-  it('aucun controle mort : seulement de vrais boutons, et chacun pose le lecteur Vimeo du module', async () => {
+  it('aucun controle mort : chaque lien mene a une page ou a une partie de celle ci, chaque bouton ouvre une feuille ou la video', async () => {
     for (const m of chaineOuverte()) {
       const ou = etat({ module: m.id, etape: m.etapes[0]!.type });
-      const { container } = await rendre(ou);
-      const fauxControles = container.querySelectorAll(
-        'a, [role="button"], [tabindex]:not([tabindex="-1"])',
-      );
-      expect([m.id, fauxControles.length]).toEqual([m.id, 0]);
-      const n = container.querySelectorAll('button').length;
-      // A module with a served video has its poster and its main button ; the third has none (no video, no play).
-      expect([m.id, n > 0]).toEqual([m.id, principales(m.id).length > 0]);
+      const { container } = await rendre(ou, ['carte-fictive-1']);
+      for (const a of container.querySelectorAll('a')) {
+        const href = a.getAttribute('href')!;
+        expect([m.id, href, /^\/|^#./.test(href)]).toEqual([m.id, href, true]);
+        if (href.startsWith('#')) expect([href, !!feuille(href.slice(1))]).toEqual([href, true]);
+      }
+      const tous = [...container.querySelectorAll('button')];
+      const deFeuille = tous.filter((b) => b.hasAttribute('popovertarget'));
+      for (const b of deFeuille)
+        expect(feuille(b.getAttribute('popovertarget')!).hasAttribute('popover')).toBe(true);
+      const autres = tous.map((b, i) => [b, i] as const).filter(([b]) => !deFeuille.includes(b));
+      // A module with a served video has its light to touch and its main button ; the third has none (no video, no play).
+      expect([m.id, autres.length > 0]).toEqual([m.id, principales(m.id).length > 0]);
       cleanup();
-      for (let i = 0; i < n; i++) {
-        const { container: c } = await rendre(ou);
+      for (const [, i] of autres) {
+        const { container: c } = await rendre(ou, ['carte-fictive-1']);
         const bouton = c.querySelectorAll('button')[i]!;
         expect(bouton.hasAttribute('disabled')).toBe(false);
         fireEvent.click(bouton);
@@ -1627,7 +1874,7 @@ describe('ecran du module en cours (visuel p8)', () => {
     const id: ModuleId = 'independance-education';
     const { container } = await rendre(etat({ module: id, etape: 'video' }));
     expect(container.querySelector('iframe')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: COPY['lecteur.regarder'] }));
+    fireEvent.click(boutonDeLaColonne());
     const cadre = container.querySelector('iframe')!;
     const url = new URL(cadre.getAttribute('src')!);
     expect(url.origin + url.pathname).toBe(`https://player.vimeo.com/video/${principales(id)[0]}`);
@@ -1635,23 +1882,10 @@ describe('ecran du module en cours (visuel p8)', () => {
     expect(url.searchParams.get('autoplay')).toBe('1');
     expect(cadre.getAttribute('title')).toBe(remplir(COPY['lecteur.titre'], { n: 1 }));
     expect(cadre.getAttribute('allow')).toBe('autoplay; fullscreen; picture-in-picture');
-    // One video: the call is gone once it plays, never a control that does nothing (RP8-2).
-    expect(screen.queryByRole('button', { name: COPY['lecteur.regarder'] })).toBeNull();
-  });
-
-  it('un seul appel a lancer la video (W2-A, les trois juges) : le bouton de la colonne, jamais l affiche', async () => {
-    for (const m of chaineOuverte().filter((x) => principales(x.id).length > 0)) {
-      const { container } = await rendre(etat({ module: m.id, etape: m.etapes[0]!.type }));
-      const affiche = container.querySelector('.fx-affiche')!;
-      expect([m.id, affiche.tagName, affiche.querySelectorAll('button').length]).toEqual([
-        m.id,
-        'DIV',
-        0,
-      ]);
-      expect([m.id, container.querySelectorAll('button').length]).toEqual([m.id, 1]);
-      expect([m.id, !!container.querySelector('.fx-module-action button')]).toEqual([m.id, true]);
-      cleanup();
-    }
+    // While it plays the room holds the screen: no call to play stands in it (RP8-2).
+    const salle = screen.getByRole('dialog', { name: remplir(COPY['lecteur.titre'], { n: 1 }) });
+    expect(salle.contains(cadre)).toBe(true);
+    expect(within(salle).queryByRole('button', { name: COPY['lecteur.regarder'] })).toBeNull();
   });
 
   it('Regarder avant la video, Revoir une fois son etape faite : chacun pose le lecteur de son module', async () => {
@@ -1661,12 +1895,36 @@ describe('ecran du module en cours (visuel p8)', () => {
       ['carte', 'lecteur.revoir', 'lecteur.regarder'],
     ] as const) {
       const { container } = await rendre(etat({ module: id, etape }));
-      expect(screen.queryByRole('button', { name: COPY[autre] })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: COPY[cle] }));
+      expect(screen.queryAllByRole('button', { name: COPY[autre] })).toEqual([]);
+      fireEvent.click(boutonDeLaColonne(COPY[cle]));
       expect(new URL(container.querySelector('iframe')!.src).pathname).toBe(
         `/video/${principales(id)[0]}`,
       );
       cleanup();
+    }
+  });
+
+  it('la minute ou il a laisse la video : dans les mots du module, jamais une fois la video vue', async () => {
+    const id: ModuleId = 'parametres-tradingview';
+    const trace = {
+      unitKey: `${id}.video.1`,
+      visite: 'v',
+      recordedAt: new Date('2026-12-01T10:00:00Z'),
+      payload: { type: 'tranche', position: 432 },
+    };
+    const lu = await import('@/lib/pedagogie/lecture-traces');
+    const position = vi.spyOn(lu, 'dernierePosition').mockReturnValue(432);
+    tracesMock.mockResolvedValue([trace]);
+    try {
+      const dit = remplir(COPY['lecteur.reprise'], { min: 7 });
+      const { container } = await rendre(etat({ module: id, etape: 'video' }));
+      expect(container.querySelector('.fx-ligne-point')!.textContent).toContain(dit);
+      cleanup();
+      const { container: vue } = await rendre(etat({ module: id, etape: 'carte' }));
+      expect(vue.textContent).not.toContain(dit);
+    } finally {
+      position.mockRestore();
+      tracesMock.mockResolvedValue([]);
     }
   });
 
@@ -1677,31 +1935,24 @@ describe('ecran du module en cours (visuel p8)', () => {
       ['carte', 'lecteur.revoir', true],
     ] as const) {
       await rendre(etat({ module: id, etape }));
-      const bouton = screen.getByRole('button', { name: COPY[cle] });
+      const bouton = boutonDeLaColonne(COPY[cle]);
       expect([cle, bouton.classList.contains('fx-btn')]).toEqual([cle, true]);
       expect([cle, bouton.classList.contains('fx-btn-calme')]).toEqual([cle, calme]);
       cleanup();
     }
   });
 
-  it('module 5 : deux parties, leurs durees sur l affiche, un seul bouton qui les joue dans l ordre', async () => {
+  it('module 5 : deux parties, leur duree sur la ligne, un seul bouton qui les joue dans l ordre', async () => {
     const id: ModuleId = 'analyse-technique-et-gestion';
-    const partie = (i: number, d: string) =>
-      [remplir(COPY['lecteur.partie'], { i, n: 2 }), d].join(SEP);
     const { container } = await rendre(etat({ module: id, etape: 'video' }));
-    const affiche = container.querySelector<HTMLElement>('.fx-affiche')!;
-    expect(within(affiche).getByText(partie(1, '44 min'), brut)).toBeTruthy();
-    expect(within(affiche).getByText(partie(2, '15 min'), brut)).toBeTruthy();
-    expect(container.querySelectorAll('button')).toHaveLength(1);
-    fireEvent.click(
-      screen.getByRole('button', { name: remplir(COPY['lecteur.regarder-partie'], { i: 1 }) }),
-    );
+    expect(container.querySelectorAll('.fx-module-action button')).toHaveLength(1);
+    // Both parts in one length, on the line.
+    expect(container.querySelector('[data-ligne-mot="chip"]')!.textContent).toContain('59 min');
+    fireEvent.click(boutonDeLaColonne(remplir(COPY['lecteur.regarder-partie'], { i: 1 })));
     expect(new URL(container.querySelector('iframe')!.src).pathname).toBe(
       `/video/${principales(id)[0]}`,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: remplir(COPY['lecteur.regarder-partie'], { i: 2 }) }),
-    );
+    fireEvent.click(boutonDeLaColonne(remplir(COPY['lecteur.regarder-partie'], { i: 2 })));
     const cadre = container.querySelector('iframe')!;
     expect(new URL(cadre.src).pathname).toBe(`/video/${principales(id)[1]}`);
     expect(cadre.getAttribute('title')).toBe(
@@ -1709,21 +1960,23 @@ describe('ecran du module en cours (visuel p8)', () => {
     );
   });
 
-  it('module 3, sans video : la lumiere seule, sans bouton lecture ni lecteur', async () => {
+  it('module 3, sans video : aucun bouton de lecture ni lecteur, sa ligne commence par son cours ecrit', async () => {
     const { container } = await rendre(etat({ module: 'prop-firms', etape: 'carte' }));
-    expect(container.querySelectorAll('button')).toHaveLength(0);
+    expect(container.querySelectorAll('button:not([popovertarget])')).toHaveLength(0);
     expect(container.querySelector('iframe')).toBeNull();
-    expect(container.querySelector('.fx-affiche img')).toBeNull();
-    expect(container.querySelectorAll('.fx-affiche canvas.fx-plaque-lumiere')).toHaveLength(1);
-    expect(container.querySelector('.fx-affiche-parties')).toBeNull();
+    expect(container.querySelector('[data-ligne-mot="chip"]')!.textContent).toBe(
+      COPY['etape.type.carte'],
+    );
   });
 
   it('les etapes du module, chacune avec son etat reel ; l ouverte n a rien d un controle', async () => {
     const premier = chaineOuverte()[0]!.id;
     await rendre(etat({ module: premier, etape: 'carte' }));
     const etapes = within(
-      screen.getByRole('heading', { name: COPY['formation.etapes'] }).closest('section')!,
-    ).getAllByRole('listitem');
+      screen
+        .getByRole('heading', { name: COPY['formation.etapes'], hidden: true })
+        .closest('section')!,
+    ).getAllByRole('listitem', FERMEE);
     expect(etapes.map((li) => li.getAttribute('data-etat'))).toEqual([
       'faite',
       'ouverte',
@@ -1739,7 +1992,10 @@ describe('ecran du module en cours (visuel p8)', () => {
 
   it('la progression du module en cases, une par etape, de ses vraies donnees', async () => {
     await rendre(etat({ module: 'independance-education', etape: 'auto-evaluation' }));
-    const compte = screen.getByText(remplir(COPY['module.etapes.compte'], { f: 2, t: 5 }), brut);
+    const compte = within(feuille('feuille-module')).getByText(
+      remplir(COPY['module.etapes.compte'], { f: 2, t: 5 }),
+      brut,
+    );
     const progression = compte.closest('.fx-progression')!;
     // Named segments, never a ring that reads as a loading (SPEC-P9 §1 ; R-DESIGN, S3 and S6).
     expect(progression.querySelector('svg')).toBeNull();
@@ -1759,31 +2015,11 @@ describe('ecran du module en cours (visuel p8)', () => {
     expect(Object.keys(COPY)).not.toContain('module.bientot');
   });
 
-  it('la liste du parcours ne se repete plus ici ; la bande des sept en tete, le module suivant en tuile calme, sans plaque', async () => {
+  it('le fil dit les sept d un regard ; le module suivant est dans le parcours, ferme, et dit pourquoi', async () => {
     const { container } = await rendre(etat({ module: 'independance-education', etape: 'video' }));
-    expect(screen.queryByRole('heading', { name: COPY['rail.titre'] })).toBeNull();
-    const suivant = screen
-      .getByRole('heading', { name: COPY['module.suivant.titre'] })
-      .closest('section')!;
-    expect(suivant.textContent).toContain(COPY['module.parametres-tradingview.nom']);
-    expect(suivant.textContent).toContain(COPY['module.suivant.ouvre']);
-    // Never a black frame (SPEC-P9 §2), never the plate of the phase 02 (REGLES l.536): without its whole cover of D26
-    // (no content root here), the next module is a calm tile, CSS alone, closed under its lock.
-    const vignette = suivant.querySelector('.fx-station-vignette')!;
-    expect([
-      vignette.querySelectorAll('img').length,
-      vignette.querySelectorAll('.fx-tuile').length,
-    ]).toEqual([0, 1]);
-    expect(suivant.querySelector('.fx-cadenas svg')).not.toBeNull();
-    // The band says the place of the module once, in the head of the screen, with its seven segments.
-    const bande = container.querySelector<HTMLElement>('.fx-bande')!;
-    expect(bande.closest('.fx-module-tete')).not.toBeNull();
-    expect(
-      within(bande).getByText(remplir(COPY['module.position'], { n: 1, t: 7 }), brut),
-    ).toBeTruthy();
-    expect(
-      [...bande.querySelectorAll('[data-etat]')].map((s) => s.getAttribute('data-etat')),
-    ).toEqual([
+    const sept = container.querySelector('.fx-ligne-sept')!;
+    expect(sept.getAttribute('aria-hidden')).toBe('true');
+    const etats = [
       'courant',
       'plus-tard',
       'plus-tard',
@@ -1791,17 +2027,30 @@ describe('ecran du module en cours (visuel p8)', () => {
       'plus-tard',
       'a-venir',
       'a-venir',
-    ]);
+    ];
+    expect([...sept.children].map((s) => s.getAttribute('data-etat'))).toEqual(etats);
+    const stations = stationsDe(container);
+    expect(stations.map((s) => s.getAttribute('data-etat'))).toEqual(etats);
+    // His own is open first ; one at a time, by the name the seven share.
+    const plis = stations.map((s) => s.querySelector('details')!);
+    expect(plis.map((d) => d.hasAttribute('open'))).toEqual(etats.map((e) => e === 'courant'));
+    expect(new Set(plis.map((d) => d.getAttribute('name'))).size).toBe(1);
+    const suivant = stations[1]!;
+    expect(suivant.textContent).toContain(COPY['module.parametres-tradingview.nom']);
+    expect(suivant.textContent).toContain(
+      remplir(COPY['rail.ferme'], { preuve: COPY['preuve.module-precedent-franchi'] }),
+    );
+    expect(parcoursDe(container).querySelectorAll('img, .fx-tuile, .fx-cadenas')).toHaveLength(0);
   });
 
   it('module 5 : le suivant est a venir, jamais promis a son franchissement', async () => {
-    await rendre(etat({ module: 'analyse-technique-et-gestion', etape: 'video' }));
-    const suivant = screen
-      .getByRole('heading', { name: COPY['module.suivant.titre'] })
-      .closest('section')!;
+    const { container } = await rendre(
+      etat({ module: 'analyse-technique-et-gestion', etape: 'video' }),
+    );
+    const suivant = stationsDe(container)[5]!;
     expect(suivant.textContent).toContain(COPY['module.gestion-du-risque.nom']);
     expect(suivant.textContent).toContain(COPY['etat-ecran.module-a-venir.texte']);
-    expect(suivant.textContent).not.toContain(COPY['module.suivant.ouvre']);
+    expect(suivant.textContent).not.toContain(COPY['preuve.module-precedent-franchi']);
   });
 });
 
@@ -1811,7 +2060,7 @@ describe('l ecran d attente, le module 1 seul', () => {
   const M2: ModuleId = 'parametres-tradingview';
   const PHRASE = 'Si je doute, alors je ne prends rien (phrase inventee).';
   const CONSIGNE =
-    "Après ta prochaine vraie séance, dis en une ligne comment ta phrase s'est passée, et, si tu l'as faite seul, ce qui t'a manqué.";
+    "Après ta prochaine séance, en démo si tu débutes, dis en une ligne comment ta phrase s'est passée, et, si tu l'as faite seul, ce qui t'a manqué.";
   const ATTENDU = etat({ module: null, retourAttendu: M2 });
   // Read raw: a sentence that carries a no-break space is not found by a normalized `getByText`.
   // A no-break space holds the number to « module »: the
@@ -1844,11 +2093,13 @@ describe('l ecran d attente, le module 1 seul', () => {
       expect(r!.textContent).toContain(PHRASE);
       expect(r!.textContent).toContain(CONSIGNE);
       expect(r!.textContent).not.toContain(COPY['seance.pas-encore']);
-      const liens = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
-      expect(liens).toEqual([`/formation/${M1}/carte-fictive-1`]);
-      expect(brut(container.querySelector('a'))).toBe('Revoir le module 1');
+      const liens = [...container.querySelectorAll("a:not([href^='#'])")];
+      expect(liens.map((a) => a.getAttribute('href'))).toEqual([
+        `/formation/${M1}/carte-fictive-1`,
+      ]);
+      expect(brut(liens[0])).toBe('Revoir le module 1');
       // His line's button is the filled one ; the way back to module 1 stays calm.
-      expect(container.querySelector('a')!.className).toBe('fx-btn fx-btn-calme');
+      expect(liens[0]!.className).toBe('fx-btn fx-btn-calme');
     }));
 
   it('sa phrase d abord, puis son retour, puis la ligne d attente et le chemin du module 1 ; le meme ordre sans retour', () =>
@@ -1867,7 +2118,7 @@ describe('l ecran d attente, le module 1 seul', () => {
           r.querySelector('.fx-miroir-reponse'),
           r.querySelector('form'),
           container.querySelector('.fx-attente-ligne'),
-          container.querySelector('a'),
+          container.querySelector('a.fx-btn'),
           screen.getByRole('heading', { name: COPY['rail.titre'] }),
         ]),
       ).toBe(true);
@@ -1879,7 +2130,7 @@ describe('l ecran d attente, le module 1 seul', () => {
         dansLOrdre([
           sans.querySelector('h1'),
           sans.querySelector('.fx-attente-ligne'),
-          sans.querySelector('a'),
+          sans.querySelector('a.fx-btn'),
           screen.getByRole('heading', { name: COPY['rail.titre'] }),
         ]),
       ).toBe(true);
@@ -1894,7 +2145,7 @@ describe('l ecran d attente, le module 1 seul', () => {
       expect(brut(screen.getByRole('heading', { level: 1 }))).toBe('Le module\u00a01 est fait.');
       expect(retour(container)).toBeNull();
       expect(phraseMock).not.toHaveBeenCalled();
-      expect(container.querySelector('a')!.className).toBe('fx-btn fx-btn-calme');
+      expect(container.querySelector('.fx-ligne-gestes a')!.className).toBe('fx-btn fx-btn-calme');
     }));
 
   it('aucune phrase rangee : rien du retour ne s affiche, aucun autre geste', () =>
@@ -1904,7 +2155,7 @@ describe('l ecran d attente, le module 1 seul', () => {
       expect(phraseMock).toHaveBeenCalledWith('u-fictif', M2);
       expect(brut(screen.getByRole('heading', { level: 1 }))).toBe('Le module\u00a01 est fait.');
       expect(retour(container)).toBeNull();
-      expect(container.querySelectorAll('button:not(.fx-route-fleche)').length).toBe(0);
+      expect(container.querySelectorAll('button:not([popovertarget])').length).toBe(0);
     }));
 
   it('sa ligne part une fois au double envoi, cle du module 2, consigne vue ; « C est noté. » sans promesse', () =>
@@ -1975,6 +2226,22 @@ describe('l ecran d attente, le module 1 seul', () => {
       }));
   }
 
+  it.each([
+    ['de detresse', 'Si je perds encore, alors je pense au suicide.', true],
+    ['calme', PHRASE, false],
+  ])('sa phrase %s relue : l aide se montre avec elle, ou pas', (_nom, phrase, aide) =>
+    seul(async () => {
+      phraseMock.mockResolvedValue(phrase);
+      const { container } = await rendre(ATTENDU, ['carte-fictive-1']);
+      expect(container.querySelector('.fx-seance')!.textContent).toContain(phrase);
+      expect(container.querySelector('.fx-seance .fx-aide a[href="tel:15"]') !== null).toBe(aide);
+      // His draft carries the opaque name of the member, never shown to the next one of a shared tab.
+      expect(screen.getByRole('textbox').getAttribute('data-fx-brouillon')).toMatch(
+        /^fx-carte-brouillon:[0-9a-f-]{36}:/,
+      );
+    }),
+  );
+
   it('sans JavaScript : sa ligne est un POST, aucun champ nomme, son bouton desactive ; aucun autre geste', () =>
     seul(async () => {
       phraseMock.mockResolvedValue(PHRASE);
@@ -2043,6 +2310,152 @@ describe('l ecran d attente, le module 1 seul', () => {
   });
 });
 
+describe('l epreuve qui revient le lendemain', () => {
+  const M1: ModuleId = 'independance-education';
+  const bloc = (c: ParentNode) => c.querySelector<HTMLElement>('[data-epreuve-attend]');
+  const rappel = async (e: OuEnEst) => bloc((await rendre(e, ['carte-fictive-1'])).container);
+  afterEach(() => {
+    revientMock.mockReset().mockResolvedValue(null);
+    vi.mocked(reportError).mockClear();
+  });
+
+  it('rien qui attend : aucun bloc ; elle attend : son nom, sa phrase, un geste calme vers elle, dans les deux ecrans', async () => {
+    const etats = [
+      etat({ module: null }),
+      etat({ module: 'parametres-tradingview', etape: 'video' }),
+    ];
+    for (const e of etats) {
+      expect(await rappel(e)).toBeNull();
+      cleanup();
+      revientMock.mockResolvedValue({ module: M1, commencee: false });
+      const b = (await rappel(e))!;
+      expect(b.querySelector('h2')!.textContent).toBe("L'épreuve\u00a0· Module 1");
+      expect(b.querySelector('p')!.textContent).toBe("L'épreuve t'attend, sur d'autres marchés.");
+      const liens = [...b.querySelectorAll('a')];
+      expect(liens.map((a) => [a.getAttribute('href'), a.textContent, a.className])).toEqual([
+        [adresseEpreuve(M1), 'Repasser', 'fx-btn fx-btn-calme'],
+      ]);
+      expect(liens[0]!.getAttribute('aria-label')).toBe("Repasser l'épreuve");
+      cleanup();
+      revientMock.mockResolvedValue(null);
+    }
+  });
+
+  it('commencee : elle dit qu il reprend, et son lien la nomme', async () => {
+    revientMock.mockResolvedValue({ module: M1, commencee: true });
+    const b = (await rappel(etat({ module: null })))!;
+    expect(b.querySelector('p')!.textContent).toBe('Ton épreuve est commencée.');
+    const lien = b.querySelector('a')!;
+    expect([lien.textContent, lien.getAttribute('aria-label')]).toEqual([
+      'Continuer',
+      COPY['etape.continuer-vers'].replace('{etape}', () => COPY['test.libelle']),
+    ]);
+  });
+
+  it('lue pour lui, sur les modules publies ; en panne, elle se tait et la page tient', async () => {
+    revientMock.mockRejectedValue(new Error('lecture-fictive'));
+    const b = await rappel(etat({ module: null }));
+    expect(b).toBeNull();
+    expect(revientMock).toHaveBeenCalledWith('u-fictif', [...TOUS]);
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+    expect(vi.mocked(reportError)).toHaveBeenCalled();
+  });
+
+  it('sa ligne sur sa phrase est due : elle est seule, ni epreuve ni revision a cote, dans les deux ecrans', async () => {
+    revientMock.mockResolvedValue({ module: M1, commencee: false });
+    phraseMock.mockResolvedValue('Si je doute, alors je ne prends rien (phrase inventee).');
+    pub.p = null;
+    try {
+      const { container } = await rendre(
+        etat({ module: null, retourAttendu: 'parametres-tradingview' }),
+        ['carte-fictive-1'],
+      );
+      expect(container.querySelector('.fx-seance')).not.toBeNull();
+      expect([bloc(container), container.querySelector('[data-bloc-a-revoir]')]).toEqual([
+        null,
+        null,
+      ]);
+    } finally {
+      pub.p = TOUS;
+      cleanup();
+    }
+    expect(await rappel(etat({ module: 'parametres-tradingview', seance: true }))).toBeNull();
+  });
+
+  it('une ligne a la fois sous un module : l epreuve prend la place de la revision, jamais les deux ; arretees, elle reste', async () => {
+    revientMock.mockResolvedValue({ module: M1, commencee: false });
+    const ou = etat({ module: 'parametres-tradingview', etape: 'video' });
+    expect((await rappel(ou))!.parentElement!.hasAttribute('data-bloc-a-revoir')).toBe(true);
+    cleanup();
+    choixMock.mockResolvedValueOnce({ revisionsArretees: true, suiviRefuse: false });
+    expect(await rappel(ou)).not.toBeNull();
+  });
+
+  it('le module fait, le point de l epreuve mene a ses reponses corrigees ; tant qu elle attend, au rappel seul', async () => {
+    // Module 1 alone, as it opens: its exam is the point right before the module to come.
+    pub.p = null;
+    const auPointDAvant = async () => {
+      const { container } = await rendre(etat({ module: null }), ['carte-fictive-1']);
+      expect(container.querySelector('.fx-ligne-point a')).toBeNull();
+      fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowLeft' });
+      const mots = container.querySelector('.fx-ligne-point')!;
+      expect(mots.textContent).toContain(COPY['test.libelle']);
+      return [...mots.querySelectorAll('a')].map((l) => [l.getAttribute('href'), l.textContent]);
+    };
+    try {
+      expect(await auPointDAvant()).toEqual([[adresseEpreuve(M1), COPY['epreuve.corrigees']]]);
+      cleanup();
+      revientMock.mockResolvedValue({ module: M1, commencee: false });
+      expect(await auPointDAvant()).toEqual([]);
+    } finally {
+      pub.p = TOUS;
+    }
+  });
+
+  it('avant Commencer, rien n est lu', async () => {
+    await rappel(etat({ entreeVue: false }));
+    expect(revientMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('la porte de la pratique', () => {
+  const porte = () => screen.queryByRole('link', { name: 'La pratique' });
+  const faits = (module: ModuleId, sauf = '') => ({
+    [module]: {
+      soumis: new Set(
+        moduleParcours(module)
+          .etapes.map((e) => e.type)
+          .filter((t) => t !== sauf),
+      ),
+      videoValidee: true,
+    },
+  });
+  afterEach(() => actesMock.mockReturnValue({}));
+
+  it('le module 5 fait, elle mene a la pratique, sur l ecran de fin et sur un module en cours', async () => {
+    actesMock.mockReturnValue(faits(MODULE_PRATIQUE));
+    for (const ou of [etat({ module: null }), etat({ module: chaineOuverte()[0]!.id })]) {
+      await rendre(ou);
+      expect(porte()?.getAttribute('href')).toBe('/formation/pratique');
+      expect(screen.getAllByRole('heading', { level: 2, name: 'La pratique' })).toHaveLength(1);
+      cleanup();
+    }
+  });
+
+  it('une etape du module 5 manque, ou un autre module fait : aucune porte', async () => {
+    for (const actes of [
+      {},
+      faits(MODULE_PRATIQUE, 'compte-rendu'),
+      faits(chaineOuverte()[0]!.id),
+    ]) {
+      actesMock.mockReturnValue(actes);
+      await rendre(etat({ module: null }));
+      expect(porte()).toBeNull();
+      cleanup();
+    }
+  });
+});
+
 describe('tout est fait : Revoir tes modules', () => {
   it('le titre, la liste du parcours, chaque module franchi et jamais dit valide, aucun controle', async () => {
     const { container } = await rendre(etat({ module: null }));
@@ -2051,32 +2464,26 @@ describe('tout est fait : Revoir tes modules', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Le module\u00a05 est fait.',
     );
-    // The two arrows of « Ton parcours » only move the row of the seven modules, never an action to do ;
-    // they are named here, and nothing else may be a control.
-    expect(container.querySelectorAll('a, button:not(.fx-route-fleche), iframe').length).toBe(0);
-    expect(container.querySelectorAll('button.fx-route-fleche').length).toBe(2);
-    const stations = within(
-      screen.getByRole('heading', { name: COPY['rail.titre'] }).closest('section')!,
-    ).getAllByRole('listitem');
+    // Its links only move within the page, its buttons only open a sheet: nothing to do here.
+    expect(
+      container.querySelectorAll("a:not([href^='#']), button:not([popovertarget]), iframe").length,
+    ).toBe(0);
+    const stations = stationsDe(container);
     expect(stations).toHaveLength(7);
     for (const s of stations.slice(0, 5)) expect(s.textContent).toContain(COPY['rail.franchi']);
     expect(stations.some((s) => s.textContent!.includes(COPY['etat-module.valide']))).toBe(false);
     expect(Object.keys(COPY).filter((k) => k.startsWith('premier-pas.'))).toEqual([]);
   });
 
-  // Style A: this plate still showed the old image, a plate with no light (measured in the real app). It draws
-  // the very light of the module's poster, its bead at the end of the line: the module is done.
-  it('style A : la plaque dessine la lumiere de l affiche du module, sa perle au bout de la ligne, module fait', async () => {
+  it('la ligne : chaque etape du module faite, puis le module a venir, devant lui', async () => {
     const { container } = await rendre(etat({ module: null }));
-    const plaque = container.querySelector('.fx-heros .fx-plaque')!;
-    expect(plaque.querySelectorAll('img')).toHaveLength(0);
-    const toiles = plaque.querySelectorAll(':scope > canvas.fx-plaque-lumiere');
-    expect(toiles).toHaveLength(1);
-    expect(toiles[0]!.getAttribute('aria-hidden')).toBe('true');
     const total = moduleParcours(chaineOuverte().at(-1)!.id).etapes.length;
-    const r = JSON.parse(toiles[0]!.getAttribute('data-reglages')!) as { perle: number };
-    expect(r).toEqual({ ...LUMIERE_PLAQUE, perle: perleDesEtapes({ faites: total, total }) });
-    expect(r.perle).toBeGreaterThan(perleDesEtapes({ faites: total - 1, total }));
+    const ligne = screen.getByRole('slider');
+    expect([ligne.getAttribute('aria-valuenow'), ligne.getAttribute('aria-valuemax')]).toEqual([
+      String(total + 1),
+      String(total + 1),
+    ]);
+    expect(container.querySelector('[data-ligne-mot="chip"]')!.textContent).toBe('Module 6');
   });
 
   // The line of the module to come, pinned on THIS page too, read
@@ -2109,57 +2516,28 @@ describe('tout est fait : Revoir tes modules', () => {
 });
 
 describe('ecran d entree (L3-bis, visuel p8)', () => {
-  it('style A : le dessin vivant en haut, sa puce lue du parcours ; ni pile, ni plaque, ni relief sur l entree', async () => {
-    const { container } = await rendre(etat({ entreeVue: false }));
-    // Style A: the living light replaces the pile of plates and the relief of the sessions.
-    expect(container.querySelector('.fx-pile, .fx-plaque, .fx-relief-bloc')).toBeNull();
-    const scene = container.querySelector<HTMLElement>('.fx-entree > .fx-entree-scene')!;
-    expect(scene.querySelector('canvas.fx-lumiere.fx-entree-dessin')).not.toBeNull();
-    expect(scene.querySelectorAll('img')).toHaveLength(0);
-    // The chip says what the first module is, read from the path (visuel p9 §4): its number and its length.
-    expect(scene.querySelector('.fx-entree-puce')!.textContent).toBe(
-      [remplir(COPY['rail.module'], { n: 1 }), '19 min'].join(SEP),
-    );
-    // Title, line, ONE call, then the note: the paragraph comes after « Commencer » at every width.
-    const texte = container.querySelector('.fx-entree .fx-heros-texte')!;
-    expect([...texte.children].map((e) => e.className)).toEqual([
-      'fx-surtitre',
-      'fx-titre',
-      'fx-entree-promesse',
-      'fx-action',
-      'fx-chapo',
-    ]);
-    // « Chaque module, le même chemin » as a numbered list: 01, 02... beside each step, hidden (the <ol> says the order).
-    const noeuds = [...container.querySelectorAll('.fx-methode-noeud')];
-    expect(noeuds.length).toBeGreaterThan(2);
-    expect(noeuds.map((n) => n.querySelector('.fx-methode-numero')?.textContent)).toEqual(
-      noeuds.map((_, i) => String(i + 1).padStart(2, '0')),
-    );
-    for (const n of noeuds)
-      expect(n.querySelector('.fx-methode-numero')!.getAttribute('aria-hidden')).toBe('true');
-  });
-
   // The line no longer counts the open modules
   // in one key ; the promise, then the one of two sentences that says true, both states rendered: the five modules of
   // `TOUS`, then module 1 alone (`pub.p = null`, the single source).
   it('sous le titre, la ligne de ce que le membre sait faire au bout des modules ouverts (visuel p9)', async () => {
     await rendre(etat({ entreeVue: false }));
-    const ligne = screen.getByRole('heading', { level: 1 }).nextElementSibling!;
-    const n = chaineOuverte().length;
-    expect(ligne.textContent).toBe(
-      `${COPY['entree.promesse']} ${remplir(COPY['entree.modules.plusieurs'], { total: 7, n })}`,
+    expect(document.querySelector('.fx-ligne-vue:not([id]) .fx-ligne-dit')!.textContent).toBe(
+      COPY['entree.promesse'],
     );
+    // The order of the modules is under the path, where he sees them.
+    const ligne = parcoursDe().querySelector('.fx-ligne-dit')!;
+    const n = chaineOuverte().length;
+    expect(ligne.textContent).toBe(remplir(COPY['entree.modules.plusieurs'], { total: 7, n }));
     // A published module is « disponible », never
     // « ouvert » (the word of what the member can open, station by station) ; as strict, only the word changes.
     expect(ligne.textContent).toContain('les 5 premiers sont disponibles');
     expect(ligne.textContent).not.toMatch(/[{}]/);
+    cleanup();
     pub.p = null;
     try {
       const { container } = await rendre(etat({ entreeVue: false }));
-      const seul = within(container).getByRole('heading', { level: 1 }).nextElementSibling!;
-      expect(seul.textContent).toBe(
-        `${COPY['entree.promesse']} ${remplir(COPY['entree.modules.un'], { total: 7 })}`,
-      );
+      const seul = parcoursDe(container).querySelector('.fx-ligne-dit')!;
+      expect(seul.textContent).toBe(remplir(COPY['entree.modules.un'], { total: 7 }));
       expect(seul.textContent!.split(String.fromCharCode(0xa0)).join(' ')).toContain(
         '7 modules sont prévus : le premier est disponible',
       );
@@ -2174,14 +2552,14 @@ describe('ecran d entree (L3-bis, visuel p8)', () => {
   it('deux modules publies puis cinq, rien ne dit ouvert pres d une station Fermé ; module 1 seul, ses deux phrases exactes', async () => {
     const espaces = (t: string | null) => (t ?? '').split(String.fromCharCode(0xa0)).join(' ');
     const lignes = (c: HTMLElement) => [
-      espaces(within(c).getByRole('heading', { level: 1 }).nextElementSibling!.textContent),
-      espaces(c.querySelector('.fx-parcours-resume')!.textContent),
+      espaces(parcoursDe(c).querySelector('.fx-ligne-dit')!.textContent),
+      espaces(c.querySelector('#feuille-methode > div > .fx-ligne-source')!.textContent),
     ];
     try {
       for (const p of [new Set([...TOUS].slice(0, 2)), TOUS]) {
         pub.p = p;
         const { container } = await rendre(etat({ entreeVue: false }));
-        const fermes = [...container.querySelectorAll('.fx-route .fx-lu')].filter((e) =>
+        const fermes = [...container.querySelectorAll('.fx-ligne-station-corps > p')].filter((e) =>
           e.textContent!.startsWith('Fermé'),
         );
         expect(fermes).toHaveLength(p.size - 1);
@@ -2192,7 +2570,7 @@ describe('ecran d entree (L3-bis, visuel p8)', () => {
       pub.p = null;
       const { container } = await rendre(etat({ entreeVue: false }));
       expect(lignes(container)).toEqual([
-        `${COPY['entree.promesse']} 7 modules sont prévus : le premier est disponible, les autres arrivent un par un.`,
+        '7 modules sont prévus : le premier est disponible, les autres arrivent un par un.',
         '1 module disponible sur 7 · 19 min de vidéo',
       ]);
     } finally {
@@ -2200,13 +2578,13 @@ describe('ecran d entree (L3-bis, visuel p8)', () => {
     }
   });
 
-  it('la methode en schema : cinq noeuds dans l ordre, entre le bouton et le parcours, sa note vraie', async () => {
+  it('la methode en schema : cinq noeuds dans l ordre, derriere « Aller plus loin » du parcours, sa note vraie', async () => {
     await rendre(etat({ entreeVue: false }));
     const methode = screen
-      .getByRole('heading', { name: COPY['methode.titre'] })
+      .getByRole('heading', { name: COPY['methode.titre'], hidden: true })
       .closest('section')!;
     // Style A: each node carries its number (01 to 05, hidden from a reader, the list says the order), then its name.
-    const noeuds = within(methode).getAllByRole('listitem');
+    const noeuds = within(methode).getAllByRole('listitem', FERMEE);
     expect(
       noeuds.map((li) => [
         li.querySelector('.fx-methode-numero')?.textContent,
@@ -2226,49 +2604,43 @@ describe('ecran d entree (L3-bis, visuel p8)', () => {
     ]);
     const liste = remplir(COPY['liste.et'], { a: 4, b: 5 });
     expect(within(methode).getByText(remplir(COPY['methode.note'], { liste }), brut)).toBeTruthy();
-    const bouton = screen.getByRole('button', { name: COPY['entree.commencer'] });
-    const parcours = screen.getByRole('heading', { name: COPY['rail.titre'] }).closest('section')!;
-    expect(bouton.compareDocumentPosition(methode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      methode.compareDocumentPosition(parcours) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(methode.closest('[popover]')).toBe(feuille('feuille-methode'));
+    const plus = parcoursDe().querySelector('[popovertarget="feuille-methode"]')!;
+    expect(plus.textContent).toBe(COPY['scene.loin']);
+    // What the entry used to say under its button is there too, whole.
+    expect(feuille('feuille-methode').textContent).toContain(COPY['entree.texte']);
   });
 
-  it('le parcours : son resume, sept stations, la promesse, une case par etape, plus aucune barre', async () => {
+  it('le parcours : sept modules, la promesse, le compte de ses etapes, ce qui ouvre un module ferme ; plus aucune barre ni image', async () => {
     const { container } = await rendre(etat({ entreeVue: false }));
-    const parcours = screen.getByRole('heading', { name: COPY['rail.titre'] }).closest('section')!;
-    expect(
-      within(parcours).getByText(
-        // The open modules on seven, no longer the passed ones (« 0 sur 7 »).
-        remplir(COPY['rail.resume.plusieurs'], { ouverts: 5, total: 7, duree: '3 h 03' }),
-        brut,
-      ),
-    ).toBeTruthy();
-    const stations = within(parcours).getAllByRole('listitem');
+    const stations = stationsDe(container);
     expect(stations).toHaveLength(7);
-    expect(stations.filter((s) => s.getAttribute('aria-current') === 'step')).toHaveLength(1);
-    expect(stations[0]!.getAttribute('aria-current')).toBe('step');
+    expect(stations.filter((s) => s.getAttribute('aria-current') === 'step')).toEqual([
+      stations[0],
+    ]);
     expect(stations[0]!.textContent).toContain(COPY['rail.ici']);
     for (const [i, m] of chaineOuverte().entries())
       expect(stations[i]!.textContent).toContain(COPY[`module.${m.id}.promesse` as CleCopy]);
     expect(stations[2]!.textContent).toContain(COPY['rail.sans-video']);
     for (const i of [5, 6])
-      expect(stations[i]!.textContent).toContain(COPY['etat-ecran.module-a-venir.titre']);
-    const cases = stations.map((s) =>
-      [...s.querySelectorAll('[data-case]')].map((c) => c.getAttribute('data-case')),
-    );
-    expect(cases).toEqual([fermees(5), fermees(5), fermees(4), fermees(6), fermees(6), [], []]);
+      expect(stations[i]!.textContent).toContain(COPY['etat-ecran.module-a-venir.texte']);
+    // His own says how many steps are done, in words ; a closed one would only say « 0 ».
     const compte = remplir(COPY['module.etapes.compte'], { f: 0, t: 5 });
-    // The count is written beside its segments (SPEC-P9 §2), never only in a label for a screen reader.
-    expect(within(stations[0]!).getByText(compte, brut)).toBeTruthy();
-    // A closed module says so in words, beside its lock (A1-8): never an image filter alone.
+    expect(stations.map((s) => s.textContent!.includes(compte))).toEqual([
+      true,
+      ...Array.from({ length: 6 }, () => false),
+    ]);
     const ferme = remplir(COPY['rail.ferme'], { preuve: COPY['preuve.module-precedent-franchi'] });
     for (const i of [1, 2, 3, 4]) expect(stations[i]!.textContent).toContain(ferme);
-    for (const i of [1, 2, 3, 4, 5, 6])
-      expect([i, !!stations[i]!.querySelector('.fx-station-repere svg')]).toEqual([i, true]);
-    expect(stations[0]!.querySelector('.fx-station-repere svg')).toBeNull();
-    expect(container.querySelector('.fx-station-barre')).toBeNull();
-    expect(container.innerHTML).not.toContain('--fx-part');
+    // Each name carries its state for the line, which draws its point beside it.
+    expect(
+      [...container.querySelectorAll('summary')].map((s) => s.getAttribute('data-ligne-station')),
+    ).toEqual(stations.map((s) => s.getAttribute('data-etat')));
+    expect(parcoursDe(container).querySelectorAll('img, [data-case], .fx-tuile')).toHaveLength(0);
+    // The open modules on seven, and the length of their videos.
+    expect(feuille('feuille-methode').textContent).toContain(
+      remplir(COPY['rail.resume.plusieurs'], { ouverts: 5, total: 7, duree: '3 h 03' }),
+    );
   });
 
   // The sentence on who reads left the entry for the one-time screen « Avant de commencer », where it comes before any
@@ -2295,27 +2667,18 @@ describe('ecran d entree (L3-bis, visuel p8)', () => {
 });
 
 describe('images de la formation (visuel p8 §5, recherche W2)', () => {
-  it('sans couverture D26, aucune plaque servie : les vignettes en tuiles calmes, sans image ni fond CSS (REGLES l.536)', async () => {
-    const { container } = await rendre(etat({ entreeVue: false }));
-    // No pile on the entry any more (style A). The station of the member carries the living drawing in place of its
-    // tile ; the two modules to come draw nothing there (their vignette is hidden, so no image is fetched for it) ;
-    // the four modules later in the chain keep their calm tiles.
-    expect(container.querySelectorAll('.fx-pile')).toHaveLength(0);
-    const courant = ".fx-station[data-etat='courant'] .fx-station-vignette";
-    expect(container.querySelectorAll(`${courant} canvas.fx-station-lumiere`)).toHaveLength(1);
-    expect(container.querySelectorAll(`${courant} .fx-tuile`)).toHaveLength(0);
-    expect(container.querySelectorAll(".fx-station[data-etat='a-venir']")).toHaveLength(2);
-    expect(
-      container.querySelectorAll(".fx-station[data-etat='a-venir'] .fx-station-vignette .fx-tuile"),
-    ).toHaveLength(0);
-    expect(
-      container.querySelectorAll(
-        ".fx-station[data-etat='plus-tard'] .fx-station-vignette .fx-tuile",
-      ),
-    ).toHaveLength(4);
-    expect(container.querySelectorAll('.fx-station-vignette .fx-tuile')).toHaveLength(4);
-    expect(container.querySelectorAll('.fx-entree img, .fx-station-vignette img')).toHaveLength(0);
-    expect(container.querySelectorAll('.fx-station-vignette[style*="background"]')).toHaveLength(0);
+  it('aucune image, aucune tuile, aucun fond CSS sur l entree, le module et le parcours : la lumiere seule', async () => {
+    for (const ou of [
+      etat({ entreeVue: false }),
+      etat({ module: chaineOuverte()[0]!.id, etape: 'carte' }),
+      etat({ module: null }),
+    ]) {
+      const { container } = await rendre(ou);
+      expect(container.querySelectorAll('img, .fx-tuile, .fx-pile')).toHaveLength(0);
+      expect(container.querySelectorAll('[style*="background"]')).toHaveLength(0);
+      expect(container.querySelectorAll('canvas')).toHaveLength(1);
+      cleanup();
+    }
   });
 });
 
@@ -2326,33 +2689,22 @@ describe('images de la formation (visuel p8 §5, recherche W2)', () => {
 describe('schemas des modules (visuel p8 etape C)', () => {
   const titreSchema = (id: ModuleId) => COPY[`schema-module.${id}.titre` as CleCopy];
 
-  it('a l ecran du module, son schema en grand sous l affiche et la colonne des etapes, avec sa legende', async () => {
+  it('le schema du module, en grand, dans sa feuille, apres ses etapes, avec sa legende', async () => {
     for (const m of chaineOuverte()) {
-      await rendre(etat({ module: m.id, etape: m.etapes[0]!.type }));
-      const titre = screen.getByRole('heading', { level: 1 });
+      await rendre(etat({ module: m.id, etape: 'carte' }), ['carte-fictive-1']);
+      const f = within(feuille('feuille-module'));
       // The grid is HTML, a figure named by its visible title ; every other drawing, an image named by its title.
       const schema =
         m.id === 'independance-education'
-          ? screen.getByRole('figure', { name: titreSchema(m.id) })
-          : screen.getByRole('img', { name: titreSchema(m.id) });
+          ? f.getByRole('figure', { name: titreSchema(m.id), hidden: true })
+          : f.getByRole('img', { name: titreSchema(m.id), hidden: true });
       expect([m.id, schema.getAttribute('data-taille')]).toEqual([m.id, 'grand']);
       const figure = schema.closest('figure')!;
-      const ecran = titre.closest('section')!;
-      // A child of the screen, placed by its class (RP9-5), after the poster and after the column of the action and
-      // the steps: across the whole width under both on a wide screen (W2-A).
+      const etapes = feuille('feuille-module').querySelector('.fx-etapes')!;
       expect([
         m.id,
-        figure.parentElement === ecran,
-        figure.classList.contains('fx-schema'),
-      ]).toEqual([m.id, true, true]);
-      for (const avant of [
-        ecran.querySelector('.fx-affiche')!,
-        ecran.querySelector('.fx-module-cote')!,
-      ])
-        expect([
-          m.id,
-          !!(avant.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING),
-        ]).toEqual([m.id, true]);
+        !!(etapes.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ]).toEqual([m.id, true]);
       expect(figure.querySelector('figcaption')!.textContent).toBe(
         COPY[`schema-module.${m.id}.legende` as CleCopy],
       );
@@ -2363,17 +2715,19 @@ describe('schemas des modules (visuel p8 etape C)', () => {
     }
   });
 
-  it('pendant l auto-evaluation, la question libre et le test, le dessin du module quitte l ecran ; aux autres etapes il reste', async () => {
-    const sansDessin = ['auto-evaluation', 'question-libre', 'test-de-notion'];
+  it('pendant la video, l auto-evaluation, la question libre et le test, le dessin du module quitte l ecran ; aux autres etapes il reste', async () => {
+    const partout = ['auto-evaluation', 'question-libre', 'test-de-notion'];
+    // Module 3 is served without its video: every other module opens on that step.
+    const sansDessin = ['video', ...partout];
     for (const m of chaineOuverte()) {
       const types = m.etapes.map((e) => e.type);
-      expect([m.id, types]).toEqual([m.id, expect.arrayContaining(['carte', ...sansDessin])]);
+      expect([m.id, types]).toEqual([m.id, expect.arrayContaining(['carte', ...partout])]);
       for (const type of types) {
         const { container } = await rendre(etat({ module: m.id, etape: type }), [
           'carte-fictive-1',
         ]);
         // The screen of the module is there in every case: only its drawing goes, words and figure.
-        expect(container.querySelector('.fx-module')).not.toBeNull();
+        expect(container.querySelector('.fx-ligne-module')).not.toBeNull();
         const la = !sansDessin.includes(type);
         const dessin = container.querySelector('.fx-schema') !== null;
         expect([m.id, type, dessin]).toEqual([m.id, type, la]);
@@ -2384,36 +2738,17 @@ describe('schemas des modules (visuel p8 etape C)', () => {
     }
   });
 
-  it('un module sans dessin garde sa colonne ; l ecran fait de sa tete, son affiche et sa colonne', async () => {
+  it('un module sans dessin garde ses etapes dans sa feuille', async () => {
     const id: ModuleId = 'gestion-du-risque';
     const { container } = await rendre(etat({ module: id, etape: null }));
-    const ecran = container.querySelector('.fx-module')!;
-    expect(ecran.querySelector('.fx-schema')).toBeNull();
-    expect([...ecran.children].map((e) => e.classList[0])).toEqual([
-      'fx-module-tete',
-      'fx-affiche',
-      'fx-module-cote',
-    ]);
-  });
-
-  it('a l entree, aucune station ne porte de mini schema', async () => {
-    await rendre(etat({ entreeVue: false }));
-    const parcours = screen.getByRole('heading', { name: COPY['rail.titre'] }).closest('section')!;
-    const stations = within(parcours).getAllByRole('listitem');
-    expect(stations.map((s) => s.querySelectorAll('.fx-schema-dessin').length)).toEqual([
-      0, 0, 0, 0, 0, 0, 0,
-    ]);
-    expect(
-      within(parcours).queryByRole('img', { name: titreSchema('independance-education') }),
-    ).toBeNull();
+    expect(container.querySelector('.fx-schema')).toBeNull();
+    expect(feuille('feuille-module').querySelector('.fx-etapes')).not.toBeNull();
   });
 
   it('aucune station ne porte de schema, quelle que soit la courante, ni quand tout est fait', async () => {
     for (const m of chaineOuverte()) {
       const ou = etat({ module: m.id, etape: m.etapes[0]!.type });
-      const { container } = render(
-        <ParcoursVue stations={stationsDuParcours(ou)} resume={resumeParcours(ou)} />,
-      );
+      const { container } = render(<ParcoursVue stations={stationsDuParcours(ou)} />);
       expect([m.id, container.querySelectorAll('.fx-schema-dessin').length]).toEqual([m.id, 0]);
       cleanup();
     }
@@ -2428,29 +2763,36 @@ describe('le lecteur apres le premier appui', () => {
   it('module 5 : chaque partie reste joignable pendant la lecture, sans recharger', async () => {
     const id: ModuleId = 'analyse-technique-et-gestion';
     const { container } = await rendre(etat({ module: id, etape: 'video' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: remplir(COPY['lecteur.regarder-partie'], { i: 1 }) }),
-    );
+    fireEvent.click(boutonDeLaColonne(remplir(COPY['lecteur.regarder-partie'], { i: 1 })));
     expect(new URL(src(container)!).pathname).toBe(`/video/${principales(id)[0]}`);
-    fireEvent.click(
-      screen.getByRole('button', { name: remplir(COPY['lecteur.regarder-partie'], { i: 2 }) }),
-    );
+    fireEvent.click(boutonDeLaColonne(remplir(COPY['lecteur.regarder-partie'], { i: 2 })));
     expect(new URL(src(container)!).pathname).toBe(`/video/${principales(id)[1]}`);
     expect(container.querySelector('iframe')!.getAttribute('title')).toBe(
       remplir(COPY['lecteur.titre-partie'], { n: 5, i: 2, t: 2 }),
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: remplir(COPY['lecteur.regarder-partie'], { i: 1 }) }),
-    );
+    fireEvent.click(boutonDeLaColonne(remplir(COPY['lecteur.regarder-partie'], { i: 1 })));
     expect(new URL(src(container)!).pathname).toBe(`/video/${principales(id)[0]}`);
   });
 
-  it('aucun controle mort, a aucun instant : apres chaque appui, chaque bouton present change la video', async () => {
+  it('aucun controle mort, a aucun instant : apres chaque appui, chaque bouton present change la video ou son propre etat', async () => {
+    // What he can reach: the room while it stands (the page behind is hidden), the page otherwise.
+    const ecran = (c: HTMLElement) => c.querySelector<HTMLElement>('.fx-av') ?? c;
+    // The video on screen, and what each button says of itself (pressed, open): the subtitles change the second.
+    const vueDe = (c: HTMLElement) => [
+      src(c),
+      ecran(c).dataset['vue'],
+      ...[...ecran(c).querySelectorAll('button:not([popovertarget])')].map((b) =>
+        [b.getAttribute('aria-pressed'), b.getAttribute('aria-expanded')].join(),
+      ),
+    ];
     for (const m of chaineOuverte()) {
       const ou = etat({ module: m.id, etape: m.etapes[0]!.type });
       const rejouer = async (chemin: readonly number[]) => {
+        // His choice of subtitles is kept on the device: each replay starts on a new one.
+        window.localStorage.clear();
         const { container } = await rendre(ou);
-        for (const i of chemin) fireEvent.click(container.querySelectorAll('button')[i]!);
+        for (const i of chemin)
+          fireEvent.click(ecran(container).querySelectorAll('button:not([popovertarget])')[i]!);
         return container;
       };
       let chemins: number[][] = [[]];
@@ -2458,12 +2800,13 @@ describe('le lecteur apres le premier appui', () => {
         const suivants: number[][] = [];
         for (const chemin of chemins) {
           const avant = await rejouer(chemin);
-          const n = avant.querySelectorAll('button').length;
-          const vue = src(avant);
+          const n = ecran(avant).querySelectorAll('button:not([popovertarget])').length;
+          const vue = JSON.stringify(vueDe(avant));
           cleanup();
           for (let i = 0; i < n; i++) {
             const apres = await rejouer([...chemin, i]);
-            expect([m.id, chemin, i, src(apres) !== vue]).toEqual([m.id, chemin, i, true]);
+            const change = JSON.stringify(vueDe(apres)) !== vue;
+            expect([m.id, chemin, i, change]).toEqual([m.id, chemin, i, true]);
             cleanup();
             suivants.push([...chemin, i]);
           }
@@ -2475,18 +2818,42 @@ describe('le lecteur apres le premier appui', () => {
 });
 
 describe('le dessin de l entree est un decor (passe des pages, etape D ; style A)', () => {
-  it('cache aux lecteurs d ecran avec sa puce, rien a atteindre ; le surtitre et le titre hors de lui', async () => {
+  it('la toile est cachee aux lecteurs d ecran, rien a y atteindre, aucun nom dessus avant ses etapes ; le titre hors d elle', async () => {
     const { container } = await rendre(etat({ entreeVue: false }));
-    const pile = container.querySelector('.fx-entree-scene')!;
-    expect(pile.getAttribute('aria-hidden')).toBe('true');
-    // The chip is said again under « Ton parcours »: inside the hidden scene, it is never read twice.
-    expect(pile.querySelector('.fx-entree-puce')).not.toBeNull();
-    expect(pile.querySelector('img')).toBeNull();
-    expect(pile.querySelector('a, button, [tabindex]')).toBeNull();
     const titre = screen.getByRole('heading', { level: 1 });
     expect(titre.id).toBe('entree-titre');
-    expect(pile.contains(titre)).toBe(false);
-    expect(pile.contains(container.querySelector('.fx-entree .fx-surtitre'))).toBe(false);
+    expect(container.querySelector('.fx-ligne-noms')).toBeNull();
+    for (const s of ['.fx-ligne-toile', '.fx-ligne-voile']) {
+      const decor = container.querySelector(s)!;
+      expect([s, decor.getAttribute('aria-hidden')]).toEqual([s, 'true']);
+      expect([s, decor.querySelector('a, button, [tabindex]'), decor.contains(titre)]).toEqual([
+        s,
+        null,
+        false,
+      ]);
+    }
+    // No stop before he has begun: nothing to slide on, no slider that would say so.
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  it('« Ton parcours » s ouvre par son adresse et rend la main au titre ; chaque vue nomme sa cible', async () => {
+    for (const [ou, retour] of [
+      [etat({ entreeVue: false }), 'entree-titre'],
+      [etat({ module: chaineOuverte()[0]!.id, etape: 'carte' }), 'module-en-cours-titre'],
+      [etat({ module: null }), 'module-en-cours-titre'],
+    ] as const) {
+      const { container } = await rendre(ou);
+      const vue = parcoursDe(container);
+      expect(vue.getAttribute('tabindex')).toBe('-1');
+      expect(vue.getAttribute('aria-labelledby')).toBe('parcours-titre');
+      const retours = [...vue.querySelectorAll("a[href^='#']")].map((a) => a.getAttribute('href'));
+      expect(new Set(retours)).toEqual(new Set([`#${retour}`]));
+      expect(container.querySelector(`#${retour}`)!.getAttribute('tabindex')).toBe('-1');
+      expect(
+        container.querySelectorAll('.fx-ligne-vue:not([id]) a[href="#ton-parcours"]').length,
+      ).toBeGreaterThan(0);
+      cleanup();
+    }
   });
 });
 
@@ -2498,7 +2865,7 @@ describe('le chemin de l ecran du module vers ses cartes', () => {
   const liensDesEtapes = () =>
     [
       ...screen
-        .getByRole('heading', { name: COPY['formation.etapes'] })
+        .getByRole('heading', { name: COPY['formation.etapes'], hidden: true })
         .closest('section')!
         .querySelectorAll('a'),
     ].map((a) => ({
@@ -2537,7 +2904,8 @@ describe('le chemin de l ecran du module vers ses cartes', () => {
     await rendre(etat({ module: id, etape: 'video' }), NOMS);
     expect(liensDesEtapes()).toEqual([]);
     // L4C-3: at the opening (the video step open) the cards are read once, for the opening they carry, never for a link.
-    expect([cartesMock.mock.calls.length, ouvertureMock.mock.calls.length]).toEqual([1, 1]);
+    // What the module teaches is worked out from those same cards, for its sheet: no read more.
+    expect(cartesMock).toHaveBeenCalledTimes(1);
   });
 
   it('ouverte, toutes ses cartes franchies : la premiere, jamais une etape ouverte sans chemin', async () => {
@@ -2552,7 +2920,9 @@ describe('le chemin de l ecran du module vers ses cartes', () => {
     cartesMock.mockRejectedValue(new Error('refus fictif'));
     render(await FormationPage());
     expect(liensDesEtapes()).toEqual([]);
-    expect(screen.getByRole('heading', { name: COPY['formation.etapes'] })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: COPY['formation.etapes'], hidden: true }),
+    ).toBeTruthy();
   });
 });
 
@@ -2573,7 +2943,11 @@ describe('le retour sur sa phrase en tete du module 2, donnees fictives', () => 
     expect(within(action as HTMLElement).getByText(PHRASE)).toBeTruthy();
     expect(screen.queryByRole('button', { name: COPY['lecteur.regarder'] })).toBeNull();
     expect(screen.queryByRole('button', { name: COPY['lecteur.revoir'] })).toBeNull();
-    expect(ouvertureMock).not.toHaveBeenCalled();
+    // His sentence is the title of the screen: the name of the module gives way, the promise and its links wait.
+    expect(container.querySelector('.fx-ligne-point')).toBeNull();
+    // His before-test comes after this return: the drawing of the module waits for both.
+    expect(container.querySelector('.fx-schema')).toBeNull();
+    expect(avantMock).not.toHaveBeenCalled();
     expect(questionsMock).not.toHaveBeenCalled();
   });
 
@@ -2581,30 +2955,13 @@ describe('le retour sur sa phrase en tete du module 2, donnees fictives', () => 
     await rendre(etat({ module: id, etape: 'video' }));
     expect(phraseMock).not.toHaveBeenCalled();
     expect(screen.queryByText(COPY['seance.titre'])).toBeNull();
-    expect(screen.getByRole('button', { name: COPY['lecteur.regarder'] })).toBeTruthy();
+    expect(boutonDeLaColonne()).toBeTruthy();
   });
 
   it('sa phrase illisible : la page tombe par sa barriere, jamais un module sans controle', async () => {
     phraseMock.mockRejectedValue(new Error('base fictive'));
     ouMock.mockReturnValue(etat({ module: id, seance: true }));
     await expect(FormationPage()).rejects.toThrow('formation.page');
-  });
-});
-
-describe('le module 1 seul : l entree dans l etat reel', () => {
-  afterEach(() => {
-    cleanup();
-    vi.clearAllMocks();
-    pub.p = TOUS;
-  });
-
-  it('le module 1 seul publie : la puce du dessin dit le module 1 et sa duree, aucune pile', async () => {
-    pub.p = null;
-    const { container } = await rendre(etat({ entreeVue: false }));
-    expect(container.querySelector('.fx-pile')).toBeNull();
-    expect(container.querySelector('.fx-entree-scene .fx-entree-puce')!.textContent).toBe(
-      [remplir(COPY['rail.module'], { n: 1 }), '19 min'].join(SEP),
-    );
   });
 });
 
@@ -2715,5 +3072,216 @@ describe('l heure d affichage des reponses ecrites, signee par la page a son ren
     const jeton = jetonRecu(entree);
     expect(heure(jeton, CIBLES.ecrit(cleSeance(M2), MOMENT_SEANCE))).toBe(T1.getTime());
     expect(heure(jeton, CIBLES.ecrit(cleSeance(M2), 'avant'))).toBeNull();
+  });
+});
+
+describe('le retour apres une absence, reglage eteint puis allume', () => {
+  const M = 'independance-education' as const;
+  const CARTES = ['pour-l-argent-tu-vas-perdre', 'ou-tu-en-es-reellement'];
+  const revient = (o: Partial<OuEnEst> = {}) =>
+    etat({ module: M, etape: 'carte', carte: CARTES[1]!, retour: true, ...o });
+  const DUE = {
+    notionId: `${M}.notion-fictive`,
+    itemId: 'q-retour',
+    genre: 'lecture',
+    memeQuestion: false,
+    dejaPosee: false,
+    module: M,
+    lieu: null,
+    motif: null,
+    motifEnonce: null,
+    lueLe: new Date('2026-01-02T12:00:00Z'),
+    melange: { graine: 1, essai: 0 },
+    item: {
+      id: 'q-retour',
+      notionId: `${M}.notion-fictive`,
+      enonce: 'Enonce fictif du retour',
+      options: ['Option fictive 0', 'Option fictive 1', 'Option fictive 2'],
+      reponse: 1,
+      explication: 'EXPLICATION-FICTIVE',
+      ancre: null,
+    },
+  };
+  const tete = () => document.querySelector<HTMLElement>('.fx-ligne-vue[data-retour]');
+  const pleins = () =>
+    [...document.querySelectorAll('.fx-btn')].filter((b) => !b.classList.contains('fx-btn-calme'));
+  beforeEach(() => {
+    revisionsMock.mockReset();
+    revisionsMock.mockResolvedValue([]);
+    actesMock.mockReturnValue({ [M]: { soumis: new Set(['video']), videoValidee: true } });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    actesMock.mockReturnValue({});
+    cleanup();
+  });
+
+  it('eteint : l accueil d aujourd hui, rien de lu en plus', async () => {
+    revisionsMock.mockResolvedValue([DUE]);
+    await rendre(revient(), CARTES);
+    expect(tete()).toBeNull();
+    expect(revisionsMock).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-bloc-a-revoir]')).toBeTruthy();
+  });
+
+  it('allume, une question due : sa carte, UNE question, puis « Reprends ici », avant le reste de la page', async () => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    revisionsMock.mockResolvedValue([DUE, { ...DUE, itemId: 'q-autre' }]);
+    await rendre(revient(), CARTES);
+    const bloc = tete()!;
+    const phrase = within(bloc).getByRole('heading', { level: 2 });
+    expect(phrase.textContent).toBe(
+      RETOUR['retour.carte'].replace('{nom}', () => COPY[`carte.titre.${CARTES[1]}` as CleCopy]),
+    );
+    // The question takes a screen: the row says it waits, « Revoir » opens it, whole, in its sheet.
+    const f = feuille('feuille-revoir');
+    expect(f.querySelectorAll('form')).toHaveLength(1);
+    expect(f.textContent).toContain('Enonce fictif du retour');
+    expect(bloc.innerHTML).not.toContain('EXPLICATION-FICTIVE');
+    const ouvre = bloc.querySelector('[popovertarget="feuille-revoir"]')!;
+    expect(ouvre.textContent).toBe(COPY['revoir.bouton']);
+    expect(ouvre.closest('.fx-revoir')!.textContent).toContain(COPY['revoir.attend']);
+    const lien = within(bloc).getByRole('link', { name: /^Reprends ici/ });
+    expect(lien.textContent).toBe(RETOUR['retour.bouton']);
+    expect(lien.getAttribute('href')).toBe(`/formation/${M}/${CARTES[1]}`);
+    // In this order: his module, his card, the question, the gesture.
+    const h1 = screen.getByRole('heading', { level: 1 });
+    for (const [a, b] of [
+      [h1, phrase],
+      [phrase, ouvre],
+      [ouvre, lien],
+    ] as const)
+      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // One of the two of the day: read once, for the last card he finished, and never offered twice on the screen.
+    expect(revisionsMock.mock.calls.map((c) => c.slice(2))).toEqual([[true]]);
+    expect(document.querySelector('[data-bloc-a-revoir]')).toBeNull();
+    // One filled button on the screen, his way back ; « Continuer » says the same address and gives way.
+    expect(pleins()).toEqual([lien]);
+    // The focus goes to his card, never past it to the title of the module.
+    expect(document.activeElement).toBe(phrase);
+  });
+
+  it('allume, rien de du : sa carte et « Reprends ici », et le bloc « A revoir » garde sa place', async () => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    await rendre(revient(), CARTES);
+    expect(tete()!.querySelector('form')).toBeNull();
+    expect(feuille('feuille-revoir')).toBeNull();
+    expect(within(tete()!).getByRole('link', { name: /^Reprends ici/ })).toBeTruthy();
+    expect(document.querySelector('[data-bloc-a-revoir]')).toBeTruthy();
+  });
+
+  it('allume : jamais un compte de jours ni un reproche dans ce que l app dit elle-meme', async () => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    await rendre(revient(), CARTES);
+    const dit = `${tete()!.querySelector('.fx-ligne-tete')!.textContent} ${gestes(document).textContent}`;
+    expect(dit).not.toMatch(/[0-9]|jour|semaine|absen|s[ée]rie|perdu|retard/i);
+  });
+
+  it('allume : une lecture en panne laisse sa carte et son geste, la panne est rapportee', async () => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    revisionsMock.mockRejectedValue(new Error('panne fictive'));
+    await rendre(revient(), CARTES);
+    expect(tete()!.querySelector('form')).toBeNull();
+    expect(within(tete()!).getByRole('link', { name: /^Reprends ici/ })).toBeTruthy();
+    expect(reportError).toHaveBeenCalledWith('formation.retour', expect.anything());
+  });
+
+  it('allume, revisions arretees : sa carte seule, aucune revision lue', async () => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    choixMock.mockResolvedValueOnce({ revisionsArretees: true, suiviRefuse: false });
+    await rendre(revient(), CARTES);
+    expect(tete()).toBeTruthy();
+    expect(revisionsMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['present il y a moins de sept jours', revient({ retour: false })],
+    ['tout est fini', etat({ module: null, retour: true })],
+    ['pas encore commence', etat({ entreeVue: false, retour: true })],
+    ['son retour sur sa phrase est du', revient({ etape: null, carte: null, seance: true })],
+  ])('allume, %s : rien', async (_, ou) => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    revisionsMock.mockResolvedValue([DUE]);
+    // His return is due, and he never wrote the sentence it is about: a stored one is a text, its absence is null.
+    phraseMock.mockResolvedValue(null);
+    await rendre(ou, CARTES);
+    expect(tete()).toBeNull();
+  });
+
+  it('allume, premier passage au module suivant, rien de fait dedans : pas un retour', async () => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    actesMock.mockReturnValue({
+      [M]: { soumis: new Set(['video', 'carte', 'test-de-notion']), videoValidee: true },
+      'parametres-tradingview': { soumis: new Set(), videoValidee: false, seanceRangee: true },
+    });
+    await rendre(etat({ module: 'parametres-tradingview', etape: 'video', retour: true }));
+    expect(tete()).toBeNull();
+  });
+});
+
+describe('les videos a venir, dans « Ton parcours »', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  const stations = () => stationsDe();
+
+  it('eteint : aucune ligne neuve, le module sans video garde sa phrase', async () => {
+    await rendre(etat({ entreeVue: false }));
+    expect(stations()).toHaveLength(7);
+    expect(document.querySelectorAll('.fx-ligne-station-a-venir')).toHaveLength(0);
+    expect(parcoursDe().querySelector('.fx-ligne-source')).toBeNull();
+    expect(stations()[2]!.textContent).toContain(COPY['rail.sans-video']);
+  });
+
+  it('dans un module : sa ligne est dans son parcours, une seule fois sur la page', async () => {
+    const ligne = A_VENIR['independance-education'];
+    const dedans = etat({ module: 'independance-education', etape: 'video' });
+    await rendre(dedans);
+    expect(document.body.textContent).not.toContain(ligne);
+    cleanup();
+    vi.stubEnv('PEDAGOGIE_VIDEOS_A_VENIR', 'oui');
+    await rendre(dedans);
+    expect(stations()[0]!.textContent).toContain(ligne);
+    expect(document.body.textContent!.split(ligne)).toHaveLength(2);
+  });
+
+  it('allume : une ligne par module, a la place de la phrase du module sans video', async () => {
+    vi.stubEnv('PEDAGOGIE_VIDEOS_A_VENIR', 'oui');
+    for (const ou of [etat({ entreeVue: false }), etat({ module: null })]) {
+      await rendre(ou);
+      const lignes = stations().map((s) =>
+        [...s.querySelectorAll('.fx-ligne-station-a-venir')].map((l) => l.textContent),
+      );
+      expect(lignes).toEqual(ORDRE.map((id) => [A_VENIR[id]]));
+      expect(document.body.textContent).not.toContain(COPY['rail.sans-video']);
+      // A module to come still says it is, and « À venir » once only.
+      expect(stations()[6]!.textContent).toContain(COPY['etat-ecran.module-a-venir.texte']);
+      expect(stations()[6]!.textContent!.split('venir')).toHaveLength(2);
+      // The line of the home itself: accepted word for word.
+      expect(parcoursDe().querySelector('.fx-ligne-source')!.textContent).toBe(
+        "À venir\u00a0: pourquoi le graphique d'abord, l'économie après.",
+      );
+      cleanup();
+    }
+  });
+});
+
+describe('sa phrase restee dans l onglet', () => {
+  it('l accueil la dit, au-dessus de son geste, et ramene a la carte', async () => {
+    const m = chaineOuverte()[0]!;
+    const { nomDesBrouillons } = await import('@/lib/pedagogie/empreinte');
+    const cle = `fx-carte-brouillon:${nomDesBrouillons('u-fictif')}:module.question`;
+    const adresse = '/formation/module-fictif/carte-fictive';
+    const lien = (c: HTMLElement) =>
+      c.querySelector(`main > .fx-eliott-accueil > a[href="${adresse}"]`);
+    const sans = await rendre(etat({ module: m.id, etape: m.etapes[0]!.type }));
+    expect(lien(sans.container)).toBeNull();
+    cleanup();
+    window.sessionStorage.setItem(cle, 'Une phrase inventee.');
+    window.sessionStorage.setItem(`${cle}:attente`, adresse);
+    const { container } = await rendre(etat({ module: m.id, etape: m.etapes[0]!.type }));
+    window.sessionStorage.clear();
+    expect(lien(container)!.textContent).toContain(COPY['scene.phrase.depuis']);
+    expect(container.textContent).not.toContain('Une phrase inventee.');
   });
 });

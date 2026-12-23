@@ -7,6 +7,7 @@ import { useFormStatus } from 'react-dom';
 
 import { themeVu } from '@/components/pedagogie/image-du-theme';
 import { armerFilet } from '@/components/pedagogie/filet-ecran';
+import { pagePerimee, RechargerLaPage } from '@/components/pedagogie/page-perimee';
 import { attendreLEcran } from '@/components/pedagogie/reprise-morceau';
 
 import { commencerFormationAction } from '@/app/(pedagogie)/formation/actions';
@@ -73,7 +74,7 @@ type Garde = { fin: (() => void) | null; filet: (() => void) | undefined };
  */
 export function EntreeCommencer({ cle }: { cle: string }) {
   const router = useRouter();
-  const [echec, setEchec] = useState(false);
+  const [echec, setEchec] = useState<'aucun' | 'perdu' | 'perime'>('aucun');
   const envoi = useRef<EvenementEntree | null>(null);
   const decodage = useRef<Promise<void> | null>(null);
   const occupe = useRef(false);
@@ -99,7 +100,8 @@ export function EntreeCommencer({ cle }: { cle: string }) {
     occupe.current = true;
     // While it waits, a lost file of the build is one this screen awaits (reprise-morceau.tsx).
     garde.current.fin ??= attendreLEcran();
-    setEchec(false);
+    setEchec('aucun');
+    let perime = false;
     envoi.current ??= {
       kind: 'unite_deverrouillee',
       eventKey: crypto.randomUUID(),
@@ -111,7 +113,10 @@ export function EntreeCommencer({ cle }: { cle: string }) {
     await auPlus((decodage.current ??= decoderLaPlaque()), ATTENTE_DECODAGE_MS);
     const reussi = await commencerFormationAction({ evenement: envoi.current }).then(
       (r) => r.ok,
-      () => false,
+      (err: unknown) => {
+        perime = pagePerimee(err);
+        return false;
+      },
     );
     // After a success the page leaves the entry: the button stays refused until then.
     if (reussi) {
@@ -125,7 +130,7 @@ export function EntreeCommencer({ cle }: { cle: string }) {
     }
     garde.current.fin?.();
     garde.current.fin = null;
-    setEchec(true);
+    setEchec(perime ? 'perime' : 'perdu');
     occupe.current = false;
   };
   // A function action is inert before hydration (React renders it as a
@@ -139,8 +144,11 @@ export function EntreeCommencer({ cle }: { cle: string }) {
         }}
       />
       <p role="status" className="fx-statut">
-        {echec ? COPY['entree.echec'] : null}
+        {echec === 'aucun'
+          ? null
+          : COPY[echec === 'perime' ? 'carte.erreur.invalide' : 'entree.echec']}
       </p>
+      {echec === 'perime' ? <RechargerLaPage /> : null}
     </form>
   );
 }

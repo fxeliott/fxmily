@@ -55,7 +55,7 @@ export function Schema({ id, lignes, videoId, onRevoir }: SchemaProps) {
     <SurfaceSchema
       id={id}
       className="fx-terrain"
-      consigne={T['schema.tenue.consigne']}
+      consigne={T['schema.tenue.consigne-point']}
       onRejouer={permis ? () => setTour((t) => t + 1) : undefined}
     >
       <Tenue

@@ -21,6 +21,7 @@ import { rangerGains } from '@/lib/pedagogie/maitrises-ecriture';
 import { noterDeroules } from '@/lib/pedagogie/noter-deroule';
 import type { ModuleId } from '@/lib/pedagogie/parcours';
 import { rapporterErreur } from '@/lib/pedagogie/rapport-erreur';
+import { revisionDuRetour } from '@/lib/pedagogie/retour';
 import { PREFIXE_REVISION } from '@/lib/pedagogie/revisions';
 import { lireRevisionsDues, questionsDesRevisions } from '@/lib/pedagogie/revisions-lecture';
 import { lienVideo } from '@/lib/pedagogie/vue-parcours';
@@ -154,7 +155,11 @@ export async function tenterRevisionAction(input: unknown): Promise<ResultatRevi
         ? { ok: true, correction: await corrigee(userId, q.module, q.item, deja.reussie) }
         : INCONNU;
     }
-    const due = (await lireRevisionsDues(userId, new Date())).find((d) => d.itemId === itemId);
+    const maintenant = new Date();
+    // The question of a return may wait behind the two of the list: due by the same rule, within the same two a day.
+    const due =
+      (await lireRevisionsDues(userId, maintenant)).find((d) => d.itemId === itemId) ??
+      [await revisionDuRetour(userId, maintenant)].find((d) => d?.itemId === itemId);
     if (!due) return (await imagePerdue(itemId)) ? INVALIDE : INCONNU;
     const item = due.item;
     const ecrit = nommees(item, choix);

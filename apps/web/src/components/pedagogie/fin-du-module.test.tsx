@@ -3,8 +3,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AideGardee } from './aide-de-crise';
+import { BrouillonsDuMembre } from './brouillon-onglet';
+import { aideALEcran } from './filet-ecran';
 import { COPY } from '@/lib/pedagogie/copy';
 import { DerouleChoixSchema } from '@/lib/pedagogie/deroule';
 import type { Miroir } from '@/lib/pedagogie/fin-du-module';
@@ -45,7 +49,12 @@ const choisir = (option: string) => {
   const pastille = radio.closest('fieldset')?.querySelector('input[value="plutot"]');
   if (pastille) fireEvent.click(pastille);
 };
-const valider = () => fireEvent.click(screen.getByRole('button', { name: COPY['test.valider'] }));
+/** From a question, all his answers first: the one screen the test is sent from. */
+const valider = () => {
+  const toutes = document.querySelector('button.fx-scene-ou');
+  if (toutes) fireEvent.click(toutes);
+  fireEvent.click(screen.getByRole('button', { name: COPY['test.valider'] }));
+};
 const envoi = (n: number) =>
   testMock.mock.calls[n]![0] as {
     completion: { eventKey: string; unitKey: string; kind: string };
@@ -53,7 +62,10 @@ const envoi = (n: number) =>
     reponses: { attemptKey: string; itemId: string; choix: number; deroule?: unknown }[];
   };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.sessionStorage.clear();
+});
 afterEach(cleanup);
 
 describe('L4C-5, the notion test: every served item, nothing of an answer before the attempt', () => {
@@ -196,7 +208,7 @@ describe('L4C-5, the notion test: every served item, nothing of an answer before
     expect(refreshMock).not.toHaveBeenCalled();
   });
 
-  it('a test opened hidden (a background tab): each item counts one exit from the display', async () => {
+  it('a test opened hidden (a background tab): the item on screen counts one exit, the one shown later counts none', async () => {
     let visibilite: DocumentVisibilityState = 'hidden';
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
@@ -211,9 +223,13 @@ describe('L4C-5, the notion test: every served item, nothing of an answer before
       choisir('Option C');
       valider();
       await waitFor(() => expect(testMock).toHaveBeenCalledTimes(1));
-      // Hidden at the display, visible later: one exit each, although no event said « hidden ».
+      // One question a screen: each measure is born when its question shows. Hidden at the display, visible later: one
+      // exit for the first, although no event said « hidden » ; the second came once he was there.
       expect(envoi(0).reponses).toHaveLength(ITEMS.length);
-      for (const r of envoi(0).reponses) expect(r.deroule).toMatchObject({ sorties: 1 });
+      expect(envoi(0).reponses.map((r) => r.deroule)).toEqual([
+        expect.objectContaining({ sorties: 1 }),
+        expect.objectContaining({ sorties: 0 }),
+      ]);
     } finally {
       Reflect.deleteProperty(document, 'visibilityState');
     }
@@ -237,6 +253,114 @@ describe('L4C-5, the notion test: every served item, nothing of an answer before
     expect(DerouleChoixSchema.safeParse(un).success).toBe(true);
     expect(DerouleChoixSchema.safeParse(deux).success).toBe(true);
     await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('le test survit a un rechargement de la page', () => {
+  const MEMBRE = 'membre-fictif';
+  const ecran = (p: Partial<Parameters<typeof TestDeNotion>[0]> = {}) =>
+    render(<TestDeNotion items={ITEMS} cleEtape={CLE} membre={MEMBRE} {...p} />);
+  const cochees = () =>
+    screen
+      .getAllByRole('radio')
+      .filter((r) => (r as HTMLInputElement).checked)
+      .map((r) => r.closest('label')!.textContent);
+  const PLUTOT = COPY['certitude.plutot'];
+
+  it('ses choix, ses certitudes et ses cles reviennent, et l ecran le dit ; l envoi repris est le meme envoi', async () => {
+    testMock.mockRejectedValueOnce(new Error('reseau fictif'));
+    ecran();
+    expect(screen.getByRole('status').textContent).toBe('');
+    choisir('Option B');
+    choisir('Option E');
+    valider();
+    await waitFor(() => expect(testMock).toHaveBeenCalledTimes(1));
+    cleanup();
+    ecran();
+    expect(cochees()).toEqual(['Option B', PLUTOT, 'Option E', PLUTOT]);
+    expect(screen.getByRole('status').textContent).toBe(COPY['carte.question.brouillon']);
+    testMock.mockResolvedValue({ ok: true, resultats: [] });
+    valider();
+    await waitFor(() => expect(testMock).toHaveBeenCalledTimes(2));
+    const cles = (n: number) => ({
+      serie: envoi(n).seriesId,
+      fin: envoi(n).completion,
+      tentatives: envoi(n).reponses.map((r) => [r.itemId, r.choix, r.attemptKey]),
+    });
+    expect(cles(1)).toEqual(cles(0));
+  });
+
+  it('repris puis envoye sans rien retoucher : range, ses reponses restent cochees sous ses yeux', async () => {
+    testMock.mockResolvedValue({ ok: true, resultats: [] });
+    ecran();
+    choisir('Option B');
+    choisir('Option E');
+    cleanup();
+    ecran();
+    valider();
+    await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+    expect(screen.getByRole('status').textContent).toBe(COPY['test.envoye']);
+    expect(cochees()).toEqual(['Option B', PLUTOT, 'Option E', PLUTOT]);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('un rechargement au milieu : ce qui manque se complete, le reste est garde', async () => {
+    testMock.mockResolvedValue({ ok: true, resultats: [] });
+    ecran();
+    choisir('Option B');
+    cleanup();
+    ecran();
+    choisir('Option C');
+    valider();
+    await waitFor(() => expect(testMock).toHaveBeenCalledTimes(1));
+    expect(envoi(0).reponses.map((r) => [r.itemId, r.choix])).toEqual([
+      ['t-fictif-1', 1],
+      ['t-fictif-2', 0],
+    ]);
+  });
+
+  it('enregistre : l onglet ne garde plus rien', async () => {
+    testMock.mockResolvedValue({ ok: true, resultats: [] });
+    ecran();
+    choisir('Option A');
+    choisir('Option D');
+    expect(window.sessionStorage.length).toBe(1);
+    valider();
+    await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it.each([
+    ['une question remplacee', { items: [ITEMS[0]!, { ...ITEMS[1]!, id: 't-fictif-9' }] }],
+    [
+      'une option reecrite',
+      { items: [ITEMS[0]!, { ...ITEMS[1]!, options: ['Option C', 'Option neuve', 'Option E'] }] },
+    ],
+  ])('%s : le brouillon d avant est oublie', (_, p) => {
+    ecran();
+    choisir('Option A');
+    cleanup();
+    ecran(p);
+    expect(cochees()).toEqual([]);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('un autre membre, un autre module, un texte illisible : jamais ses choix', () => {
+    ecran();
+    choisir('Option A');
+    for (const p of [{ membre: 'autre-membre' }, { cleEtape: 'autre-module.test-de-notion' }]) {
+      cleanup();
+      ecran(p);
+      expect(cochees()).toEqual([]);
+    }
+    cleanup();
+    const cle = window.sessionStorage.key(0)!;
+    for (const illisible of ['{', 'null', '{"serie":"x"}']) {
+      window.sessionStorage.setItem(cle, illisible);
+      ecran();
+      expect(cochees()).toEqual([]);
+      cleanup();
+    }
   });
 });
 
@@ -389,10 +513,20 @@ describe('L4C-5, the corrections: after the attempt only, from what the server k
     explication: 'Pourquoi fictif a revoir.',
   };
   const numero = (n: number) => COPY['test.corrections.numero'].replace('{numero}', String(n));
-  it('« À revoir »: its number, verdict, statement, right answer and explanation with its minute in sight, no fold', () => {
-    const { container } = render(<CorrectionsDuTest corrections={[UNE[0]!, A_REVOIR]} />);
+  it('« À revoir »: its number, verdict, statement, right answer, its whole why and the minute in sight ; only his five reasons in a closed fold', () => {
+    const { container } = render(
+      <CorrectionsDuTest
+        corrections={[
+          UNE[0]!,
+          {
+            ...A_REVOIR,
+            explication: 'Pourquoi fictif. La suite fictive. Sa fin.',
+            attemptKey: 't-1',
+          },
+        ]}
+      />,
+    );
     const li = container.querySelector("li[data-reussie='non']")!;
-    expect(li.querySelector('details')).toBeNull();
     const ligne = li.querySelector(':scope > .fx-test-ligne')!;
     expect(ligne.querySelector('.fx-test-numero')!.textContent).toBe(numero(2));
     expect(ligne.querySelector('.fx-test-verdict')!.textContent).toBe(COPY['carte.test.a-revoir']);
@@ -402,19 +536,51 @@ describe('L4C-5, the corrections: after the attempt only, from what the server k
     expect(laBonne.textContent).toBe('Option C');
     expect(laBonne.previousElementSibling!.textContent).toBe(COPY['carte.test.bonne-reponse']);
     expect(li.querySelector(':scope > .fx-test-explication')!.textContent).toBe(
-      'Pourquoi fictif a revoir.',
+      'Pourquoi fictif. La suite fictive. Sa fin.',
     );
     expect(li.querySelector(':scope > .fx-chiffre')!.textContent).toBe(
       COPY['carte.test.revoir-a'].replace('{temps}', '1:15'),
     );
+    // One native fold, closed: his reason, opened by its own question.
+    expect(li.querySelectorAll('details')).toHaveLength(1);
+    const repli = li.querySelector<HTMLDetailsElement>(':scope > details')!;
+    expect(repli.open).toBe(false);
+    expect(repli.querySelector('summary')!.textContent).toBe(COPY['raison.question']);
+    expect(repli.querySelector('.fx-test-explication, .fx-chiffre')).toBeNull();
+    expect(repli.querySelector('.fx-raison')).not.toBeNull();
+    expect(li.querySelector(':scope > .fx-raison')).toBeNull();
+  });
+  it('une seule phrase et rien d autre a montrer : aucun repli vide', () => {
+    const { container } = render(
+      <CorrectionsDuTest corrections={[{ ...A_REVOIR, ancre: null }]} />,
+    );
+    expect(container.querySelector('details')).toBeNull();
+    expect(container.querySelector('.fx-test-explication')!.textContent).toBe(
+      'Pourquoi fictif a revoir.',
+    );
+  });
+  it('sur papier et sans script, ce que le repli cache est ecrit', () => {
+    const css = readFileSync(
+      path.join(import.meta.dirname, '../../app/(pedagogie)/formation/fin/fin.css'),
+      'utf8',
+    );
+    for (const media of ['@media print', '@media (scripting: none)']) {
+      // Its own block alone, up to the next one: the rule of the other would pass for it.
+      const bloc = `@media${css.slice(css.indexOf(media)).split('@media')[1]}`;
+      expect(bloc).toContain(media);
+      expect(bloc).toMatch(
+        /\.fx-test-repli::details-content \{\s*display: block;\s*block-size: auto;\s*content-visibility: visible;/,
+      );
+      expect(bloc).toMatch(/\.fx-test-repli > summary \{\s*display: none;/);
+    }
   });
   // Every right one is folded ; the old test, « a right one with neither why
   // nor minute: no empty fold », forbade the very fold it now requires: replaced by one that demands it, never empty.
-  it('« Juste »: one line (number, verdict, statement), the right answer and the why in a closed fold, never an empty fold', () => {
+  it('« Juste »: its line alone, the right answer and its whole why in a closed fold, never an empty fold', () => {
     const { container } = render(
       <CorrectionsDuTest
         corrections={[
-          { ...UNE[0]!, explication: 'Pourquoi fictif juste.' },
+          { ...UNE[0]!, explication: 'Pourquoi fictif juste. La suite fictive.' },
           {
             ...UNE[0]!,
             itemId: 't-fictif-3',
@@ -431,7 +597,6 @@ describe('L4C-5, the corrections: after the attempt only, from what the server k
       [sans!, 2, 'Enonce fictif trois'],
     ] as const;
     for (const [li, n, enonce] of cas) {
-      // Outside its fold, the line alone.
       expect([...li.children].map((e) => e.tagName)).toEqual(['DIV', 'DETAILS']);
       const ligne = li.querySelector(':scope > .fx-test-ligne')!;
       expect(ligne.querySelector('.fx-test-numero')!.textContent).toBe(numero(n));
@@ -446,7 +611,9 @@ describe('L4C-5, the corrections: after the attempt only, from what the server k
     }
     const repli = avec!.querySelector('details')!;
     expect(repli.querySelector('summary')!.textContent).toBe(COPY['carte.repli.ouvrir']);
-    expect(repli.querySelector('.fx-test-explication')!.textContent).toBe('Pourquoi fictif juste.');
+    expect(repli.querySelector('.fx-test-explication')!.textContent).toBe(
+      'Pourquoi fictif juste. La suite fictive.',
+    );
     expect(repli.textContent).toContain(COPY['carte.test.revoir-a'].replace('{temps}', '1:15'));
     // Without a why, its fold holds the right answer and never promises an explanation.
     const nu = sans!.querySelector('details')!;
@@ -535,8 +702,14 @@ describe('L4C-5, the corrections: after the attempt only, from what the server k
         ]}
       />,
     );
-    const textes = [...container.querySelectorAll('.fx-question-libelle')].map(
-      (p) => p.textContent ?? '',
+    // What it asked stands on its line, what it told first opens its return: whole, the two together.
+    const demandes = [...container.querySelectorAll('.fx-question-libelle')];
+    expect(demandes.map((p) => p.textContent)).toEqual([
+      `de 3${NBSP}à${NBSP}5${FINE}!`,
+      `de 3${NBSP}à${NBSP}5${FINE}!`,
+    ]);
+    const textes = demandes.map(
+      (p) => `${p.closest('li')!.querySelector('.fx-test-recit')!.textContent}${p.textContent}`,
     );
     expect(textes).toHaveLength(2);
     for (const t of textes) {
@@ -620,7 +793,10 @@ const MIROIR: Miroir = {
   siAlors: null,
   rappel: null,
   lettre: null,
+  lettreRendue: null,
+  palier: null,
   seul: false,
+  niveau: null,
 };
 const SI_ALORS = { enonce: 'Consigne fictive', enonceVu: 'e'.repeat(64) };
 const LETTRE = { enonce: 'Consigne fictive de la lettre', enonceVu: 'f'.repeat(64) };
@@ -883,16 +1059,12 @@ describe('one full button at each state of the mirror, both exercises always rea
     expect(blocs.filter((b) => colonne.test(b))).toHaveLength(1);
     expect(colonne.test(blocs.reduce((reste, b) => reste.replace(b, ''), FEUILLE))).toBe(false);
   });
-  it('A4 ter: a drawing’s title balances its lines ; card 9 keeps no room for a button it lost', () => {
+  it('A4 ter: a drawing’s title balances its lines', () => {
     expect(
       regleF1('[data-formation] .fx-carte-schema-titre').some((r) =>
         r.corps.includes('text-wrap: balance;'),
       ),
     ).toBe(true);
-    const dix = regleF1('[data-formation] .fx-dix > .fx-carte-schema-tete');
-    expect(dix).toHaveLength(1);
-    expect(dix[0]!.corps).not.toContain('padding-right');
-    expect(regleF1('[data-formation] .fx-dix-tout')).toEqual([]);
   });
   it('A4 ter: « Franchi » keeps its word and its check, never the shape of a button', () => {
     const franchi = regleF1('[data-formation] .fx-question-franchi');
@@ -924,7 +1096,7 @@ describe('la seance avant le module 2, seul s il le veut', () => {
     // has no date) ; the invitation and « seul » are still required, to the byte.
     expect(COPY['miroir.si-alors.seul']).toContain('fais cette séance seul, sans suivre');
     expect(COPY['miroir.si-alors.seul']).toMatch(
-      /après ta séance, tu pourras dire dans la formation ce qui t'a manqué\.$/,
+      /en démo si tu débutes\u00a0: après, tu pourras dire dans la formation ce qui t'a manqué\.$/,
     );
     expect(COPY['seance.question']).toContain("si tu l'as faite seul, ce qui t'a manqué");
   });
@@ -1001,6 +1173,54 @@ describe('la seance avant le module 2, seul s il le veut', () => {
     ecrire('Lettre fictive.');
     await waitFor(() => expect(lettreMock).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(container.querySelector('.fx-miroir-seul')).toBeNull());
+  });
+
+  it('une aide de crise sur la page, qui que ce soit qui la dessine : la feuille cache l invitation', async () => {
+    const css = readFileSync(
+      path.join(import.meta.dirname, '../../app/(pedagogie)/formation.css'),
+      'utf8',
+    );
+    const regle = /(\[data-formation\]:has\([^{]*\.fx-miroir-seul) \{\s*display: none;/.exec(
+      css,
+    )![1]!;
+    const miroir = (
+      <MiroirDuModule
+        module="independance-education"
+        miroir={{
+          ...MIROIR,
+          siAlors: 'Si phrase fictive, alors fictive.',
+          seul: true,
+          lettre: 'a-ecrire',
+        }}
+        siAlors={SI_ALORS}
+        lettre={LETTRE}
+        suite="/formation"
+      />
+    );
+    const page = (avant: ReactNode = null) =>
+      render(
+        <div data-formation="">
+          <BrouillonsDuMembre nom="nom-fictif">
+            {avant}
+            {miroir}
+          </BrouillonsDuMembre>
+        </div>,
+      ).container.querySelector('.fx-miroir-seul')!;
+    const cachee = (invitation: Element) => invitation.matches(regle);
+    // The witness: no help, the invitation is on the page and stays.
+    expect(cachee(page())).toBe(false);
+    cleanup();
+    // The help the tab kept through the reload, at the top of the page.
+    expect(cachee(page(<AideGardee />))).toBe(true);
+    cleanup();
+    // His letter refused, then back by a link: its draft brings the numbers in its field, `alerte` is false again.
+    lettreMock.mockResolvedValue({ ok: false, error: 'unknown', crisisLevel: 'high' });
+    page();
+    ecrire('Lettre fictive.');
+    await waitFor(() => expect(document.querySelector('.fx-question .fx-aide')).not.toBeNull());
+    expect(document.querySelector('.fx-miroir-seul')).toBeNull();
+    cleanup();
+    expect(cachee(page())).toBe(true);
   });
 
   it('temoin : sa lettre calme revient sans crise, l invitation reste', async () => {
@@ -1107,7 +1327,10 @@ describe('L4C-6, the mirror: his order, his own words, never a score', () => {
           siAlors: null,
           rappel: null,
           lettre: null,
+          lettreRendue: null,
+          palier: null,
           seul: false,
+          niveau: null,
         }}
         siAlors={SI_ALORS}
         lettre={LETTRE}
@@ -1212,6 +1435,25 @@ describe('the mirror of module 1: card 8 recalled, his letter', () => {
     },
   );
 
+  it('a stored text that reads as a crisis, shown again: the help stands over it, and never holds the reload of the net', () => {
+    const { container } = rendreMiroir({ ...MIROIR, niveau: 'high' });
+    const aide = container.querySelector('.fx-miroir > .fx-aide')!;
+    expect([...aide.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(
+      expect.arrayContaining(['tel:15', 'tel:112', 'sms:114']),
+    );
+    expect(
+      aide.compareDocumentPosition(container.querySelector('.fx-miroir-paire')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The server draws it again at each visit: a reload loses nothing, so the net of a stuck screen stays armed.
+    expect(aideALEcran()).toBe(false);
+  });
+
+  it('no stored text reads as a crisis: no help', () => {
+    const { container } = rendreMiroir({ ...MIROIR, niveau: null });
+    expect(container.querySelector('.fx-aide')).toBeNull();
+  });
+
   it('his letter sent by its own action, with the fingerprint of its statement', async () => {
     lettreMock.mockResolvedValue({ ok: true });
     rendreMiroir({ ...MIROIR, siAlors: 'Phrase fictive rangee', lettre: 'a-ecrire' });
@@ -1235,6 +1477,176 @@ describe('the mirror of module 1: card 8 recalled, his letter', () => {
     expect(ordre).toEqual(['1', '2', '3']);
     expect(screen.queryByText(COPY['miroir.lettre.titre'])).toBeNull();
     expect(screen.queryByText(COPY['miroir.rappel.titre'])).toBeNull();
+  });
+});
+
+describe('what module 1 promised to give back, before anything else of the mirror', () => {
+  const PALIER = {
+    alors: {
+      quand: 'Module 1, un jour fictif',
+      question: 'Question fictive de la carte 8 ?',
+      consigne: true,
+      reponse: 'Mots fictifs du module 1',
+    },
+    lien: 'https://www.tradingview.com/x/fictif/',
+    entre: [],
+    duJour: {
+      quand: 'Module 5, un jour fictif',
+      question: 'Question fictive du jour ?',
+      consigne: false,
+      reponse: 'Mots fictifs du jour',
+    },
+  };
+  const ENTRE = [2, 4].map((n) => ({
+    quand: `Module ${n}, un jour fictif`,
+    question: `Question fictive du module ${n} ?`,
+    consigne: n === 2,
+    reponse: `Mots fictifs du module ${n}`,
+  }));
+  const LETTRE_RENDUE = { texte: 'Lettre fictive rendue', quand: 'Module 1, un autre jour fictif' };
+  const ecran = (miroir: Partial<Miroir>) => (
+    <MiroirDuModule
+      module="analyse-technique-et-gestion"
+      miroir={{ ...MIROIR, siAlors: 'Phrase fictive rangee', ...miroir }}
+      siAlors={SI_ALORS}
+      lettre={LETTRE}
+      suite="/formation"
+    />
+  );
+  const rendre = (miroir: Partial<Miroir>) => render(ecran(miroir)).container;
+
+  it('his letter first, dated, then card 8 of then beside his words of the day, then the pair of the module', () => {
+    const texte = rendre({ lettreRendue: LETTRE_RENDUE, palier: PALIER }).textContent ?? '';
+    const ordre = [
+      COPY['miroir.lettre.titre'],
+      LETTRE_RENDUE.quand,
+      LETTRE_RENDUE.texte,
+      COPY['miroir.rappel.titre'],
+      PALIER.alors.quand,
+      PALIER.alors.reponse,
+      PALIER.duJour.quand,
+      PALIER.duJour.reponse,
+      'Reponse fictive avant',
+    ].map((mots) => texte.indexOf(mots));
+    expect(ordre).not.toContain(-1);
+    expect(ordre).toEqual([...ordre].sort((x, y) => x - y));
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('each side says the question it answers ; the link of his chart is on the side of then, in a new tab', () => {
+    const cotes = [
+      ...rendre({ palier: PALIER }).querySelectorAll('[data-ordre="palier"] > .fx-miroir-cote'),
+    ];
+    expect(cotes.map((c) => c.getAttribute('data-cote'))).toEqual(['avant', 'apres']);
+    const espaces = (e: Element) => (e.textContent ?? '').replace(/\s/g, ' ');
+    expect(espaces(cotes[0]!)).toContain('Question fictive de la carte 8 ?');
+    expect(espaces(cotes[1]!)).toContain('Question fictive du jour ?');
+    const lien = screen.getByRole('link', { name: new RegExp(COPY['carte.lien.question']) });
+    expect(cotes[0]!.contains(lien)).toBe(true);
+    expect(lien.getAttribute('href')).toBe(PALIER.lien);
+    expect(lien.getAttribute('target')).toBe('_blank');
+    expect(lien.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(lien.textContent).toContain(COPY['graphique.credit.onglet']);
+  });
+
+  it('the title of the test names his words of card 8 alone ; the other sides carry their date', () => {
+    const titres = [
+      ...rendre({ palier: { ...PALIER, entre: ENTRE } }).querySelectorAll(
+        '[data-ordre="palier"] h3',
+      ),
+    ].map((h) => h.textContent);
+    expect(titres).toEqual([
+      COPY['miroir.rappel.titre'],
+      'Module 2, un jour fictif',
+      'Module 4, un jour fictif',
+      'Module 5, un jour fictif',
+    ]);
+  });
+
+  it.each([
+    ['all', PALIER.duJour, ENTRE, ['avant', 'entre', 'entre', 'apres'], []],
+    ['one level without words', PALIER.duJour, [ENTRE[0]!], ['avant', 'entre', 'apres'], [2]],
+    ['nothing of the day', null, [ENTRE[0]!], ['avant', 'entre'], []],
+  ] as const)(
+    'his words of every level side by side (%s) ; a last side alone on its row takes the plate',
+    (_cas, duJour, entre, attendus, larges) => {
+      const cotes = [
+        ...rendre({ palier: { ...PALIER, duJour, entre } }).querySelectorAll(
+          '[data-ordre="palier"] > .fx-miroir-cote',
+        ),
+      ];
+      expect(cotes.map((c) => c.getAttribute('data-cote'))).toEqual(attendus);
+      expect(
+        cotes.flatMap((c, i) => (c.classList.contains('fx-miroir-rappel') ? [i] : [])),
+      ).toEqual(larges);
+    },
+  );
+
+  it('the instruction of a card waits folded under his words ; a question of the report stays above them', () => {
+    const [alors, jour] = rendre({ palier: PALIER }).querySelectorAll(
+      '[data-ordre="palier"] > .fx-miroir-cote',
+    );
+    const repli = alors!.querySelector('details')!;
+    expect(repli.open).toBe(false);
+    expect(repli.textContent).toContain('Question fictive de la carte 8');
+    expect(repli.querySelector('summary')!.textContent).toBe(COPY['etape.type.question-libre']);
+    expect(repli.previousElementSibling!.classList.contains('fx-miroir-lien')).toBe(true);
+    const horsDuRepli = alors!.cloneNode(true) as Element;
+    horsDuRepli.querySelector('details')!.remove();
+    expect(horsDuRepli.textContent).not.toContain('Question fictive de la carte 8');
+    expect(jour!.querySelector('details')).toBeNull();
+    const mots = jour!.textContent ?? '';
+    expect(mots.indexOf('Question fictive du jour')).toBeLessThan(
+      mots.indexOf('Mots fictifs du jour'),
+    );
+  });
+
+  it('a stored text that reads as a crisis: the help stands over his letter and over every level', () => {
+    const c = rendre({ lettreRendue: LETTRE_RENDUE, palier: PALIER, niveau: 'high' });
+    const aide = c.querySelector('.fx-miroir > .fx-aide')!;
+    for (const bloc of ['lettre', 'palier', '1'])
+      expect([
+        bloc,
+        aide.compareDocumentPosition(c.querySelector(`[data-ordre="${bloc}"]`)!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ]).toEqual([bloc, Node.DOCUMENT_POSITION_FOLLOWING]);
+  });
+
+  it.each([
+    ['a letter of distress stored before', 'high', 2],
+    ['nothing stored before', null, 1],
+  ] as const)(
+    'a sentence of distress sent below, %s: the help of the top keeps its place, and only then',
+    async (_cas, niveau, aides) => {
+      siAlorsMock.mockResolvedValue({ ok: true, crisisLevel: 'high' });
+      const servi = { siAlors: null, lettreRendue: LETTRE_RENDUE };
+      const { container: c, rerender } = render(ecran({ ...servi, niveau }));
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Phrase fictive.' } });
+      fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+      await waitFor(() => expect(c.querySelector('[data-ordre="2"] .fx-aide')).not.toBeNull());
+      // The action revalidates the page: the server now reads his stored sentence as a crisis too.
+      rerender(ecran({ ...servi, niveau: 'high' }));
+      expect(c.querySelectorAll('.fx-aide')).toHaveLength(aides);
+      expect(c.querySelector('.fx-miroir > .fx-aide') !== null).toBe(niveau !== null);
+    },
+  );
+
+  it('no link, nothing of the day: his words of then alone, across the plate, and no empty side', () => {
+    const c = rendre({ palier: { ...PALIER, lien: null, duJour: null } });
+    const cotes = c.querySelectorAll('[data-ordre="palier"] > .fx-miroir-cote');
+    expect(cotes).toHaveLength(1);
+    expect(cotes[0]!.classList.contains('fx-miroir-rappel')).toBe(true);
+    expect(c.querySelector('.fx-miroir-lien')).toBeNull();
+    expect(c.querySelector('[data-ordre="palier"]')!.textContent).not.toContain(
+      COPY['miroir.absent'],
+    );
+  });
+
+  it('nothing to give back: neither block, never an empty place', () => {
+    const c = rendre({});
+    expect(c.querySelector('[data-ordre="palier"], [data-ordre="lettre"]')).toBeNull();
+    expect(c.textContent).not.toContain(COPY['miroir.rappel.titre']);
+    expect(c.textContent).not.toContain(COPY['miroir.lettre.titre']);
   });
 });
 
@@ -1319,6 +1731,19 @@ describe('le filet du miroir : le serveur a rangé, le miroir ne le relit pas', 
     expect(lettreMock).toHaveBeenCalledTimes(1);
     await avancer(DELAI * 2);
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('un premier essai a montré l’aide, le second est rangé sans elle : l’aide reste, jamais de rechargement', async () => {
+    lettreMock
+      .mockResolvedValueOnce({ ok: false, error: 'unknown', crisisLevel: 'high' })
+      .mockResolvedValue({ ok: true });
+    const { container } = render(page(SA_LETTRE));
+    await envoyer(container, '.fx-miroir-lettre', 'Texte fictif.');
+    await envoyer(container, '.fx-miroir-lettre', 'Autre texte fictif.');
+    expect(lettreMock).toHaveBeenCalledTimes(2);
+    await avancer(DELAI * 2);
+    expect(reload).not.toHaveBeenCalled();
+    expect(container.querySelector('.fx-aide')).not.toBeNull();
   });
 
   it.each([

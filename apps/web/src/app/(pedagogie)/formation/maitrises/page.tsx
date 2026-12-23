@@ -2,10 +2,12 @@ import { TesMaitrises } from '@/components/pedagogie/maitrises-ecran';
 import { accesFormation } from '@/lib/pedagogie/acces-formation';
 import { lireChoix } from '@/lib/pedagogie/changer-preference';
 import { lireGains, lireModulesTravailles } from '@/lib/pedagogie/maitrises-lecture';
+import { sceneDesMaitrises, type SceneDesMaitrises } from '@/lib/pedagogie/maitrises-scene';
 import { vueMaitrises, type VueMaitrises } from '@/lib/pedagogie/maitrises-vue';
 import { rapporterErreur } from '@/lib/pedagogie/rapport-erreur';
 
 import './maitrises.css';
+import './maitrises-scene.css';
 
 /**
  * « Tes maîtrises »: his level, the road of the seven levels, the eight families, the badges, from his stored gains
@@ -16,14 +18,17 @@ import './maitrises.css';
 export default async function PageMaitrises() {
   const { userId } = await accesFormation();
   let vue: VueMaitrises;
+  let scene: SceneDesMaitrises;
   try {
     const [gains, travailles, choix] = await Promise.all([
       lireGains(userId),
       lireModulesTravailles(userId),
       lireChoix(userId),
     ]);
+    const maintenant = new Date();
+    scene = sceneDesMaitrises(gains, maintenant);
     vue = vueMaitrises(gains, {
-      maintenant: new Date(),
+      maintenant,
       travailles,
       revisionsArretees: choix.revisionsArretees,
     });
@@ -33,7 +38,7 @@ export default async function PageMaitrises() {
   }
   return (
     <main className="fx-page">
-      <TesMaitrises vue={vue} />
+      <TesMaitrises vue={vue} scene={scene} />
     </main>
   );
 }

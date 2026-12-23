@@ -8,14 +8,17 @@ import {
   type VideoAffiche,
 } from '@/components/pedagogie/affiche-video';
 import { MinuteARevoir } from '@/components/pedagogie/porte-video';
+import { EcranDeLumiere } from '@/components/pedagogie/salle-avant';
 import { TitreQuiPrendLeFocus } from '@/components/pedagogie/titre-qui-prend-le-focus';
 import { accesFormation } from '@/lib/pedagogie/acces-formation';
-import { lireChoix } from '@/lib/pedagogie/changer-preference';
+import { lireChoix, suiviDe } from '@/lib/pedagogie/changer-preference';
 import { COPY } from '@/lib/pedagogie/copy';
 import { cleVideo } from '@/lib/pedagogie/evenements';
 import { lireOuEnEst, ouEnEst } from '@/lib/pedagogie/faits';
+import { minutage } from '@/lib/pedagogie/minutage';
 import { MODULES, numeroAffiche, PUBLICATION, type ModuleId } from '@/lib/pedagogie/parcours';
 import { rapporterErreur } from '@/lib/pedagogie/rapport-erreur';
+import type { Suivi } from '@/lib/pedagogie/traces';
 import { etapesDuModule, replayDuModule, videoDuModule } from '@/lib/pedagogie/vue-parcours';
 
 /** A second written in digits only: never « -5 », « 9.5 », « 1e3 » nor « 0x10 ». */
@@ -54,13 +57,13 @@ export default async function VideoDuModulePage({
   // A replay is opened by the passage of a card, so with the cards, never before them.
   const replay = typeof v === 'string' ? replayDuModule(id, v) : null;
   let atteint = false;
-  let suivi = false;
+  let suivi: Suivi = 0;
   try {
     const [lu, choix] = await Promise.all([lireOuEnEst(userId), lireChoix(userId)]);
     const etapes = etapesDuModule(id, ouEnEst(lu, new Date()));
     atteint = etapes.some((e) => e.type === (replay ? 'carte' : 'video') && e.etat !== 'fermee');
     // A replay is never followed: what is traced of a member is the videos of his path, nothing more.
-    suivi = !replay && !choix.suiviRefuse;
+    suivi = replay ? 0 : await suiviDe(userId, choix);
   } catch (err) {
     // The barrier of the home and of the card screen: reported by its name, the page fails on an error that carries
     // nothing of the member.
@@ -85,7 +88,7 @@ export default async function VideoDuModulePage({
   return (
     <main className="fx-page">
       {/* The full width of the end of the module (`fx-fin`), where he comes from: never the module screen's grid. */}
-      <section className="fx-fin" aria-labelledby="video-titre">
+      <section className="fx-fin fx-av-page" aria-labelledby="video-titre">
         <TitreQuiPrendLeFocus id="video-titre" className="fx-titre">
           {COPY['lecteur.titre'].replace('{n}', () => String(numero))}
         </TitreQuiPrendLeFocus>
@@ -95,7 +98,15 @@ export default async function VideoDuModulePage({
               <MinuteARevoir debutMs={depart * 1000} />
             </p>
           )}
-          <AfficheVideo couverture={null} />
+          {/* The screen of the room, still: its light stands at the minute his correction asked for. */}
+          <AfficheVideo
+            couverture={
+              <EcranDeLumiere
+                part={(depart ?? 0) / video.dureeSec}
+                minute={depart ? minutage(depart * 1000) : undefined}
+              />
+            }
+          />
           {/* « Regarder la vidéo », filled: the one gesture of the page ; under it, what loads from Vimeo. */}
           <BoutonRegarder />
         </LecteurDuModule>

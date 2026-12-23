@@ -7,6 +7,13 @@ import {
   type CSSProperties,
 } from 'react';
 
+import {
+  garderBrouillon,
+  lireBrouillon,
+  sansAbonnement,
+  useCleBrouillon,
+} from '@/components/pedagogie/brouillon-onglet';
+
 import { SurfaceSchema, useEntreeParLeBas, useMouvementPermis, type SchemaProps } from './commun';
 import { COPY as T, avecCoupuresEcrites } from '@/lib/pedagogie/copy';
 // The reader of the block is shared with the action that keeps where he filed (one reader, never two).
@@ -35,20 +42,10 @@ import { lireMatrice } from '@/lib/pedagogie/quatre-cases';
 
 const NBSP = String.fromCharCode(0xa0);
 /** The filing lives in the tab (sessionStorage), as the draft of the card: it leaves with the
- *  tab, never left behind on a shared device ; keyed by the card and its block. */
-const cleStockage = (carte: number, id: string) => `fx-carte-rangement:${carte}.${id}`;
+ *  tab, never left behind on a shared device ; keyed by the member, the card and its block. */
+const RANGEMENT = 'fx-carte-rangement';
 
 type Rangement = readonly [number | null, number | null];
-
-/** No subscription: the filing is written by this schema only ; React reads it again on each render. */
-const sansAbonnement = () => () => {};
-function lireStocke(cle: string): string | null {
-  try {
-    return window.sessionStorage.getItem(cle);
-  } catch {
-    return null; /* storage refused: start empty */
-  }
-}
 
 function lire(brut: string | null): Rangement {
   try {
@@ -61,18 +58,10 @@ function lire(brut: string | null): Rangement {
   return [null, null];
 }
 
-function ecrire(cle: string, r: Rangement) {
-  try {
-    window.sessionStorage.setItem(cle, JSON.stringify(r));
-  } catch {
-    /* storage refused: the filing lives as long as the page */
-  }
-}
-
 type Phase = 'fin' | 'joue';
 
 export function Schema({ id, lignes, carte, onGeste }: SchemaProps) {
-  const cle = cleStockage(carte, id);
+  const cle = useCleBrouillon(RANGEMENT, `${carte}.${id}`);
   const { decisions, resultats, grille } = lireMatrice(lignes);
   const cadre = useRef<HTMLDivElement>(null);
   // The permission to play and the filing kept in the tab are read during the render (the server
@@ -85,7 +74,7 @@ export function Schema({ id, lignes, carte, onGeste }: SchemaProps) {
   useEntreeParLeBas(cadre, jouer, permis);
   const stocke = useSyncExternalStore(
     sansAbonnement,
-    () => lireStocke(cle),
+    () => lireBrouillon(cle),
     () => null,
   );
   const [pose, setRange] = useState<Rangement | null>(null);
@@ -103,7 +92,7 @@ export function Schema({ id, lignes, carte, onGeste }: SchemaProps) {
     const sens = avant === null || apres === null ? 'rien' : avant < apres ? 'gauche' : 'droite';
     setDepuis(r === 0 ? [sens, depuis[1]] : [depuis[0], sens]);
     setRange(suivant);
-    ecrire(cle, suivant);
+    garderBrouillon(cle, JSON.stringify(suivant));
     // Where his two trades are now, in the words of the card (the decision of each column) ; a trade taken back
     // is a gesture too. The tab still keeps the filing for the page ; the journal keeps it for him.
     const decision = (c: number | null) => (c === null ? null : (decisions[c] ?? null));

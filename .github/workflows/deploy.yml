@@ -166,6 +166,11 @@ jobs:
             SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
             SENTRY_ORG=${{ secrets.SENTRY_ORG }}
             SENTRY_PROJECT=${{ secrets.SENTRY_PROJECT }}
+            SERVER_ACTIONS_KEY_DATE=${{ vars.SERVER_ACTIONS_KEY_DATE }}
+          # Same Server Actions key at every build, so a page left open during a
+          # deploy keeps working (ops/docker/Dockerfile.prod). Unset: as before.
+          secrets: |
+            server_actions_key=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
 
   ssh-deploy:
     name: SSH deploy on Hetzner

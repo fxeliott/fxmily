@@ -22,6 +22,8 @@ const reportErrorMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/pedagogie/acces-formation', () => ({ accesAccord: accesAccordMock }));
 vi.mock('@/lib/db', () => ({ db: { learningEvent: { createMany: createManyMock } } }));
 vi.mock('next/navigation', () => ({ redirect: redirectMock }));
+const revalidateMock = vi.hoisted(() => vi.fn());
+vi.mock('next/cache', () => ({ revalidatePath: revalidateMock }));
 vi.mock('@/lib/observability', () => ({ reportError: reportErrorMock }));
 
 const { donnerAccord } = await import('./actions');
@@ -55,6 +57,11 @@ describe('donnerAccord', () => {
     const avant = Date.now();
     await expect(donnerAccord()).rejects.toThrow('NEXT_REDIRECT');
     expect(redirectMock).toHaveBeenCalledWith('/formation');
+    // The shell drawn before he entered is drawn again, before he leaves this page.
+    expect(revalidateMock).toHaveBeenCalledWith('/', 'layout');
+    expect(revalidateMock.mock.invocationCallOrder[0]).toBeLessThan(
+      redirectMock.mock.invocationCallOrder[0]!,
+    );
     expect(createManyMock).toHaveBeenCalledTimes(1);
     const args = createManyMock.mock.calls[0]![0] as {
       data: Array<Record<string, unknown>>;

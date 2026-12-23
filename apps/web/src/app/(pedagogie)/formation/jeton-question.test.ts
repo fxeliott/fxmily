@@ -24,7 +24,7 @@ vi.mock('@/lib/env', () => ({
 
 import { CIBLES, heureAffichage, jetonOuRien } from '@/lib/pedagogie/jeton-affichage';
 
-import { jetonDeQuestionAction } from './jeton-question';
+import { jetonDeQuestionAction, jetonDeRevisionAction } from './jeton-question';
 
 const MEMBRE = 'usr_fictif_jeton_1';
 const AUTRE = 'usr_fictif_jeton_2';
@@ -79,6 +79,17 @@ describe('jeton de la question apres la video, signe a son affichage', () => {
     const jeton = await jetonDeQuestionAction({ itemId: long });
     expect(heureAffichage(jeton, MEMBRE, CIBLES.visionnage(long))).toEqual(RENDU);
     expect(rapporterMock).not.toHaveBeenCalled();
+  });
+
+  it('la question de son retour, ouverte par « Revoir » : son heure est celle de l ouverture, et ne date qu une revision', async () => {
+    vi.setSystemTime(OUVERTE);
+    const jeton = await jetonDeRevisionAction({ itemId: ITEM });
+    vi.setSystemTime(REPONSE);
+    expect(accesMock).toHaveBeenCalledTimes(1);
+    expect(heureAffichage(jeton, MEMBRE, CIBLES.revision(ITEM))).toEqual(OUVERTE);
+    expect(heureAffichage(jeton, MEMBRE, CIBLES.visionnage(ITEM))).toBeNull();
+    expect(heureAffichage(jeton, AUTRE, CIBLES.revision(ITEM))).toBeNull();
+    expect(await jetonDeRevisionAction({ itemId: '' })).toBeNull();
   });
 
   it('jetonDeQuestionAction : une signature en panne rend null, la reponse partira sans heure', async () => {

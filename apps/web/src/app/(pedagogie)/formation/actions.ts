@@ -14,7 +14,12 @@ import {
   type DerouleEcrit,
 } from '@/lib/pedagogie/deroule';
 import { bienFormer, niveauAlerte } from '@/lib/pedagogie/detection';
-import { cleDerivee, empreinteEnonce, empreinteItem } from '@/lib/pedagogie/empreinte';
+import {
+  cleDerivee,
+  empreinteEnonce,
+  empreinteItem,
+  nomDesBrouillons,
+} from '@/lib/pedagogie/empreinte';
 import { CERTITUDES, seanceOuverte, type Certitude } from '@/lib/pedagogie/etats';
 import {
   cleCarte,
@@ -26,6 +31,9 @@ import {
   videoDeCle,
 } from '@/lib/pedagogie/evenements';
 import { faitsDuMembre, type FaitsMembre } from '@/lib/pedagogie/faits';
+import { gesteAGarder, resteDeLaCarte } from '@/lib/pedagogie/fiches-serveur';
+import { lireExercice } from '@/lib/pedagogie/pratique/lecture';
+import { CLE_PRATIQUE, pratiqueOuverte, rejuger } from '@/lib/pedagogie/pratique/pratique';
 import {
   cleLettre,
   cleSiAlors,
@@ -39,6 +47,7 @@ import {
   type Correction,
 } from '@/lib/pedagogie/fin-du-module';
 import { changerPreference } from '@/lib/pedagogie/changer-preference';
+import { piegeChoisi } from '@/lib/pedagogie/choix-cas';
 import { COPY } from '@/lib/pedagogie/copy';
 import { CIBLES, heureAffichage } from '@/lib/pedagogie/jeton-affichage';
 import { assembler, CHOIX_NEUTRE } from '@/lib/pedagogie/lecon/schema';
@@ -57,7 +66,11 @@ import {
   type ModuleId,
   type TypeEtape,
 } from '@/lib/pedagogie/parcours';
+import { lireDireNon } from '@/lib/pedagogie/dire-non';
+import { lireEtatDeLEpreuve, sceller } from '@/lib/pedagogie/epreuve/questions';
+import { serieDuPassage } from '@/lib/pedagogie/epreuve/suivi';
 import { lireMatrice } from '@/lib/pedagogie/quatre-cases';
+import { lireScene, type Scene } from '@/lib/pedagogie/scene';
 import {
   enonceServi,
   enonceStockable,
@@ -65,7 +78,6 @@ import {
   lienSansBords,
   MOMENT_LIEN,
   MOMENTS_QUESTION,
-  optionsPre,
   QUESTION_KEY_MAX,
   RE_QUESTION_KEY,
 } from '@/lib/pedagogie/question-libre';
@@ -133,6 +145,11 @@ export type ResultatFormation =
       /** X1 n.8: the viewing declaration says whether the video step of its module is now done. */
       readonly etapeFaite?: boolean;
       readonly crisisLevel?: NiveauCrise;
+      /**
+       * A gesture of a card crossed by the hand: whether the server, reading again everything it has kept of the card, says it
+       * done ; else the moments whose answer is missing, by their name.
+       */
+      readonly carte?: { readonly faite: boolean; readonly manque: readonly string[] };
       /** « Avant de commencer » (`premierChoix`): whether he had already chosen the tracking, read under its lock. */
       readonly dejaChoisi?: boolean;
     }
@@ -231,6 +248,39 @@ function completionServeur(eventKey: string, occurredAt: string, unitKey: string
     payload: {},
   };
 }
+
+/**
+ * The rows that close a card: its own completion, and the step `carte` of its module when it was the last one to do. Nothing
+ * for a card already done: a sentence added later, or a gesture made again, closes nothing twice.
+ */
+function lignesDeFin(
+  userId: string,
+  idModule: ModuleId,
+  lu: { readonly faits: FaitsMembre; readonly cartes: readonly CarteServie[] },
+  rang: number,
+  eventKey: string,
+  occurredAt: string,
+) {
+  const cles = lu.cartes.map((c) => cleCarte(idModule, c.lecon.carte));
+  const faite = (k: string) => lu.faits.sousUnites.has(k);
+  const cle = cles[rang]!;
+  const lignes = [
+    ligne(userId, completionServeur(eventKey, occurredAt, cle), lu.cartes[rang]!.hash),
+  ];
+  if (cles.every((k) => k === cle || faite(k)))
+    lignes.push(
+      ligne(userId, completionServeur(eventKey, occurredAt, cleEtape(idModule, 'carte'))),
+    );
+  return lignes;
+}
+/** The card is open to him: its step, and every card before it done. */
+const carteOuverte = (
+  idModule: ModuleId,
+  lu: { readonly faits: FaitsMembre; readonly cartes: readonly CarteServie[] },
+  rang: number,
+): boolean =>
+  !etapeFermeeDans(lu.faits, idModule, 'carte') &&
+  lu.cartes.slice(0, rang).every((c) => lu.faits.sousUnites.has(cleCarte(idModule, c.lecon.carte)));
 
 /**
  * One write of an action. A failure of the database is reported and answered `unknown`, never
@@ -629,7 +679,18 @@ export async function tenterTestAction(input: unknown): Promise<ResultatFormatio
   const fin = p.success ? completion(p.data.completion, 'test-de-notion') : null;
   if (!p.success || !fin) return INVALIDE;
   if (await etapeFermee(userId, fin.module, 'test-de-notion')) return FERMEE;
-  const stockes = await lireBanque('banque-tests', fin.module);
+  // A module with an exam: its questions are the ones the server drew for this passage, and they are sent once.
+  const epreuve = await lireDuMembre(userId, async (membre) => ({
+    etat: await lireEtatDeLEpreuve(membre, fin.module),
+  }));
+  if (!epreuve) return PANNE;
+  const passage = epreuve.etat;
+  // Already sealed, by this very send, another tab or a page read before: nothing is written, the screen reads what is kept.
+  if (passage && passage.statut !== 'questions') {
+    revalider();
+    return { ok: true };
+  }
+  const stockes = passage?.questions ?? (await lireBanque('banque-tests', fin.module));
   const items = new Map(stockes.map((i) => [i.id, i] as const));
   const { reponses } = p.data;
   if (reponses.some((r) => !items.has(r.itemId))) return INCONNU;
@@ -659,7 +720,9 @@ export async function tenterTestAction(input: unknown): Promise<ResultatFormatio
     readonly contentHash: string;
     readonly certitude?: Certitude;
     readonly presentedAt?: Date;
+    readonly piege?: string;
   })[] = [];
+  const seriesId = serieDuPassage(passage?.n ?? 0, p.data.seriesId);
   // One display for the whole series: every attempt of it keeps the hour its page was served.
   const presentee = avecAffichage(p.data.affichage, userId, CIBLES.test(fin.e.unitKey));
   const jugees: ItemBanque[] = [];
@@ -672,6 +735,7 @@ export async function tenterTestAction(input: unknown): Promise<ResultatFormatio
     const verdict = verdictDe(item, r.choix, stockee);
     if (!verdict) return INVALIDE;
     jugees.push(item);
+    const piege = verdict.reussie ? null : piegeChoisi(item, verdict.choix);
     deroules.push(
       derouleDe(derouleDuChoix(verdict.binaire, r.deroule), {
         reponse: r.attemptKey,
@@ -686,13 +750,24 @@ export async function tenterTestAction(input: unknown): Promise<ResultatFormatio
       attemptKey: r.attemptKey,
       notionId: item.notionId,
       itemId: item.id,
-      seriesId: p.data.seriesId,
+      seriesId,
       ordre,
       contentHash: empreinteItem(item),
       ...verdict,
+      ...(piege ? { piege } : {}),
       ...avecCertitude(r.certitude),
       ...presentee,
     });
+  }
+  if (passage) {
+    // Its step is done with its last act (`etapeFaite`), not here.
+    const scelle = await sceller(passage, userId, fin.module, p.data.seriesId, tentatives);
+    if (scelle === 'panne') return PANNE;
+    if (scelle === 'ecrit') await suivreDeroules(userId, deroules);
+    await rangerSesGains(userId);
+    revalider();
+    // No correction before the last act of the exam: none leaves the server here.
+    return { ok: true };
   }
   // The attempts first ; the corrections come from the rows the index kept (C2, L1a review 4).
   const ecrit = await ecrire(() =>
@@ -719,7 +794,7 @@ export async function tenterTestAction(input: unknown): Promise<ResultatFormatio
 
 /**
  * The mirror of a module, his words before and after it: the only moments this action takes. A card's production
- * (`carte`) and its pre-question (`pre`) have
+ * (`carte`) and the before-test (`pre`) have
  * their own actions: taken here, they would complete the step `question-libre` in the middle of the cards.
  */
 const MOMENTS_DU_MIROIR = [
@@ -744,7 +819,7 @@ const QuestionLibreInput = z.strictObject({
 
 /**
  * One read of an action for the member of the session (the free answers, the re-read
- * of the sub-units, the stored pre-question). A failure is reported, scope and error only,
+ * of the sub-units). A failure is reported, scope and error only,
  * and answered null: the caller answers `unknown`, the sending failed.
  */
 async function lireDuMembre<T>(
@@ -841,8 +916,8 @@ async function ranger(
  * to the error service. A health signal is sensitive data ; without an identity it lets nobody help
  * (the headers that carry the request's address, `x-forwarded-for` among them, are filtered by
  * `beforeSend`, in `sentry.server.config.ts`). The help goes through
- * the member's screen, and the text stays at its ordinary place in the coach's view (a
- * product decision: the numbers only). The technical ERROR reports stay. Every text given is
+ * the member's screen, and the text stays where every answer is kept (a product decision: the
+ * numbers only) ; the « avant » of a report is on no screen of the coach, its member alone reads it again. The technical ERROR reports stay. Every text given is
  * read, the raw input and the cleaned one. No audit row: the closed list of audit actions
  * lives in lib/auth/audit.ts, which the pedagogy never touches.
  */
@@ -898,7 +973,7 @@ export async function deposerQuestionLibreAction(input: unknown): Promise<Result
   const niveau = signalerCrise(p.data.reponse, reponse);
   const avecNiveau = (r: ResultatFormation): ResultatFormation =>
     niveau ? { ...r, crisisLevel: niveau } : r;
-  // M3: the moment « avant » (the pre-question, the mirror at the start of a module) asks only an
+  // M3: the moment « avant » (the mirror at the start of a module) asks only an
   // open module and never completes the step ; the completion received names the module and the
   // step: read here, written for the other moments only.
   const avant = moment === 'avant';
@@ -1019,7 +1094,7 @@ const SeanceInput = z.discriminatedUnion('geste', [
  * opens by « Continuer », without a free answer. A light proof, never a judgement (D15): no line is refused for what it
  * says ; an empty one is not a line. Guards, in this order: the text cleaned, then the crisis detector
  * (the level on EVERY outcome, T20, C3) ; the facts read once ; « Commencer » touched ; a return already stored is
- * `already_answered` (before `step_closed`, like the pre-question) ; the return not due (the first module, the module
+ * `already_answered` (before `step_closed`) ; the return not due (the first module, the module
  * before not ended, a module already begun) is `step_closed` ; the gesture against the sentence stored ; the statement
  * by its fingerprint. ONE transaction: the answer (`cleSeance`, moment `seance`) and its completion, whose event key the
  * server derives (`completionServeur`), so a resent request is kept once.
@@ -1229,16 +1304,10 @@ export async function deposerProductionAction(input: unknown): Promise<ResultatF
   const question = enonceStockable(enonce);
   if (!question) return avecNiveau(INVALIDE);
   if (empreinteEnonce(question) !== enonceVu) return avecNiveau(RECHARGE);
-  const cles = lu.cartes.map((c) => cleCarte(idModule, c.lecon.carte));
-  const faite = (k: string) => lu.faits.sousUnites.has(k);
-  if (etapeFermeeDans(lu.faits, idModule, 'carte') || !cles.slice(0, rang).every(faite))
-    return avecNiveau(FERMEE);
-  const cle = cles[rang]!;
-  const lignes = [ligne(userId, completionServeur(eventKey, occurredAt, cle), servie.hash)];
-  if (cles.every((k) => k === cle || faite(k)))
-    lignes.push(
-      ligne(userId, completionServeur(eventKey, occurredAt, cleEtape(idModule, 'carte'))),
-    );
+  if (!carteOuverte(idModule, lu, rang)) return avecNiveau(FERMEE);
+  // Crossed by the hand, the card is done by its gestures alone (`franchirParLaMain`): his sentence is kept beside them.
+  const parLaMain = lireScene(assembler(servie.lecon, CHOIX_NEUTRE)).scene?.parLaMain === true;
+  const lignes = parLaMain ? [] : lignesDeFin(userId, idModule, lu, rang, eventKey, occurredAt);
   // His link counts too: the same text with another link, or none, was not this send.
   const renvoi = {
     userId,
@@ -1272,7 +1341,9 @@ export async function deposerProductionAction(input: unknown): Promise<ResultatF
             }),
           ]
         : []),
-      db.learningEvent.createMany({ data: lignes, skipDuplicates: true }),
+      ...(lignes.length > 0
+        ? [db.learningEvent.createMany({ data: lignes, skipDuplicates: true })]
+        : []),
     ]),
   );
   if (refus) return avecNiveau(refus);
@@ -1286,81 +1357,6 @@ export async function deposerProductionAction(input: unknown): Promise<ResultatF
   await rangerSesGains(userId);
   revalider();
   return avecNiveau({ ok: true });
-}
-
-const PreQuestionInput = z.strictObject({
-  questionKey: z.string().max(QUESTION_KEY_MAX).regex(RE_QUESTION_KEY),
-  enonceVu: z.string().regex(RE_EMPREINTE),
-  choix: z.number().int().min(0),
-  /** The token of its display (`avecAffichage`): read apart, never a refusal. */
-  affichage: Affichage,
-});
-
-/** A pre-question already stored, refused before `step_closed`. */
-const DEJA = { ok: false, error: 'already_answered' } as const;
-
-/** Whether this member stored this pre-question (unique index `[userId, questionKey, moment]`). */
-async function preRangee(userId: string, questionKey: string): Promise<boolean> {
-  const ligne = await db.formationFreeAnswer.findUnique({
-    where: { userId_questionKey_moment: { userId, questionKey, moment: 'pre' } },
-    select: { id: true },
-  });
-  return Boolean(ligne);
-}
-
-/**
- * The pre-question of a card: one touch, an option, never the
- * member's words. The client sends the question key, the fingerprint of the statement shown and the
- * index of the option touched ; the server stores the TEXT of that option read in the served card
- * (`optionsPre`, its grammar), never a text of the client. Gate: the whole video comes first,
- * so the pre-questions of the cards are asked when the
- * module opens, before it. A pre-question asks only an open module, like the moment `avant` ; once
- * its card is done it predicts nothing, and is refused in this order: `already_answered` first (an
- * answer is stored), then `step_closed` (the card is done). Stored alone, moment `pre`: no event,
- * no step, no `reussie` ; a second send is `already_answered` and the first choice holds (unique
- * index `[userId, questionKey, moment]`).
- */
-export async function deposerPreQuestionAction(input: unknown): Promise<ResultatFormation> {
-  const { userId } = await accesFormation();
-  // B2, P10: the bound of free-text sends, before any read (an option's text is stored, so the read is the same).
-  if (envoiTexteRefuse(userId)) return refusee(input, LIMITE);
-  const p = PreQuestionInput.safeParse(input);
-  const idModule = p.success ? moduleDe(p.data.questionKey) : null;
-  if (!p.success || !idModule) return INVALIDE;
-  const { questionKey, enonceVu, choix } = p.data;
-  const lu = await lireServi(userId, idModule);
-  if (!lu) return PANNE;
-  const enonces = lu.cartes.map((c) => enonceServi([c.lecon], idModule, questionKey, 'pre'));
-  const rang = enonces.findIndex((e) => e !== null);
-  const bloc = enonces[rang];
-  if (!bloc) return INCONNU;
-  const question = enonceStockable(bloc);
-  if (!question) return INVALIDE;
-  if (empreinteEnonce(question) !== enonceVu) return RECHARGE;
-  if (etapeFermeeDans(lu.faits, idModule, 'debut-du-module')) return FERMEE;
-  if (lu.faits.sousUnites.has(cleCarte(idModule, lu.cartes[rang]!.lecon.carte))) {
-    const repondue = await lireDuMembre(userId, (membre) => preRangee(membre, questionKey));
-    if (repondue === null) return PANNE;
-    return repondue ? DEJA : FERMEE;
-  }
-  const option = optionsPre(bloc).options[choix];
-  const texte = option === undefined ? null : safeFreeText(option);
-  if (!texte) return INVALIDE;
-  const refus = await ranger(null, () =>
-    db.formationFreeAnswer.create({
-      data: {
-        userId,
-        questionKey,
-        moment: 'pre',
-        questionText: question,
-        answerText: texte,
-        ...avecAffichage(p.data.affichage, userId, CIBLES.ecrit(questionKey, 'pre')),
-      },
-    }),
-  );
-  if (refus) return refus;
-  revalider();
-  return { ok: true };
 }
 
 const EntreeInput = z.strictObject({ evenement: z.unknown() });
@@ -1384,7 +1380,11 @@ export async function commencerFormationAction(input: unknown): Promise<Resultat
   return { ok: true };
 }
 
-const ExerciceInput = z.strictObject({ evenement: z.unknown() });
+const ExerciceInput = z.strictObject({
+  evenement: z.unknown(),
+  /** The opaque name of the member whose page sends (`nomDesBrouillons`), with a gesture that may have waited. */
+  nom: z.string().max(64).optional(),
+});
 /** The cap bit: reported by this name alone (`rapporterErreur`), never the member nor his card. */
 class PlafondDeGestesError extends Error {
   override name = 'PlafondDeGestesError';
@@ -1399,13 +1399,11 @@ class PlafondDeGestesError extends Error {
  * The client names the card and sends his values ; the server keeps them only for what the page of that card shows
  * him: the card is served, every served card before it is done (the page sends him back to the first one that is not,
  * `[module]/[carte]/page.tsx`), and the card as he reads it (`assembler`, neutral choice, as the page) carries this
- * very exercise. Two guards more than the page, on purpose: the entry seen (« Commencer », as every act) and his
- * module open ; the page reads neither, so a first card opened by its address in a closed module would show an
- * exercise whose gestures are refused (no card of the course does today: a card past the first supposes the module
- * open). The setting of the simulator is read as the screen reads it, and the words of the four cases are decisions
+ * very exercise. Never less than the page: the entry seen (« Commencer », as every act) and his module
+ * open. The setting of the simulator is read as the screen reads it, and the words of the four cases are decisions
  * read in the served block (`lireMatrice`), never a text of the client. The row carries the hash of the card served.
- * Not the step `carte` (unlike the guard of `deposerProductionAction`): the page shows a card without
- * reading that step, and a gesture made on a page he was shown is his.
+ * Not the step `carte` (unlike the page and the guard of `deposerProductionAction`): a gesture made on a page he was
+ * shown is his. A moment of a card in scene and a sheet are judged apart (`gesteAGarder`, fiches-serveur.ts).
  *
  * Two doors, one function: the route `formation/geste` calls it for the screen (a request that outlives the page and
  * never waits behind the other sends of the card), and it stays a server action. Nothing shown changes, so nothing is
@@ -1415,6 +1413,34 @@ export async function jouerExerciceAction(input: unknown): Promise<ResultatForma
   const { userId } = await accesFormation();
   const p = ExerciceInput.safeParse(input);
   const e = p.success ? evenement(p.data.evenement, 'exercice_joue') : null;
+  // An act of an exam is written by its own action, under the rank the server gives it: never by this door.
+  if (e?.payload.exercice === 'epreuve') return INVALIDE;
+  if (e?.payload.exercice === 'scene' || e?.payload.exercice === 'fiche') {
+    // It may have waited in a shared browser: another member's name is not his answer. Nothing is lost, it waits on.
+    if (p.data?.nom !== nomDesBrouillons(userId)) return PANNE;
+    const lu = await lireDuMembre(userId, (membre) => gesteAGarder(membre, e));
+    if (!lu) return PANNE;
+    if ('refus' in lu) return { ok: false, error: lu.refus };
+    const { gestes, hash, scene } = lu;
+    if (gestes.length > 0) {
+      // One send, one row or several (a moment may fill two sheets): the others derive their key from its own.
+      const lignes = gestes.map(({ geste }, i) => ({
+        ...e,
+        payload: geste,
+        eventKey: i === 0 ? e.eventKey : cleDerivee(e.eventKey, `geste-${i}`),
+      }));
+      const garde = await rangerGestes(
+        userId,
+        lignes,
+        hash,
+        gestes.some((g) => g.premier),
+      );
+      if (!garde.ok) return garde;
+    }
+    return scene?.parLaMain && hash !== null
+      ? franchirParLaMain(userId, e, scene, hash)
+      : { ok: true };
+  }
   const idModule = e ? moduleDe(e.unitKey) : null;
   if (!e || !idModule) return INVALIDE;
   const lu = await lireDuMembre(userId, (membre) => lireCarte(membre, idModule, e.unitKey));
@@ -1442,26 +1468,77 @@ export async function jouerExerciceAction(input: unknown): Promise<ResultatForma
     b.attributs['reglage'] === 'double' ? 'double' : 'serie';
   if (geste.exercice === 'simulateur-risque' && !blocs.some((b) => reglageDe(b) === geste.reglage))
     return INVALIDE;
+  const lignesDe = (b: (typeof blocs)[number]) =>
+    b.texte
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
   if (geste.exercice === 'quatre-cases') {
-    const decisions = blocs.flatMap(
-      (b) =>
-        lireMatrice(
-          b.texte
-            .split('\n')
-            .map((l) => l.trim())
-            .filter(Boolean),
-        ).decisions,
-    );
+    const decisions = blocs.flatMap((b) => lireMatrice(lignesDe(b)).decisions);
     if (![geste.gagnant, geste.perdant].every((d) => d === null || decisions.includes(d)))
       return INVALIDE;
   }
+  // A situation of the served block, never one it does not have.
+  if (
+    geste.exercice === 'dire-non' &&
+    !blocs.some((b) => geste.situation <= (lireDireNon(lignesDe(b))?.situations.length ?? 0))
+  )
+    return INVALIDE;
   if (!lu.ouverte) return FERMEE;
+  return rangerGestes(userId, [e], carte.hash);
+}
+
+/**
+ * A card crossed by the hand, after one of its gestures: done when the base holds an answer for each moment that asks one
+ * (`resteDeLaCarte` reads it again), and the card is open to him. The browser decides nothing: whatever it sends, sends twice,
+ * or sends from two tabs, the card is done once, under a key that belongs to the card and not to the send. A failure answers
+ * `unknown`: the gesture is kept, and the same send, tried again, only finishes what was left.
+ */
+async function franchirParLaMain(
+  userId: string,
+  e: De<'exercice_joue'>,
+  scene: Scene,
+  hash: string,
+): Promise<ResultatFormation> {
+  const idModule = moduleDe(e.unitKey);
+  if (!idModule) return INVALIDE;
+  const manque = await lireDuMembre(userId, (membre) =>
+    resteDeLaCarte(membre, e.unitKey, scene, hash),
+  );
+  const lu = await lireServi(userId, idModule);
+  if (!manque || !lu) return PANNE;
+  if (lu.faits.sousUnites.has(e.unitKey)) return { ok: true, carte: { faite: true, manque: [] } };
+  if (manque.length > 0) return { ok: true, carte: { faite: false, manque } };
+  const rang = lu.cartes.findIndex((c) => cleCarte(idModule, c.lecon.carte) === e.unitKey);
+  if (rang < 0) return INCONNU;
+  if (!carteOuverte(idModule, lu, rang)) return FERMEE;
+  const lignes = lignesDeFin(userId, idModule, lu, rang, 'par-la-main', e.occurredAt);
+  const ecrit = await ecrire(() =>
+    db.learningEvent.createMany({ data: lignes, skipDuplicates: true }),
+  );
+  if (!ecrit) return PANNE;
+  await rangerSesGains(userId);
+  revalider();
+  return { ok: true, carte: { faite: true, manque: [] } };
+}
+
+/**
+ * The rows of one send of an exercise, already judged, in one write, under the cap of its card and of the day. `premier`: the
+ * first answer of a moment of a scene, which the cap never drops (as many as the card has moments, no more).
+ */
+async function rangerGestes(
+  userId: string,
+  lignes: readonly De<'exercice_joue'>[],
+  hash: string | null,
+  premier = false,
+): Promise<ResultatFormation> {
+  const { unitKey } = lignes[0]!;
   const deja = await lireDuMembre(userId, (membre) =>
     db.learningEvent.count({
       where: {
         userId: membre,
         kind: 'exercice_joue',
-        unitKey: e.unitKey,
+        unitKey,
         recordedAt: { gte: depuisUnJour() },
       },
     }),
@@ -1471,12 +1548,64 @@ export async function jouerExerciceAction(input: unknown): Promise<ResultatForma
   // screen is told nothing (it could do nothing), but the cap never bites in silence: it is reported, once per card
   // and per day by this process (a restart reports again). Counted then written without a lock: requests sent
   // together can pass it by a few rows, which loses nothing.
-  if (deja >= LIGNES_PAR_JOUR) {
-    signalerPlafondUneFois('formation.gestes', userId, e.unitKey, new PlafondDeGestesError());
+  if (deja >= LIGNES_PAR_JOUR && !premier) {
+    signalerPlafondUneFois('formation.gestes', userId, unitKey, new PlafondDeGestesError());
     return { ok: true };
   }
   const ecrit = await ecrire(() =>
-    db.learningEvent.createMany({ data: [ligne(userId, e, carte.hash)], skipDuplicates: true }),
+    db.learningEvent.createMany({
+      data: lignes.map((e) => ligne(userId, e, hash)),
+      skipDuplicates: true,
+    }),
+  );
+  return ecrit ? { ok: true } : PANNE;
+}
+
+/**
+ * The end of a play of the practice on a real market: his choice at each step and its certitude, kept as one row of the
+ * journal, kind `exercice_joue`, key `pratique`, the exercise named in the payload. The server reads the exercise
+ * again (served, not retired) and judges the choices itself (one per step, each an option of its step) ; it never
+ * keeps a verdict, a note or anything the browser judged. The practice must be open (module 5 done), as the page
+ * asks. A send replayed carries the same event key and is kept once (`skipDuplicates`) ; the cap of the gestures of a
+ * card applies to each exercise, with its report. Nothing shown changes: nothing is revalidated.
+ */
+export async function jouerPratiqueAction(input: unknown): Promise<ResultatFormation> {
+  const { userId } = await accesFormation();
+  const p = ExerciceInput.safeParse(input);
+  const e = p.success ? evenement(p.data.evenement, 'exercice_joue') : null;
+  if (!e || e.unitKey !== CLE_PRATIQUE || e.payload.exercice !== 'pratique') return INVALIDE;
+  const geste = e.payload;
+  const lu = await lireDuMembre(userId, async () => ({ servi: await lireExercice(geste.id) }));
+  if (!lu) return PANNE;
+  if (!lu.servi) return INCONNU;
+  const { servi } = lu;
+  if (!rejuger(servi.exercice, geste.choix)) return INVALIDE;
+  const faits = await lireDuMembre(userId, (membre) => faitsDuMembre(membre));
+  if (!faits) return PANNE;
+  if (!pratiqueOuverte(faits.actes)) return FERMEE;
+  const deja = await lireDuMembre(userId, (membre) =>
+    db.learningEvent.count({
+      where: {
+        userId: membre,
+        kind: 'exercice_joue',
+        unitKey: CLE_PRATIQUE,
+        payload: { path: ['id'], equals: geste.id },
+        recordedAt: { gte: depuisUnJour() },
+      },
+    }),
+  );
+  if (deja === null) return PANNE;
+  if (deja >= LIGNES_PAR_JOUR) {
+    signalerPlafondUneFois(
+      'formation.gestes',
+      userId,
+      `${CLE_PRATIQUE}.${geste.id}`,
+      new PlafondDeGestesError(),
+    );
+    return { ok: true };
+  }
+  const ecrit = await ecrire(() =>
+    db.learningEvent.createMany({ data: [ligne(userId, e, servi.hash)], skipDuplicates: true }),
   );
   return ecrit ? { ok: true } : PANNE;
 }

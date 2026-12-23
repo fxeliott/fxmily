@@ -25,17 +25,12 @@ import {
   ligneDeReprise,
 } from '@/components/pedagogie/formation-nav';
 import { MethodeVue, modulesSansVideo } from '@/components/pedagogie/methode-vue';
-import { ParcoursVue } from '@/components/pedagogie/parcours-vue';
 import { PileDesPlaques, RANGS_MAX } from '@/components/pedagogie/plaques';
 import { formulesInterdites } from '@/lib/pedagogie/constants';
 import { COPY } from '@/lib/pedagogie/copy';
 import { OBJECTIFS } from '@/lib/pedagogie/objectifs';
 import { chaineOuverte, numeroAffiche, publication, type ModuleId } from '@/lib/pedagogie/parcours';
-import {
-  methodeDuParcours,
-  resumeParcours,
-  stationsDuParcours,
-} from '@/lib/pedagogie/vue-parcours';
+import { methodeDuParcours, resumeParcours } from '@/lib/pedagogie/vue-parcours';
 import { TOUS } from '@/lib/pedagogie/tous-publies.test-aide';
 
 afterEach(() => {
@@ -548,19 +543,16 @@ describe('le bloc Formation de la coque', () => {
 
   it('le resume du parcours : les modules ouverts sur sept, la duree des seuls modules ouverts', () => {
     const avant = { entreeVue: false, module: null, etape: null } as const;
-    const resume = (p: typeof TOUS) =>
-      render(
-        createElement(ParcoursVue, {
-          stations: stationsDuParcours(avant, p),
-          resume: resumeParcours(avant, p),
-        }),
-      )
-        .container.textContent!.split(INSECABLE)
-        .join(' ');
-    expect(resume(publication(['independance-education']))).toContain(
-      '1 module disponible sur 7 · 19 min de vidéo',
-    );
-    expect(resume(TOUS)).toContain('5 modules disponibles sur 7 · 3 h 03 de vidéo');
+    expect(resumeParcours(avant, publication(['independance-education']))).toMatchObject({
+      ouverts: 1,
+      total: 7,
+      duree: '19 min',
+    });
+    expect(resumeParcours(avant, TOUS)).toMatchObject({
+      ouverts: 5,
+      total: 7,
+      duree: '3 h 03',
+    });
   });
 
   it('Reprendre · Module 1 ecrit en entier : le libelle, et une ligne qui passe a la ligne plutot que de se couper', () => {

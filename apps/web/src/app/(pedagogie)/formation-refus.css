@@ -1,0 +1,67 @@
+/* « J'ai dit non » (components/pedagogie/refus.tsx), on the home of the formation: the pair, the nine gates three by
+   three, what was just noted. Calm: the one filled control of the screen stays its own. */
+[data-formation] .fx-refus {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: var(--fx-lecture);
+  padding: 20px;
+  border: 1px solid var(--fx-carte-bord);
+  border-radius: var(--fx-r-carte);
+  background: var(--fx-carte-fond);
+  box-shadow: var(--fx-carte-ombre);
+}
+[data-formation] .fx-refus p {
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: 15px;
+  line-height: 21px;
+}
+[data-formation] .fx-refus-paire {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* 16 px at least, or an iPhone zooms the page when the list opens. */
+[data-formation] .fx-refus-liste {
+  min-height: 44px;
+  min-width: 132px;
+  padding: 0 12px;
+  border: 1px solid var(--fx-trace); /* WCAG 1.4.11: a field is found by its edge */
+  border-radius: var(--fx-r-petit);
+  background: var(--fx-matiere);
+  color: var(--fx-t1);
+  font: 600 17px/1.2 var(--fx-police);
+  cursor: pointer;
+}
+[data-formation] .fx-refus-portes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+/* On a narrow phone the two-word names take two lines: never cut, never out of their button. */
+[data-formation] .fx-refus-portes .fx-carte-bouton {
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: var(--fx-r-petit);
+  line-height: 18px;
+  white-space: normal;
+}
+/* The line keeps its place empty, so the gates never move under his thumb. */
+[data-formation] .fx-refus-suite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+[data-formation] .fx-refus-suite p:focus:not(:focus-visible) {
+  outline: none;
+}
+[data-formation] .fx-refus-liste:focus-visible {
+  outline: 2px solid var(--fx-anneau);
+  outline-offset: 2px;
+}

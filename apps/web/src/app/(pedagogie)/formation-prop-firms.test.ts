@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -70,6 +70,55 @@ describe('les quatre dessins des prop firms, leur feuille', () => {
     expect(force[0]!.corps).toMatch(/\(var\(--fx-t\) - var\(--fx-pf-nait\)\) \* 16 \+ 1/);
     expect(force[0]!.corps).toMatch(/\(var\(--fx-pf-passe\) - var\(--fx-t\)\) \* 16 \+ 1/);
     expect(corps(FILS)).toMatch(/var\(--fx-pf-force\)/);
+  });
+
+  /** The arguments of each color-mix() of a value, the inner ones too. */
+  const melanges = (v: string) => {
+    const out: string[] = [];
+    for (let i = v.indexOf('color-mix('); i >= 0; i = v.indexOf('color-mix(', i + 1)) {
+      let fin = i + 9;
+      for (let d = 0; fin < v.length; fin++) {
+        d += v[fin] === '(' ? 1 : v[fin] === ')' ? -1 : 0;
+        if (d === 0) break;
+      }
+      out.push(v.slice(i + 10, fin));
+    }
+    return out;
+  };
+  /** Its own share is computed: a calc() outside the colours it mixes. */
+  const calcule = (m: string) =>
+    melanges(m)
+      .reduce((reste, dedans) => reste.replace(`color-mix(${dedans})`, ''), m)
+      .includes('calc(');
+  const imbriques = (css: string) => {
+    const valeurs = [...css.matchAll(/([\w-]+)\s*:\s*([^;{}]*color-mix\([^;{}]*)/g)];
+    const teintes = valeurs
+      .filter(([, nom, v]) => nom!.startsWith('--') && melanges(v!).some(calcule))
+      .map(([, nom]) => `var(${nom}`);
+    return valeurs
+      .filter(([, , v]) =>
+        melanges(v!).some((m) => melanges(m).some(calcule) || teintes.some((t) => m.includes(t))),
+      )
+      .map(([, nom, v]) => `${nom}: ${v!.replace(/\s+/g, ' ')}`);
+  };
+
+  it('aucun melange calcule dans un autre melange : WebKit en meurt au passage de carte', () => {
+    const feuilles = readdirSync(import.meta.dirname, { recursive: true, encoding: 'utf8' });
+    for (const f of feuilles.filter((x) => x.endsWith('.css')))
+      expect(
+        imbriques(
+          readFileSync(path.join(import.meta.dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),
+        ),
+        f,
+      ).toEqual([]);
+    // The rule that killed it, as it was, then written in one piece: the guard sees both.
+    const teinte = 'color-mix(in srgb, red calc(var(--b) * 100%), blue)';
+    const perle = (c: string, part = 'calc(var(--a) * 100%)') =>
+      `background: color-mix(in srgb, ${c} ${part}, grey);`;
+    expect(imbriques(`x { --teinte: ${teinte}; ${perle('var(--teinte)')} }`)).toHaveLength(1);
+    expect(imbriques(`x { ${perle(teinte)} }`)).toHaveLength(1);
+    expect(imbriques(`x { --teinte: ${teinte}; ${perle('var(--teinte)', '9%')} }`)).toHaveLength(1);
+    expect(imbriques(`x { ${perle('color-mix(in srgb, red 46%, blue)')} }`)).toEqual([]);
   });
 
   it('un jour n a pas de tige, et une seule perle', () => {

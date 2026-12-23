@@ -282,7 +282,7 @@ describe('suivi de lecture : ce qui compte comme vu', () => {
   });
 });
 
-function CarteFictive({ suivi }: { suivi: boolean }) {
+function CarteFictive({ suivi }: { suivi: 0 | 1 | 2 }) {
   const corps = useRef<HTMLDivElement>(null);
   useSuiviLecture(corps, UNITE, suivi);
   return (
@@ -294,7 +294,7 @@ function CarteFictive({ suivi }: { suivi: boolean }) {
 }
 
 describe('suivi de lecture : son refus', () => {
-  const jouer = (suivi: boolean) => {
+  const jouer = (suivi: 0 | 1 | 2) => {
     const appels = vi.fn((..._args: unknown[]) => Promise.resolve({ ok: true, status: 204 }));
     vi.stubGlobal('fetch', appels);
     const surFenetre = vi.spyOn(window, 'addEventListener');
@@ -310,17 +310,28 @@ describe('suivi de lecture : son refus', () => {
   };
 
   it('suivi faux : aucun observateur, aucun ecouteur, aucun envoi', () => {
-    const { appels, ecoutes } = jouer(false);
+    const { appels, ecoutes } = jouer(0);
     expect(observateurs).toHaveLength(0);
     expect(ecoutes).toEqual([]);
     expect(appels).not.toHaveBeenCalled();
   });
 
   it('suivi vrai, le temoin : un observateur, les ecouteurs, une trace', () => {
-    const { appels, ecoutes } = jouer(true);
+    const { appels, ecoutes } = jouer(1);
     expect(observateurs).toHaveLength(1);
     expect(ecoutes.length).toBeGreaterThan(0);
     expect(appels).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([1, 2] as const)('la trace part dans la forme %i que ses mots annoncent', (forme) => {
+    const { appels } = jouer(forme);
+    const corps = JSON.parse((appels.mock.calls[0]![1] as { body: string }).body) as {
+      trace: Trace;
+    };
+    expect(['cause' in corps.trace.mesure, 'dernierGeste' in corps.trace.mesure]).toEqual([
+      forme === 2,
+      forme === 2,
+    ]);
   });
 
   it('carte quittee par un lien de l app (demontage, sans pagehide ni page cachee) : la tranche part', () => {
@@ -328,7 +339,7 @@ describe('suivi de lecture : son refus', () => {
     vi.stubGlobal('fetch', appels);
     let maintenant = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => maintenant);
-    const { unmount } = render(<CarteFictive suivi />);
+    const { unmount } = render(<CarteFictive suivi={1} />);
     maintenant += 4000;
     expect(appels).not.toHaveBeenCalled();
     unmount();

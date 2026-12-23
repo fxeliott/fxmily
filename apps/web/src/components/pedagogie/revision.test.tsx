@@ -4,7 +4,17 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const { refresh, tenter } = vi.hoisted(() => ({ refresh: vi.fn(), tenter: vi.fn() }));
+const { refresh, tenter, signer, naitre } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  tenter: vi.fn(),
+  signer: vi.fn(async (_x: unknown): Promise<string | null> => null),
+  naitre: vi.fn(),
+}));
+vi.mock('@/app/(pedagogie)/formation/jeton-question', () => ({ jetonDeRevisionAction: signer }));
+vi.mock('@/lib/pedagogie/deroule-mesure', async (reel) => {
+  const vraie = await reel<typeof import('@/lib/pedagogie/deroule-mesure')>();
+  return { ...vraie, mesurerChoix: () => (naitre(), vraie.mesurerChoix()) };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('@/app/(pedagogie)/formation/revoir/actions', () => ({ tenterRevisionAction: tenter }));
 vi.mock('@/app/(pedagogie)/formation/actions', () => ({ declarerVisionnageAction: vi.fn() }));
@@ -35,6 +45,8 @@ let conteneur: HTMLDivElement;
 beforeEach(() => {
   refresh.mockReset();
   tenter.mockReset();
+  signer.mockReset().mockResolvedValue(null);
+  naitre.mockReset();
   conteneur = document.createElement('div');
   document.body.appendChild(conteneur);
   racine = createRoot(conteneur);
@@ -59,7 +71,7 @@ const envoyer = () =>
   });
 const etat = () => conteneur.querySelector('[role="status"]')!.textContent;
 /** A new question on screen: the page mounts a new review (its `key` is the item), with its own token. */
-const remonter = (question: typeof QUESTION & { affichage?: string; melange?: Melange }) => {
+const remonter = (question: typeof QUESTION & { melange?: Melange }) => {
   act(() => racine!.unmount());
   racine = createRoot(conteneur);
   act(() => racine!.render(<Revision question={question} pourquoi={POURQUOI} />));
@@ -136,31 +148,52 @@ describe('Revision : une question a la fois, comme la porte de la video', () => 
     expect(tenter.mock.calls[2]![0].attemptKey).not.toBe(tenter.mock.calls[1]![0].attemptKey);
   });
 
-  it('le jeton que la page a signe part avec la reponse ; sans jeton, la reponse part sans', async () => {
+  /** Why it comes back is read first ; his touch shows the question. */
+  const montrer = () =>
+    act(async () => conteneur.querySelector<HTMLButtonElement>('.fx-q-rappelle button')!.click());
+
+  it('tant qu il lit pourquoi elle revient, ni heure ni mesure ; sa touche la montre, les deux commencent, et partent avec sa reponse', async () => {
+    signer.mockResolvedValue('jeton-de-la-touche');
     tenter.mockRejectedValue(new Error('reseau fictif'));
+    await act(async () => undefined);
+    expect(signer).not.toHaveBeenCalled();
+    expect(naitre).not.toHaveBeenCalled();
+    await montrer();
+    expect(signer.mock.calls).toEqual([[{ itemId: 'q-fictive' }]]);
+    expect(naitre).toHaveBeenCalledTimes(1);
+    await choisir(1);
+    await envoyer();
+    expect(tenter.mock.calls[0]![0]).toMatchObject({
+      affichage: 'jeton-de-la-touche',
+      deroule: { essais: 1 },
+    });
+  });
+
+  it('une page relue garde sa premiere heure ; la question suivante a la sienne', async () => {
+    signer.mockResolvedValueOnce('jeton-premier').mockResolvedValueOnce('jeton-second');
+    tenter.mockRejectedValue(new Error('reseau fictif'));
+    await montrer();
+    act(() => racine!.render(<Revision question={{ ...QUESTION }} pourquoi={POURQUOI} />));
+    await choisir(1);
+    await envoyer();
+    expect(signer).toHaveBeenCalledTimes(1);
+    expect(tenter.mock.calls[0]![0]).toMatchObject({ affichage: 'jeton-premier' });
+    remonter({ ...QUESTION, id: 'q-suivante' });
+    await montrer();
+    await choisir(1);
+    await envoyer();
+    expect(signer.mock.calls[1]).toEqual([{ itemId: 'q-suivante' }]);
+    expect(tenter.mock.calls[1]![0]).toMatchObject({ affichage: 'jeton-second' });
+  });
+
+  it('pas de jeton a temps : la reponse part sans heure, jamais refusee', async () => {
+    signer.mockRejectedValue(new Error('reseau fictif'));
+    tenter.mockResolvedValue({ ok: true, correction: CORRECTION });
+    await montrer();
     await choisir(1);
     await envoyer();
     expect(tenter.mock.calls[0]![0]).not.toHaveProperty('affichage');
-    remonter({ ...QUESTION, affichage: 'jeton-fictif-revision' });
-    await choisir(1);
-    await envoyer();
-    expect(tenter.mock.calls[1]![0]).toMatchObject({ affichage: 'jeton-fictif-revision' });
-  });
-
-  it('la reponse part avec le premier jeton de sa page, jamais celui d une relecture', async () => {
-    tenter.mockRejectedValue(new Error('reseau fictif'));
-    remonter({ ...QUESTION, affichage: 'jeton-fictif-premier' });
-    act(() =>
-      racine!.render(
-        <Revision
-          question={{ ...QUESTION, affichage: 'jeton-fictif-relecture' }}
-          pourquoi={POURQUOI}
-        />,
-      ),
-    );
-    await choisir(1);
-    await envoyer();
-    expect(tenter.mock.calls[0]![0]).toMatchObject({ affichage: 'jeton-fictif-premier' });
+    expect(conteneur.querySelector('form')).toBeNull();
   });
 
   it('avec l adresse de sa video, la minute est le lien, ses mots inchanges', async () => {
@@ -185,6 +218,7 @@ describe('Revision : une question a la fois, comme la porte de la video', () => 
     await choisir(2);
     await envoyer();
     expect(conteneur.textContent).toContain(COPY['carte.test.revoir-a'].replace('{temps}', '1:15'));
-    expect(conteneur.querySelector('a')).toBeNull();
+    // The cross of the room is the one way out ; the minute is no link.
+    expect(conteneur.querySelector('a:not(.fx-scene-sortir)')).toBeNull();
   });
 });

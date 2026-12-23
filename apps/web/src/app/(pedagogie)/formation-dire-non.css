@@ -1,0 +1,408 @@
+/*
+ * « Dire non » (components/pedagogie/carte/schemas/dire-non.tsx), in style A: the light runs from gate to gate and
+ * stops on the one that says no. Imported after formation.css (layout.tsx), never written into it ; its tokens only.
+ * The situations, their answers and the last screen lie in ONE place, only the current one seen: the surface keeps
+ * one height for the whole exercise and the gesture stays where the thumb is.
+ */
+[data-formation] .fx-non-scene {
+  position: relative;
+  height: 168px;
+}
+[data-formation] .fx-non-toile {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The chart of the situation, when its block gives one: the zones of the market under its candles, in the colour of their
+   camp and never by it alone (buyers hold a floor, sellers a ceiling ; his zone has two edges, the one he aimed at is only
+   two dashed lines) ; his entry and what the answer points at in the one blue of the hand. */
+[data-formation] .fx-bougies.fx-non-graphique {
+  position: relative;
+  height: 196px;
+}
+/* The days, under the market: a hairline where each one opens, its short name at its foot. */
+[data-formation] .fx-non[data-trace] .fx-non-marche > .fx-bougies.fx-non-graphique {
+  margin-bottom: 30px;
+}
+[data-formation] .fx-non-jour {
+  position: absolute;
+  top: 0;
+  bottom: -22px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: end;
+  padding-left: 5px;
+  border-left: 1px solid var(--fx-encre-fine);
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 18px;
+  white-space: nowrap;
+}
+[data-formation] .fx-non-jour:first-child {
+  border-left: 0;
+}
+[data-formation] .fx-non-prix {
+  --camp: var(--fx-bleu);
+  position: absolute;
+  box-sizing: border-box;
+  border-block: 0 solid var(--camp);
+  background: color-mix(in srgb, var(--camp) 24%, transparent);
+}
+[data-formation] .fx-non-legendes li::before {
+  content: '';
+  box-sizing: border-box;
+  width: 16px;
+  height: 12px;
+  border-block: 0 solid var(--camp);
+  background: color-mix(in srgb, var(--camp) 22%, transparent);
+}
+[data-formation] .fx-non-prix[data-camp='acheteuse'],
+[data-formation] .fx-non-legendes li[data-camp='acheteuse'] {
+  --camp: var(--fx-hausse);
+}
+[data-formation] .fx-non-prix[data-camp='acheteuse'],
+[data-formation] .fx-non-legendes li[data-camp='acheteuse']::before {
+  border-bottom-width: 2px;
+}
+[data-formation] .fx-non-prix[data-camp='vendeuse'],
+[data-formation] .fx-non-legendes li[data-camp='vendeuse'] {
+  --camp: var(--fx-baisse);
+}
+[data-formation] .fx-non-prix[data-camp='vendeuse'],
+[data-formation] .fx-non-legendes li[data-camp='vendeuse']::before {
+  border-top-width: 2px;
+}
+[data-formation] .fx-non-prix[data-camp='tienne'] {
+  border-block: 2px solid var(--camp);
+}
+[data-formation] .fx-non-prix[data-camp='cible'] {
+  --camp: var(--fx-t2);
+  border-block: 2px dashed var(--camp);
+  background: none;
+}
+[data-formation] .fx-non-entree {
+  position: absolute;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--fx-bleu);
+  transform: translateY(-1px);
+}
+[data-formation] .fx-non-entree::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--fx-matiere);
+  border-radius: 50%;
+  background: var(--fx-bleu);
+  transform: translate(-50%, -50%);
+}
+[data-formation] .fx-non-montre {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2.5px solid var(--fx-bleu);
+}
+[data-formation] .fx-non-montre[data-sorte='bougies'] {
+  margin: -8px -4px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  box-sizing: content-box;
+}
+[data-formation] .fx-non-montre[data-sorte='zone'] {
+  border-radius: 4px;
+}
+/* A distance in price: one thread and its two ends. */
+[data-formation] .fx-non-montre[data-sorte='ecart'] {
+  width: 12px !important;
+  border-inline: 0;
+  transform: translateX(-50%);
+}
+[data-formation] .fx-non-montre[data-sorte='ecart']::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  border-left: 2.5px solid var(--fx-bleu);
+  transform: translateX(-50%);
+}
+[data-formation] .fx-non-tetes {
+  display: grid;
+  margin-bottom: 14px;
+}
+[data-formation] .fx-non-legendes {
+  display: grid;
+  margin-top: 12px;
+}
+[data-formation] :is(.fx-non-legendes, .fx-non-tetes) > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+[data-formation] .fx-non-legendes ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation] :is(.fx-non-legendes, .fx-non-tetes) > :not([data-vue]) {
+  visibility: hidden;
+}
+/* What the blue mark says, in the place of the names: it starts with the mark itself. */
+[data-formation] .fx-non-legendes p {
+  position: relative;
+  margin: 0;
+  padding-left: 24px;
+  color: var(--fx-t1);
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+[data-formation] .fx-non-legendes p::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 0;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid var(--fx-bleu);
+  border-radius: 4px;
+}
+[data-formation] .fx-non-legendes p[data-sorte='ecart']::before {
+  border-inline: 0;
+  border-radius: 0;
+}
+[data-formation] .fx-non-legendes li {
+  --camp: var(--fx-bleu);
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+[data-formation] .fx-non-legendes li[data-camp='tienne']::before {
+  border-block: 2px solid var(--camp);
+}
+[data-formation] .fx-non-legendes li[data-camp='cible']::before {
+  --camp: var(--fx-t2);
+  border-block: 2px dashed var(--camp);
+  background: none;
+}
+[data-formation] .fx-non-legendes li[data-camp='entree']::before {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fx-bleu);
+}
+/* With a chart, the facts left to write are few: the sentence of the gate holds on one line of a phone. */
+[data-formation] .fx-non[data-trace] .fx-non-pile .fx-non-porte {
+  margin-top: 6px;
+  font-size: 20px;
+}
+[data-formation] .fx-non[data-trace] .fx-non-faits {
+  margin-top: 0;
+}
+[data-formation] .fx-non-pile .fx-non-rappel {
+  margin-top: 4px;
+  padding-top: 13px;
+  border-top: 1px solid var(--fx-encre-fine);
+  color: var(--fx-t2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+/* The last screen: the markets side by side, those he missed in the light. */
+[data-formation] .fx-non-tous {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  height: 196px;
+  margin-bottom: 30px;
+}
+[data-formation] .fx-non-tous > div {
+  overflow: hidden;
+  border-radius: 8px;
+  opacity: 0.45;
+}
+[data-formation] .fx-non-tous > div[data-manquee] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--fx-bleu);
+}
+[data-formation] .fx-non-tous .fx-bougies.fx-non-graphique {
+  height: 100%;
+}
+[data-formation] .fx-non-tous .fx-non-entree {
+  display: none;
+}
+[data-formation] .fx-non[data-trace] .fx-non-scene {
+  height: 88px;
+  margin-top: 8px;
+}
+/* The name of the gate over it, in the page and not in the drawing: it grows with the text. Its own share of its
+   width keeps it inside at both edges. */
+[data-formation] .fx-non-nom {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-courant);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(calc(-1 * var(--x)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-formation] .fx-non-nom {
+    animation: fx-non-paraitre var(--fx-d-petit) var(--fx-reponse) 1500ms backwards;
+  }
+  [data-formation] :is(.fx-non-montre, .fx-non-legendes p) {
+    animation: fx-non-paraitre var(--fx-d-petit) var(--fx-reponse) 1500ms backwards;
+  }
+  /* The answer waits for the light: read before it, it would say the gate before the gesture does. */
+  [data-formation] .fx-non[data-etape='reponse'] .fx-non-pile > [data-vue] {
+    animation: fx-non-paraitre var(--fx-d-contenu) var(--fx-reponse) 1000ms backwards;
+  }
+}
+@keyframes fx-non-paraitre {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-formation] .fx-non-pile {
+  display: grid;
+}
+[data-formation] .fx-non-pile > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+[data-formation] .fx-non-pile > div:not([data-vue]) {
+  visibility: hidden;
+}
+[data-formation] :is(.fx-non-pile, .fx-non-tetes) p {
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort);
+  line-height: 1.47;
+  text-wrap: pretty;
+}
+[data-formation] :is(.fx-non-pile, .fx-non-tetes) :focus:not(:focus-visible) {
+  outline: none;
+}
+[data-formation] :is(.fx-non-pile, .fx-non-tetes) .fx-non-rang {
+  color: var(--fx-t2);
+  font-size: var(--fx-sch-petit);
+  font-weight: 600;
+}
+[data-formation] :is(.fx-non-pile, .fx-non-tetes) :is(.fx-non-trade, .fx-non-verdict) {
+  margin-top: 4px;
+  color: var(--fx-bleu-texte);
+  font-size: var(--fx-sch-courant);
+  font-weight: 600;
+}
+[data-formation] .fx-non-pile .fx-non-verdict {
+  margin-top: 0;
+}
+[data-formation] .fx-non-faits {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation] .fx-non-faits li {
+  padding: 13px 0;
+  border-top: 1px solid var(--fx-encre-fine);
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort);
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+[data-formation] .fx-non-faits li:first-child {
+  border-top: 0;
+}
+[data-formation] .fx-non-pile .fx-non-porte {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+[data-formation] .fx-non-pile .fx-non-pourquoi {
+  margin-top: 14px;
+}
+[data-formation] .fx-non-mots {
+  margin: 20px 0 0;
+}
+[data-formation] .fx-non-pile .fx-non-mots p {
+  font-weight: 600;
+}
+[data-formation] .fx-non-mots footer {
+  margin-top: 6px;
+  color: var(--fx-t2);
+  font-size: var(--fx-sch-petit);
+  line-height: 1.4;
+}
+
+[data-formation] .fx-non-gestes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 24px;
+}
+[data-formation] .fx-non-question {
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-grand);
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* One row of words over the buttons, kept when they change: the button stays where it was pressed. */
+[data-formation] .fx-non-gestes :is(.fx-non-question, .fx-btn:only-child) {
+  grid-column: 1 / -1;
+}
+[data-formation] .fx-non-gestes .fx-btn {
+  padding: 0 12px;
+}
+[data-formation] .fx-non:not([data-etape='question']) .fx-non-gestes {
+  padding-top: calc(1.3 * var(--fx-sch-grand) + 12px);
+}
+
+@container fx-surface (min-width: 640px) {
+  [data-formation] .fx-non-scene {
+    height: 260px;
+  }
+  [data-formation] .fx-bougies.fx-non-graphique,
+  [data-formation] .fx-non-tous {
+    height: 300px;
+  }
+  [data-formation] .fx-non-tous {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  [data-formation] .fx-non[data-trace] .fx-non-scene {
+    height: 148px;
+  }
+  [data-formation] .fx-non-gestes {
+    max-width: 420px;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-non-scene {
+    display: none;
+  }
+  [data-formation] .fx-non-prix {
+    border-color: CanvasText;
+  }
+  [data-formation] :is(.fx-non-entree, .fx-non-montre, .fx-non-montre::before) {
+    border-color: Highlight;
+  }
+  [data-formation] :is(.fx-non-entree, .fx-non-legendes li[data-camp='entree'])::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

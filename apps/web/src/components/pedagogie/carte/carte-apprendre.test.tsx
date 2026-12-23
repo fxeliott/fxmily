@@ -337,6 +337,7 @@ describe('le passage a revoir mene a sa minute', () => {
     const noeuds = lireCarte(APRES);
     const { container } = render(
       <CarteEcran
+        membre="nom-fictif"
         numero={2}
         total={9}
         cle="carte-fictive"

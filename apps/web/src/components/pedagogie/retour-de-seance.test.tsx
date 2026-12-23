@@ -57,6 +57,15 @@ describe('le retour sur sa phrase, premier ecran du module 2', () => {
     expect(container.textContent).not.toMatch(/\d/);
   });
 
+  it('ses deux reponses sont dans la meme rangee, sous le champ : « J ai repondu », puis « Pas encore trade »', () => {
+    const { container } = rendre();
+    const rangee = container.querySelector('form > .fx-question-pied')!;
+    expect([...rangee.querySelectorAll('button')].map((b) => [b.type, b.textContent])).toEqual([
+      ['submit', COPY['carte.question.repondre']],
+      ['button', COPY['seance.pas-encore']],
+    ]);
+  });
+
   it('une ligne : envoyee sous son geste et l empreinte lue, puis « Continuer » montre la suite', async () => {
     seanceMock.mockResolvedValue({ ok: true });
     const { container } = rendre();
@@ -250,9 +259,36 @@ describe('le retour sur sa phrase, premier ecran du module 2', () => {
     await waitFor(() => expect(seanceMock).toHaveBeenCalledTimes(1));
     expect(envoi()).toMatchObject({ module: M2, geste: 'sans-phrase' });
     expect(envoi()).not.toHaveProperty('enonceVu');
-    // Nothing was written, so never « C'est noté ».
-    await waitFor(() => expect(screen.getByText(COPY['seance.ouvert'])).toBeTruthy());
     expect(screen.queryByText(COPY['seance.rangee'])).toBeNull();
+  });
+
+  it.each([{ ok: true }, { ok: false, error: 'already_answered' }])(
+    'sans phrase, un seul « Continuer » : rien a lire ici, la page montre le module tout de suite (%o)',
+    async (reponse) => {
+      seanceMock.mockResolvedValue(reponse);
+      const { container, rerender } = rendre(null);
+      fireEvent.click(screen.getByRole('button', { name: COPY['etape.continuer'] }));
+      await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1));
+      // Never a second « Continuer », and a touch on its way sends nothing more.
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: COPY['etape.continuer'] }));
+      expect(seanceMock).toHaveBeenCalledTimes(1);
+      // The page without the return takes the screen away: nothing holds it.
+      rerender(sansRetour);
+      expect(container.querySelector('section')).toBeNull();
+    },
+  );
+
+  it('sans phrase, un geste refuse par la limite reste a l ecran et se retouche', async () => {
+    seanceMock
+      .mockResolvedValueOnce({ ok: false, error: 'rate_limited' })
+      .mockResolvedValueOnce({ ok: true });
+    rendre(null);
+    fireEvent.click(screen.getByRole('button', { name: COPY['etape.continuer'] }));
+    await waitFor(() => expect(screen.getByText(COPY['seance.limite'])).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: COPY['etape.continuer'] }));
+    await waitFor(() => expect(seanceMock).toHaveBeenCalledTimes(2));
+    expect(envoi(1).eventKey).toBe(envoi(0).eventKey);
   });
 
   // A line lost on its way frees « Pas encore tradé » again (the `finally` of `envoyer`).

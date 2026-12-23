@@ -18,6 +18,9 @@ export function DessinDeCertitude({ reponses }: { reponses: readonly ReponseDuTe
   const miroir = miroirDeCertitude(reponses);
   if (!miroir) return null;
   const { certain } = miroir;
+  // Every answer right: his lines lie on the straight one, and a caption about errors would speak of none. The count says it.
+  const sansFaute = reponses.every((r) => r.reussie);
+  if (sansFaute && !certain) return null;
   const { hauteur, traits } = geometrieDuDessin(miroir.niveaux);
   return (
     <figure className="fx-calibrage" aria-label={nomAccessibleDuDessin(miroir.niveaux)}>
@@ -28,57 +31,61 @@ export function DessinDeCertitude({ reponses }: { reponses: readonly ReponseDuTe
             .replace('{m}', () => String(certain.juste))}
         </p>
       ) : null}
-      <svg
-        className="fx-calibrage-dessin"
-        viewBox={`0 0 ${DESSIN.largeur} ${hauteur}`}
-        aria-hidden="true"
-        focusable="false"
-      >
-        {traits.map((t) => (
-          <path
-            key={t.certitude}
-            className="fx-calibrage-trait"
-            data-certitude={t.certitude}
-            d={t.d}
-          />
-        ))}
-        {/* Drawn over the lines: where his answers kept to the plan, the blue stays in sight. */}
-        <line
-          className="fx-calibrage-plan"
-          x1={0}
-          y1={DESSIN.haut}
-          x2={DESSIN.finDuPlan}
-          y2={DESSIN.haut}
-        />
-        {traits.map((t) => (
-          <circle
-            key={t.certitude}
-            className="fx-calibrage-bout"
-            cx={DESSIN.finDuPlan}
-            cy={t.yFin}
-            r={4.5}
-          />
-        ))}
-        {/* Two ends that meet push the lower names down: a fine trait leads each one back to its end. */}
-        {traits.map((t) =>
-          t.rappel ? (
-            <path key={`rappel-${t.certitude}`} className="fx-calibrage-rappel" d={t.rappel} />
-          ) : null,
-        )}
-        {traits.map((t) => (
-          <text
-            key={t.certitude}
-            className="fx-calibrage-nom"
-            x={DESSIN.debutDesNoms}
-            y={t.yNom + 5}
+      {sansFaute ? null : (
+        <>
+          <svg
+            className="fx-calibrage-dessin"
+            viewBox={`0 0 ${DESSIN.largeur} ${hauteur}`}
+            aria-hidden="true"
+            focusable="false"
           >
-            {nomDuNiveau(t.certitude)}
-          </text>
-        ))}
-      </svg>
-      <figcaption className="fx-calibrage-legende">
-        {typographier(COPY['test.calibrage.legende'])}
-      </figcaption>
+            {traits.map((t) => (
+              <path
+                key={t.certitude}
+                className="fx-calibrage-trait"
+                data-certitude={t.certitude}
+                d={t.d}
+              />
+            ))}
+            {/* Drawn over the lines: where his answers kept to the plan, the blue stays in sight. */}
+            <line
+              className="fx-calibrage-plan"
+              x1={0}
+              y1={DESSIN.haut}
+              x2={DESSIN.finDuPlan}
+              y2={DESSIN.haut}
+            />
+            {traits.map((t) => (
+              <circle
+                key={t.certitude}
+                className="fx-calibrage-bout"
+                cx={DESSIN.finDuPlan}
+                cy={t.yFin}
+                r={4.5}
+              />
+            ))}
+            {/* Two ends that meet push the lower names down: a fine trait leads each one back to its end. */}
+            {traits.map((t) =>
+              t.rappel ? (
+                <path key={`rappel-${t.certitude}`} className="fx-calibrage-rappel" d={t.rappel} />
+              ) : null,
+            )}
+            {traits.map((t) => (
+              <text
+                key={t.certitude}
+                className="fx-calibrage-nom"
+                x={DESSIN.debutDesNoms}
+                y={t.yNom + 5}
+              >
+                {nomDuNiveau(t.certitude)}
+              </text>
+            ))}
+          </svg>
+          <figcaption className="fx-calibrage-legende">
+            {typographier(COPY['test.calibrage.legende'])}
+          </figcaption>
+        </>
+      )}
     </figure>
   );
 }

@@ -13,10 +13,14 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/pedagogie/acces-formation', () => ({
   accesFormation: async () => ({ userId: 'u-fictif' }),
 }));
-vi.mock('@/lib/pedagogie/changer-preference', () => ({ suiviDuMembre: async () => false }));
+vi.mock('@/lib/pedagogie/changer-preference', () => ({ suiviDuMembre: async () => 0 }));
 vi.mock('@/lib/pedagogie/lecons', () => ({ cartesServies: cartesMock }));
 vi.mock('@/lib/pedagogie/faits', () => ({
-  faitsDuMembre: async () => ({ sousUnites: new Set<string>() }),
+  faitsDuMembre: async () => ({
+    entreeVue: true,
+    actes: { 'independance-education': { soumis: new Set(['video']), videoValidee: true } },
+    sousUnites: new Set<string>(),
+  }),
 }));
 vi.mock('@/lib/pedagogie/captures', () => ({ lireCaptures: async () => ({}) }));
 vi.mock('@/lib/pedagogie/jeton-affichage', () => ({

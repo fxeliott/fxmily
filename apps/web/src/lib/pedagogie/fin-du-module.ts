@@ -1,18 +1,30 @@
 import 'server-only';
 
 import { db } from '@/lib/db';
+import { relectureAnnoncee } from '@/lib/legal/preavis-formation';
 
 import { AUTO_EVALUATION } from './adaptation/input';
 import type { LienCarte } from './carte-de-la-notion';
 import { lireBanque, type ItemBanque } from './banques';
-import { niveauAlerte } from './detection';
+import { aCompteRendu } from './compte-rendu';
+import { lireCompteRendu } from './compte-rendu-serveur';
+import { COPY } from './copy';
+import { niveauAlerte, type NiveauAlerte } from './detection';
 import { derniereSerieDuTest } from './dernier-test';
+import { casDeLEpreuve } from './epreuve/reserve';
 import { CERTITUDES, type Certitude } from './etats';
+import type { GraphiqueServi } from './graphique';
 import { imagesDesQuestions, type ImageServie } from './images-questions';
 import type { Lecon } from './lecon/schema';
 import { objectifsPortes, questionDuMiroir } from './ouverture';
-import { chaineOuverte, moduleParcours, type ModuleId, type TypeEtape } from './parcours';
-import { CLE_TEST_DISPARITION } from './question-libre';
+import {
+  chaineOuverte,
+  moduleParcours,
+  numeroAffiche,
+  type ModuleId,
+  type TypeEtape,
+} from './parcours';
+import { CLE_TEST_DISPARITION, MOMENT_LIEN } from './question-libre';
 
 /**
  * The end of a module: the corrections of his notion test, read AFTER the attempt from the rows the
@@ -75,7 +87,23 @@ export type CorrectionVue = Correction & {
   readonly notionId?: string;
   /** The capture its statement is read on ; absent, or not drawable, no image. */
   readonly image?: ImageServie;
+  /** The chart its statement is read on ; absent, no chart. */
+  readonly graphique?: GraphiqueServi;
+  /** Its options, in the order of the bank: he has answered, so they hide nothing any more. */
+  readonly options?: readonly string[];
+  /**
+   * The rank of his own answer among them, read by its text in his row ; absent when the row is older than the column, when
+   * he chose several, or when the option was reworded since: then his answer is not shown, never another one in its place.
+   */
+  readonly choix?: number;
 };
+
+/** The rank his row names in these options, or -1. */
+function rangChoisi(brut: unknown, options: readonly string[]): number {
+  return Array.isArray(brut) && brut.length === 1 && typeof brut[0] === 'string'
+    ? options.indexOf(brut[0])
+    : -1;
+}
 
 /**
  * The corrections of his LAST series of the notion test of this module (the most recent attempt on an item of its bank
@@ -86,14 +114,19 @@ export async function correctionsDuDernierTest(
   userId: string,
   module: ModuleId,
 ): Promise<readonly CorrectionVue[]> {
-  const items = new Map((await lireBanque('banque-tests', module)).map((i) => [i.id, i] as const));
-  if (items.size === 0) return [];
+  // The cases a later passage of the exam draws from are corrected as the questions of the test are.
+  const [test, reserve] = await Promise.all([
+    lireBanque('banque-tests', module),
+    casDeLEpreuve(module),
+  ]);
+  const items = new Map([...reserve, ...test].map((i): [string, ItemBanque] => [i.id, i]));
+  if (test.length === 0) return [];
   const serie = await derniereSerieDuTest(userId, module, [...items.keys()]);
   if (serie === null) return [];
   const lignes = await db.learningQuizAttempt.findMany({
     where: { userId, seriesId: serie },
     orderBy: { ordre: 'asc' },
-    select: { itemId: true, reussie: true, attemptKey: true, certitude: true },
+    select: { itemId: true, reussie: true, attemptKey: true, certitude: true, choix: true },
   });
   const images = await imagesDesQuestions(
     module,
@@ -104,6 +137,7 @@ export async function correctionsDuDernierTest(
     if (!item) return [];
     const image = item.image ? images.get(item.image) : undefined;
     const certitude = CERTITUDES.find((c) => c === l.certitude);
+    const choix = rangChoisi(l.choix, item.options);
     const vue: CorrectionVue = {
       ...corriger(item, l.reussie),
       enonce: item.enonce,
@@ -112,6 +146,9 @@ export async function correctionsDuDernierTest(
       attemptKey: l.attemptKey,
       ...(certitude ? { certitude } : {}),
       ...(image ? { image } : {}),
+      ...(item.graphique ? { graphique: item.graphique } : {}),
+      options: item.options,
+      ...(choix >= 0 ? { choix } : {}),
     };
     return [vue];
   });
@@ -123,12 +160,13 @@ export const cleSiAlors = (module: ModuleId): string => `${module}.si-alors`;
 
 /**
  * Product decision: at the mirror of module 1 only, after « si... alors », an optional line he
- * writes to himself. Once stored it is never read back here, not even its text (the mirror only knows it is kept) ; the
- * phase that closes « Rédacteur de plans » gives it back at the end of the formation.
+ * writes to himself. Once stored, that mirror never shows its text (it says it is kept) ; the mirror that closes
+ * the formation gives it back, dated, before anything else (`Miroir.lettreRendue`).
  */
 export const MOMENT_LETTRE = 'lettre';
 export const cleLettre = (module: ModuleId): string => `${module}.lettre`;
-export const lettreDemandee = (module: ModuleId): boolean => module === 'independance-education';
+const MODULE_DE_LA_LETTRE: ModuleId = 'independance-education';
+export const lettreDemandee = (module: ModuleId): boolean => module === MODULE_DE_LA_LETTRE;
 
 /**
  * Product decision: the next module opens by his return, in one
@@ -170,6 +208,42 @@ export const RAPPEL_DU_MIROIR: Partial<Readonly<Record<ModuleId, string>>> = {
   'independance-education': CLE_TEST_DISPARITION,
 };
 
+/** The module that closes the formation: the last of the open chain, so a module opened later moves the end by itself. */
+const closLaFormation = (module: ModuleId): boolean => chaineOuverte().at(-1)?.id === module;
+
+/**
+ * Product decision: the test of card 8 comes back at three levels, the end of module 2, of module 4 and of the
+ * formation, all his answers side by side: his words and his chart of then, his words of each level closed since, his
+ * words of the day. Nothing new is asked nor kept: his words of a level are what he wrote in that module, alone in front
+ * of a chart, under the question he then answered. Module 2: the expectation of his first replay (the frozen key of that
+ * block) ; modules 4 and 5: the daily reading of his sealed replay report.
+ */
+const estUnPalier = (module: ModuleId): boolean =>
+  module === 'parametres-tradingview' ||
+  module === 'comprehension-de-marche' ||
+  closLaFormation(module);
+const cleDuPremierReplay = (module: ModuleId): string | null =>
+  module === 'parametres-tradingview' ? `${module}.mon-premier-replay` : null;
+/** The levels of this mirror, oldest first, its own module last ; none when the module is no level. */
+const paliersDuMiroir = (module: ModuleId): readonly ModuleId[] => {
+  if (!estUnPalier(module)) return [];
+  const chaine = chaineOuverte().map((m) => m.id);
+  return [...chaine.slice(0, chaine.indexOf(module)).filter(estUnPalier), module];
+};
+
+/** The day he wrote it, in full, on the formation's clock (Paris): months may have passed. */
+const JOUR = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Europe/Paris',
+});
+/** « Module 1 · 22 décembre 2026 », in the words the app already uses. */
+const quand = (module: ModuleId, le: Date): string =>
+  COPY['rail.module'].replace('{n}', () => String(numeroAffiche(module))) +
+  COPY['meta.separateur'] +
+  JOUR.format(le);
+
 /** The last step of the module's chain: the mirror exists once it is submitted (after the test, for module 1). */
 export function derniereEtape(module: ModuleId): TypeEtape | null {
   return moduleParcours(module).etapes.at(-1)?.type ?? null;
@@ -182,6 +256,23 @@ export type EvaluationVue = {
   readonly objectif: string;
   readonly etat: EtatAuto | null;
 };
+/** Words of his given back: the module and the day he wrote them, the question as he saw it, his answer. */
+export type MotsDates = {
+  readonly quand: string;
+  readonly question: string;
+  /** The question is the instruction of a card (« ouvre ton graphique »): nothing to do here, so the screen folds it. */
+  readonly consigne: boolean;
+  readonly reponse: string;
+};
+export type Palier = {
+  readonly alors: MotsDates;
+  /** The address of his chart, as its one writer checked it (`deposerProductionAction`), or null: he gave none. */
+  readonly lien: string | null;
+  /** What he wrote at each level closed since, oldest first ; a level where nothing is kept is left out. */
+  readonly entre: readonly MotsDates[];
+  /** What he wrote in this module alone in front of a chart, under its own question ; null, nothing kept. */
+  readonly duJour: MotsDates | null;
+};
 export type Miroir = {
   readonly avant: PaireMiroir | null;
   readonly apres: PaireMiroir | null;
@@ -192,22 +283,25 @@ export type Miroir = {
   readonly rappel: string | null;
   /** His letter: to write, kept (never its text), or null when this module's mirror does not ask it. */
   readonly lettre: 'a-ecrire' | 'gardee' | null;
+  /** The mirror that closes the formation only: his letter, given back whole and dated ; null, he wrote none. */
+  readonly lettreRendue: { readonly texte: string; readonly quand: string } | null;
+  /** A level only (`estUnPalier`): the test of card 8 come back ; null, he wrote nothing there, so nothing shows. */
+  readonly palier: Palier | null;
   /**
    * Product decision: the mirror invites him to play the session of his sentence alone, if he wants. Module 1 only (the
    * session it names opens module 2), once his sentence is kept (without one, module 2 opens asking nothing), and never
-   * when that sentence reads as a crisis: no invitation to trade alone under the crisis help.
+   * when a text of his this mirror shows reads as a crisis (`niveau`), nor when his letter does, which it only says kept:
+   * no invitation to trade alone under the crisis help, nor on the visit after it.
+   * Read on the cleaned text only (the raw input is not kept): the screen also hides it when an answer of the visit came
+   * back with a crisis level.
    */
   readonly seul: boolean;
+  /** The crisis level of the texts of his the mirror shows again, every one of them: the help stands over them. */
+  readonly niveau: NiveauAlerte | null;
 };
 
 /** The module whose mirror carries the invitation « Seul »: typed, so a renamed module fails the build, never silently. */
 const MODULE_DU_SEUL: ModuleId = 'independance-education';
-
-/**
- * A stored sentence that reads as a crisis, by the reading the actions use ; on the cleaned text only (the raw input is not
- * kept): the screen also hides « Seul » when an answer of the visit came back with a crisis level.
- */
-const enCrise = (texte: string): boolean => niveauAlerte(texte) !== null;
 
 /** What a module's served cards must carry for its mirror (REGLES §15 point 23): each one missing is a red witness. */
 export type ManqueMiroir = 'avant' | 'apres' | 'auto-evaluation';
@@ -246,15 +340,29 @@ export async function miroirDuModule(
   const apres = questionDuMiroir(module, lecons, 'apres');
   const portes = objectifsPortes(module, lecons);
   const rappel = RAPPEL_DU_MIROIR[module] ?? null;
+  const paliers = paliersDuMiroir(module);
   const cles = [
     ...new Set(
-      [avant?.questionKey, apres?.questionKey, cleSiAlors(module), rappel].filter(Boolean),
+      [
+        avant?.questionKey,
+        apres?.questionKey,
+        cleSiAlors(module),
+        rappel,
+        ...(paliers.length > 0 ? [CLE_TEST_DISPARITION, ...paliers.map(cleDuPremierReplay)] : []),
+        closLaFormation(module) ? cleLettre(MODULE_DE_LA_LETTRE) : null,
+      ].filter(Boolean),
     ),
   ] as string[];
-  const [reponses, evaluations, lettre] = await Promise.all([
+  const [reponses, evaluations, lettre, rapports] = await Promise.all([
     db.formationFreeAnswer.findMany({
       where: { userId, questionKey: { in: cles } },
-      select: { questionKey: true, moment: true, answerText: true },
+      select: {
+        questionKey: true,
+        moment: true,
+        questionText: true,
+        answerText: true,
+        createdAt: true,
+      },
     }),
     portes.length > 0
       ? db.learningEvent.findMany({
@@ -264,33 +372,102 @@ export async function miroirDuModule(
           select: { objectifId: true, payload: true },
         })
       : Promise.resolve([]),
-    // His letter: whether it is kept, never its text (it comes back only at the end of the formation).
+    // His letter: whether it is kept. Its text is never shown here (it comes back at the end of the formation), and is
+    // read for « Seul » alone, once the privacy page says the filter reads his texts again.
     lettreDemandee(module)
       ? db.formationFreeAnswer.findFirst({
           where: { userId, questionKey: cleLettre(module), moment: MOMENT_LETTRE },
-          select: { id: true },
+          select: { id: true, answerText: relectureAnnoncee() },
         })
       : Promise.resolve(undefined),
+    Promise.all(
+      paliers
+        .filter((m) => aCompteRendu(m))
+        .map(async (m) => ({ module: m, ...(await lireCompteRendu(userId, m)) })),
+    ),
   ]);
+  const ligne = (questionKey: string, moment: string) =>
+    reponses.find((r) => r.questionKey === questionKey && r.moment === moment);
   const reponse = (questionKey: string, moment: string) =>
-    reponses.find((r) => r.questionKey === questionKey && r.moment === moment)?.answerText ?? null;
+    ligne(questionKey, moment)?.answerText ?? null;
   const etats = new Map<string, EtatAuto>();
   for (const e of evaluations) {
     const etat = etatDe(e.payload);
     if (e.objectifId && etat) etats.set(e.objectifId, etat);
   }
   const siAlors = reponse(cleSiAlors(module), MOMENT_SI_ALORS);
+  const dAvant = avant ? reponse(avant.questionKey, 'avant') : null;
+  const dApres = apres ? reponse(apres.questionKey, 'apres') : null;
+  const duRappel = rappel ? reponse(rappel, 'carte') : null;
+  const mots = (de: ModuleId, questionKey: string): MotsDates | null => {
+    const l = ligne(questionKey, 'carte');
+    return l
+      ? {
+          quand: quand(de, l.createdAt),
+          question: l.questionText,
+          consigne: true,
+          reponse: l.answerText,
+        }
+      : null;
+  };
+  const motsDuPalier = (de: ModuleId): MotsDates | null => {
+    const replay = cleDuPremierReplay(de);
+    if (replay) return mots(de, replay);
+    const rapport = rapports.find((r) => r.module === de);
+    const lecture = rapport?.avant?.['lecture-daily'];
+    return rapport?.scelleLe && lecture
+      ? {
+          quand: quand(de, rapport.scelleLe),
+          question: COPY['compte-rendu.avant.lecture-daily'],
+          consigne: false,
+          reponse: lecture,
+        }
+      : null;
+  };
+  const alors = paliers.length > 0 ? mots('independance-education', CLE_TEST_DISPARITION) : null;
+  const palier: Palier | null = alors
+    ? {
+        alors,
+        lien: reponse(CLE_TEST_DISPARITION, MOMENT_LIEN),
+        entre: paliers.slice(0, -1).flatMap((m) => motsDuPalier(m) ?? []),
+        duJour: motsDuPalier(module),
+      }
+    : null;
+  const rendue = closLaFormation(module)
+    ? ligne(cleLettre(MODULE_DE_LA_LETTRE), MOMENT_LETTRE)
+    : undefined;
+  // Every text of his this mirror shows again: one that reads as a crisis brings the help over all of them. Until the
+  // privacy page names them, his sentence « si... alors » alone, the one it names.
+  const remontres = relectureAnnoncee()
+    ? [
+        dAvant,
+        dApres,
+        siAlors,
+        duRappel,
+        palier?.alors.reponse,
+        ...(palier?.entre.map((m) => m.reponse) ?? []),
+        palier?.duJour?.reponse,
+        rendue?.answerText,
+      ]
+    : [siAlors];
+  const niveau = niveauAlerte(...remontres.filter((t) => typeof t === 'string'));
+  const lettreCalme = !lettre?.answerText || niveauAlerte(lettre.answerText) === null;
   return {
-    avant: avant ? { question: avant.enonce, reponse: reponse(avant.questionKey, 'avant') } : null,
-    apres: apres ? { question: apres.enonce, reponse: reponse(apres.questionKey, 'apres') } : null,
+    avant: avant ? { question: avant.enonce, reponse: dAvant } : null,
+    apres: apres ? { question: apres.enonce, reponse: dApres } : null,
     evaluations: portes.map((o) => ({
       id: o.id,
       objectif: o.contenu,
       etat: etats.get(o.id) ?? null,
     })),
     siAlors,
-    rappel: rappel ? reponse(rappel, 'carte') : null,
+    rappel: duRappel,
     lettre: lettre === undefined ? null : lettre ? 'gardee' : 'a-ecrire',
-    seul: module === MODULE_DU_SEUL && siAlors !== null && !enCrise(siAlors),
+    lettreRendue: rendue
+      ? { texte: rendue.answerText, quand: quand(MODULE_DE_LA_LETTRE, rendue.createdAt) }
+      : null,
+    palier,
+    seul: module === MODULE_DU_SEUL && siAlors !== null && niveau === null && lettreCalme,
+    niveau,
   };
 }

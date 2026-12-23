@@ -718,6 +718,266 @@
         "retour": false
       },
       "lireCleEtape": null
+    },
+    {
+      "id": "exercice_pratique",
+      "ecrivain": "jouerPratiqueAction",
+      "envoi": {
+        "kind": "exercice_joue",
+        "eventKey": "00000000-0000-4000-8000-000000000830",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "pratique",
+        "payload": {
+          "exercice": "pratique",
+          "id": "testxy-2019-01-13-temoin",
+          "choix": [1, 0, 1, 0],
+          "certitudes": ["plutot", "certain", "plutot", "plutot"],
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000830",
+        "kind": "exercice_joue",
+        "unitKey": "pratique",
+        "objectifId": null,
+        "payload": {
+          "exercice": "pratique",
+          "id": "testxy-2019-01-13-temoin",
+          "choix": [1, 0, 1, 0],
+          "certitudes": ["plutot", "certain", "plutot", "plutot"],
+          "version": 1
+        },
+        "contentHash": "3dd6c3bd26b5e276534d18f42164117d74165bdd7685666e1002c9f220041ada",
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "exercice_scene",
+      "ecrivain": "jouerExerciceAction",
+      "envoi": {
+        "kind": "exercice_joue",
+        "eventKey": "00000000-0000-4000-8000-000000000831",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "independance-education.carte.carte-a",
+        "payload": {
+          "exercice": "scene",
+          "moment": "combien",
+          "valeurs": {
+            "combien": 40
+          },
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000831",
+        "kind": "exercice_joue",
+        "unitKey": "independance-education.carte.carte-a",
+        "objectifId": null,
+        "payload": {
+          "exercice": "scene",
+          "moment": "combien",
+          "valeurs": {
+            "combien": 40
+          },
+          "version": 1
+        },
+        "contentHash": "f0c6cae4bd061bad7c4ba2c478d8d128dc4234e0879f50f69b708c9842dc38e3",
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "exercice_fiche",
+      "ecrivain": "jouerExerciceAction",
+      "envoi": {
+        "kind": "exercice_joue",
+        "eventKey": "00000000-0000-4000-8000-000000000832",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "fiche.fin.independance-education",
+        "payload": {
+          "exercice": "fiche",
+          "fiche": "regle",
+          "sujet": "mienne",
+          "moment": null,
+          "valeurs": {
+            "quand": "perte"
+          },
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000832",
+        "kind": "exercice_joue",
+        "unitKey": "fiche.fin.independance-education",
+        "objectifId": null,
+        "payload": {
+          "exercice": "fiche",
+          "fiche": "regle",
+          "sujet": "mienne",
+          "moment": null,
+          "valeurs": {
+            "quand": "perte"
+          },
+          "version": 1
+        },
+        "contentHash": null,
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
+    },
+    {
+      "id": "exercice_fiche_de_carte",
+      "ecrivain": "jouerExerciceAction",
+      "envoi": {
+        "kind": "exercice_joue",
+        "eventKey": "00000000-0000-4000-8000-000000000833",
+        "occurredAt": "2026-09-27T08:00:00Z",
+        "unitKey": "independance-education.carte.carte-a",
+        "payload": {
+          "exercice": "scene",
+          "moment": "deux",
+          "valeurs": {
+            "deux": [2]
+          },
+          "version": 1
+        }
+      },
+      "ecrite": {
+        "userId": "usr_fictif_1000000001",
+        "eventKey": "00000000-0000-4000-8000-000000000833",
+        "kind": "exercice_joue",
+        "unitKey": "independance-education.carte.carte-a",
+        "objectifId": null,
+        "payload": {
+          "exercice": "fiche",
+          "fiche": "regle",
+          "sujet": "mienne",
+          "moment": "deux",
+          "valeurs": {
+            "quand": "perte"
+          },
+          "version": 1
+        },
+        "contentHash": "f0c6cae4bd061bad7c4ba2c478d8d128dc4234e0879f50f69b708c9842dc38e3",
+        "occurredAt": {
+          "$date": "2026-09-27T08:00:00.000Z"
+        }
+      },
+      "recordedAt": "2026-09-27T08:00:05.000Z",
+      "maintenant": "2026-09-28T08:00:00.000Z",
+      "exporte": [
+        "eventKey",
+        "kind",
+        "unitKey",
+        "objectifId",
+        "payload",
+        "contentHash",
+        "occurredAt"
+      ],
+      "faitsDepuisCles": {
+        "actes": {},
+        "comptesRendusDeposes": 0,
+        "entreeVue": false,
+        "sousUnites": []
+      },
+      "ouEnEst": {
+        "entreeVue": false,
+        "entreeLe": null,
+        "module": "independance-education",
+        "etape": "video",
+        "carte": null,
+        "palier": null,
+        "retour": false
+      },
+      "lireCleEtape": null
     }
   ]
 }

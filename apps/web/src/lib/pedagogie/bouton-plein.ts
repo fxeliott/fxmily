@@ -23,9 +23,11 @@ export type EcranDuModule = {
   readonly seance: boolean;
   /** (b) The question before the video is posed, neither answered nor set aside (stale included: « Recharger »). */
   readonly questionAvant: boolean;
+  /** (b) The questions before the video are still to answer, none set aside: they come before it, never in its way. */
+  readonly avantTest: boolean;
   /** (c) « Regarder » offers a video not seen yet, or the next part. */
   readonly aRegarder: boolean;
-  /** (d) The video plays and the gate offers its declaration. */
+  /** (d) The video went to its end and the gate offers its declaration. */
   readonly declaration: boolean;
   /** (e) The open step whose screen is served, and where its gesture lives ; null otherwise. */
   readonly etape: GesteDeLEtape | null;
@@ -36,6 +38,7 @@ export type BoutonPlein =
   | 'valider'
   | 'seance'
   | 'question-avant'
+  | 'avant-test'
   | 'regarder'
   | 'declaration'
   | `etape:${GesteDeLEtape}`;
@@ -47,6 +50,7 @@ export function boutonPlein(e: EcranDuModule): BoutonPlein | null {
   if (e.porteOuverte) return 'valider';
   if (e.seance) return 'seance';
   if (e.questionAvant) return 'question-avant';
+  if (e.avantTest) return 'avant-test';
   if (e.aRegarder) return 'regarder';
   if (e.declaration) return 'declaration';
   return e.etape ? `etape:${e.etape}` : null;

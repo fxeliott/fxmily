@@ -1,4 +1,5 @@
-// lib/dessins.mjs : le garde des dessins, cote TEXTE. Aucune dependance, aucun rendu.
+// lib/dessins.mjs : le garde des dessins, cote TEXTE. Aucun rendu ; deux dependances, le lecteur du bloc graphique et celui
+// des scenes de l'app (graphique.ts et scene.ts, purs), importes tels quels : ce que l'ecran refuserait n'entre pas.
 // contrat : la liste des dessins attendus d'un module vit AVEC le cours, dessins/<module>.json : une entree par bloc
 // schema, simulateur ou analogie de ses cartes, { carte, type, attributs, lignes, rendu, nombres? }. « lignes » sont les
 // lignes que le composant recoit ; « rendu » est le texte qu'un membre lit dans le dessin rendu par l'app (ecrit et juge
@@ -11,7 +12,11 @@
 // Deux lecteurs lisent une carte : lireCarte (apps/web/src/lib/pedagogie/lecon/schema.ts, l'ecran) et blocsDeDessin
 // (ici). juger-dessins.test.ts les compare sur des cartes fictives et sur chaque carte du vrai cours.
 
-export const TYPES_DESSINES = ['schema', 'simulateur', 'analogie'];
+import { lireGraphique } from '../../../apps/web/src/lib/pedagogie/graphique.ts';
+import { fautesDesMots } from '../../../apps/web/src/lib/pedagogie/glossaire.ts';
+import { lireScene } from '../../../apps/web/src/lib/pedagogie/scene.ts';
+
+export const TYPES_DESSINES = ['schema', 'simulateur', 'analogie', 'graphique'];
 /** Les champs que le chargeur compare (le texte) ; le test de l'app compare aussi le rendu et les nombres. */
 export const CHAMPS_TEXTE = ['carte', 'type', 'attributs', 'lignes'];
 
@@ -27,29 +32,32 @@ const lignesLues = (texte) =>
     .split(/\r?\n/);
 
 /**
- * Les blocs de dessin d'une carte, dans l'ordre : { type, attributs, lignes }. Meme grammaire que lireCarte, memes
- * refus (bloc imbrique, attribut mal forme, fermeture sans bloc, bloc non ferme) : une carte que l'ecran refuserait
- * leve ici aussi.
+ * Les noeuds d'une carte, dans l'ordre, comme lireCarte les rend : { nature: 'texte', texte } ou { nature: 'bloc', bloc:
+ * { type, attributs, texte } }. Meme grammaire, memes refus (bloc imbrique, attribut mal forme, fermeture sans bloc, bloc
+ * non ferme) : une carte que l'ecran refuserait leve ici aussi.
  */
-export function blocsDeDessin(texte) {
+export function noeudsDe(texte) {
   const out = [];
   let bloc = null;
+  let para = [];
+  const fermerPara = () => {
+    const t = para.join('\n').trim();
+    if (t) out.push({ nature: 'texte', texte: t });
+    para = [];
+  };
   for (const l of lignesLues(texte)) {
     const ouvre = RE_OUVRE.exec(l);
     if (bloc) {
       if (RE_FERME.test(l)) {
-        if (TYPES_DESSINES.includes(bloc.type))
-          out.push({
-            type: bloc.type,
-            attributs: bloc.attributs,
-            lignes: bloc.lignes.map((x) => x.trim()).filter(Boolean),
-          });
+        const { type, attributs, lignes } = bloc;
+        out.push({ nature: 'bloc', bloc: { type, attributs, texte: lignes.join('\n').trim() } });
         bloc = null;
       } else if (ouvre) throw new Error('bloc imbrique');
       else bloc.lignes.push(l);
       continue;
     }
     if (ouvre) {
+      fermerPara();
       const attributs = {};
       for (const jeton of ouvre[2].trim().split(/\s+/).filter(Boolean)) {
         const m = /^([a-z][a-z0-9-]*)=(\S+)$/.exec(jeton);
@@ -58,9 +66,46 @@ export function blocsDeDessin(texte) {
       }
       bloc = { type: ouvre[1], attributs, lignes: [] };
     } else if (RE_FERME.test(l)) throw new Error('fermeture sans bloc ouvert');
+    else if (l.trim() === '') fermerPara();
+    else para.push(l);
   }
   if (bloc) throw new Error('bloc non ferme');
+  fermerPara();
   return out;
+}
+
+/** Les blocs de dessin d'une carte, dans l'ordre : { type, attributs, lignes }. */
+export const blocsDeDessin = (texte) =>
+  noeudsDe(texte).flatMap(({ bloc }) =>
+    bloc && TYPES_DESSINES.includes(bloc.type)
+      ? [
+          {
+            type: bloc.type,
+            attributs: bloc.attributs,
+            lignes: bloc.texte
+              .split('\n')
+              .map((x) => x.trim())
+              .filter(Boolean),
+          },
+        ]
+      : [],
+  );
+
+/**
+ * Les refus des cartes en scene d'un module (lib/pedagogie/scene.ts, le lecteur de l'app, importe tel quel) : un moment
+ * inconnu, un geste sans juste, un titre ou une phrase trop longs, des donnees que son acteur refuse, un mot du metier que
+ * la scene ecrit sans qu'un moment l'explique. Une carte sans scene ne doit rien.
+ */
+export function refusScenes(cartes) {
+  return cartes.flatMap((c) => {
+    try {
+      const { scene, fautes } = lireScene(noeudsDe(c.texte));
+      return [...fautes, ...(scene ? fautesDesMots(scene) : [])].map((f) => `${c.carte} : ${f}`);
+    } catch {
+      // Une carte illisible est deja nommee par le garde des dessins.
+      return [];
+    }
+  });
 }
 
 /**
@@ -72,6 +117,10 @@ export function blocsDeDessin(texte) {
  */
 const visible = (texte) =>
   lignesLues(texte)
+    .join('\n')
+    // Un nombre des donnees d'une scene ne se lit pas : la carte doit le dire ailleurs.
+    .replace(/^[ \t]*:::[ \t]*scene\b[\s\S]*?^[ \t]*:::[ \t]*$/gm, '')
+    .split('\n')
     .filter((l) => !/^[ \t]*:::/.test(l))
     .join('\n');
 
@@ -159,7 +208,12 @@ export function refusDessins(cartes, liste) {
   const lus = [];
   for (const c of cartes) {
     try {
-      for (const b of blocsDeDessin(c.texte)) lus.push({ carte: c.carte, ...b });
+      for (const b of blocsDeDessin(c.texte)) {
+        lus.push({ carte: c.carte, ...b });
+        if (b.type === 'graphique')
+          for (const f of lireGraphique(b.attributs, b.lignes.join('\n')).fautes)
+            refus.push(`${nom({ carte: c.carte, ...b })} : ${f}`);
+      }
     } catch (e) {
       refus.push(`${c.carte} : carte illisible (${e.message})`);
     }

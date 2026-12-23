@@ -436,7 +436,7 @@ describe('les moments forts du module : carte 8 et miroir', () => {
     expect(lu.illustration).toEqual(ill.momentFortDe(ix, SLUG, 'carte-8'));
     expect(lu.illustration.calques).toHaveLength(5);
     for (const autre of [
-      'fxmily-passee-a-la-grille',
+      'le-revenu-passif-existe',
       'constructor',
       'toString',
       '__proto__',

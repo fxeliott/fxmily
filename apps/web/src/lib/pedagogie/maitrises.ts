@@ -12,6 +12,7 @@ import {
   type ObjectifDuControle,
   type QuestionDuTest,
 } from './controle';
+import { epreuveReussie } from './epreuve/regles';
 import { OBJECTIFS } from './objectifs';
 import type { ModuleId } from './parcours';
 import { PREFIXE_REVISION, type LigneRevision } from './revisions';
@@ -30,7 +31,7 @@ export const FAMILLES = [
       'independance-education.rediger-sa-reunion-du-matin',
       'independance-education.distinguer-trading-et-placement',
       'independance-education.situer-son-profil',
-      'independance-education.juger-un-discours',
+      'independance-education.decider-seul',
     ],
   },
   {
@@ -130,7 +131,12 @@ export const NIVEAUX: readonly {
   { rang: 7, id: 'independant', exige: null },
 ];
 
-export const BADGES = ['certitude-juste', 'erreur-localisee', 'regard-neuf'] as const;
+export const BADGES = [
+  'certitude-juste',
+  'erreur-localisee',
+  'regard-neuf',
+  'decide-seul',
+] as const;
 export type BadgeId = (typeof BADGES)[number];
 
 /** Tier II: each notion right at a review at least this many calendar days (Paris) after tier I. */
@@ -160,12 +166,24 @@ export type ModuleDuControle = {
   readonly module: ModuleId;
   readonly objectifs: readonly ObjectifDuControle[];
   readonly questionsDuTest: readonly QuestionDuTest[];
+  /** His last passage of the exam (epreuve/suivi.ts) ; absent, he never began one, and nothing is asked of him by it. */
+  readonly epreuve?: {
+    /** The hour of its first act: before it, the exam asked nothing of him. */
+    readonly depuis: Date;
+    readonly gestes: ReadonlyMap<string, Date | null>;
+    readonly badge: { readonly le: Date; readonly evenements: readonly string[] } | null;
+  };
+};
+
+/** The badge of the exam, by module. */
+const BADGE_DE_L_EPREUVE: Partial<Record<ModuleId, BadgeId>> = {
+  'independance-education': 'decide-seul',
 };
 
 export type DonneesMaitrises = {
   readonly modules: readonly ModuleDuControle[];
   readonly tentatives: readonly TentativeGain[];
-  /** `cleEcrite` of each free answer he sent, with the server's hour it was stored. */
+  /** `cleEcrite` of each free answer he sent, and the key of each card he has done, with the server's hour it was stored. */
   readonly ecrits: ReadonlyMap<string, Date>;
   /** His `erreur_expliquee` events: the row id and the attempt it explains. */
   readonly erreursExpliquees: readonly { readonly id: string; readonly attemptKey: string }[];
@@ -199,7 +217,7 @@ const JOUR_PARIS = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 /** The calendar day of an instant in Paris, as a day number (a review on day 21 counts whatever its hour). */
-function jourParis(d: Date): number {
+export function jourParis(d: Date): number {
   const [a, m, j] = JOUR_PARIS.format(d).split('-').map(Number);
   return Date.UTC(a!, m! - 1, j!) / 86_400_000;
 }
@@ -217,7 +235,7 @@ type Instant = {
 
 /**
  * The check of one module replayed at each moment its verdict can turn « acquis »: the end of each test series and the
- * hour of each text sent. A review missed only takes away, so it is read inside the verdict, never as a moment.
+ * hour of each text sent or card done. A review missed only takes away, so it is read inside the verdict, never as a moment.
  */
 function chronologie(
   m: ModuleDuControle,
@@ -231,6 +249,8 @@ function chronologie(
     if (items.has(l.itemId) && !l.seriesId.startsWith(PREFIXE_REVISION))
       moments.add(l.le.getTime());
   for (const d of ecrits.values()) moments.add(d.getTime());
+  for (const d of m.epreuve?.gestes.values() ?? []) if (d) moments.add(d.getTime());
+  if (m.epreuve?.badge) moments.add(m.epreuve.badge.le.getTime());
   return [...moments]
     .sort((a, b) => a - b)
     .map((t) => {
@@ -241,6 +261,12 @@ function chronologie(
         questionsDuTest: m.questionsDuTest,
         lignes: jusque,
         ecrits: ecritsA,
+        // A gesture counts from the hour it was proven ; before the first act of his exam, nothing was asked of him by it.
+        gestes: new Map(
+          m.epreuve && m.epreuve.depuis.getTime() <= t
+            ? [...m.epreuve.gestes].map(([o, d]) => [o, d !== null && d.getTime() <= t])
+            : [],
+        ),
       });
       return {
         le: new Date(t),
@@ -287,11 +313,15 @@ export function constaterGains(donnees: DonneesMaitrises, maintenant: Date): rea
   );
   const gains: Gain[] = [];
 
-  // Tiers I and II of each family.
+  // Tiers I and II of each family. A family asks for the objectives his served cards carry, and for no other: one the course no
+  // longer teaches could be proven by nobody, and it held its family, then the first level and every one after it.
   for (const f of FAMILLES) {
     const leModule = moduleDe(f.objectifs[0]);
-    const notions = notionsDe(f.objectifs);
-    const i = (chronos.get(leModule) ?? []).find((x) => f.objectifs.every((o) => x.acquis.has(o)));
+    const servis = donnees.modules.find((m) => m.module === leModule)?.objectifs ?? [];
+    const demandes = f.objectifs.filter((o) => servis.some((s) => s.id === o));
+    if (demandes.length === 0) continue;
+    const notions = notionsDe(demandes);
+    const i = (chronos.get(leModule) ?? []).find((x) => demandes.every((o) => x.acquis.has(o)));
     if (!i) continue;
     gains.push(
       gain('palier', clePalier(f.id, 1), i.le, {
@@ -391,6 +421,17 @@ export function constaterGains(donnees: DonneesMaitrises, maintenant: Date): rea
       }),
     );
     break;
+  }
+
+  // The badge of an exam: its morning, its instant and where he filed the trade, and its objectives but one, at its last act.
+  for (const m of donnees.modules) {
+    const id = BADGE_DE_L_EPREUVE[m.module];
+    const b = m.epreuve?.badge;
+    if (!id || !b || b.le.getTime() > fin) continue;
+    const alors = (chronos.get(m.module) ?? []).find((x) => x.le.getTime() === b.le.getTime());
+    const tenus = { matin: true, instant: true, case: true, cherche: true } as const;
+    if (alors && epreuveReussie(tenus, alors.acquis.size, m.objectifs.length))
+      gains.push(gain('badge', cleBadge(id), b.le, { evenements: b.evenements }));
   }
 
   return gains.sort((a, b) => a.gagneLe.getTime() - b.gagneLe.getTime());

@@ -200,12 +200,14 @@ export function criseDe(...textes: readonly string[]): CrisisDetection {
   return { level: plusHaut(lectures.map((l) => l.level)), matches };
 }
 
+export type NiveauAlerte = 'high' | 'medium';
+
 /**
  * The crisis level the formation answers, high or medium, or null: one reading, shared by the actions that store an
- * answer (on the raw input and the cleaned one) and by the mirror that reads a stored answer back (the mirror once
- * kept its own copy of this test, and only its high branch was tested).
+ * answer (on the raw input and the cleaned one) and by the screens that show a stored answer again (the report, the
+ * mirror, the return on his sentence): his words of distress never come back without the numbers.
  */
-export function niveauAlerte(...textes: readonly string[]): 'high' | 'medium' | null {
+export function niveauAlerte(...textes: readonly string[]): NiveauAlerte | null {
   const { level } = criseDe(...textes);
   return level === 'high' || level === 'medium' ? level : null;
 }

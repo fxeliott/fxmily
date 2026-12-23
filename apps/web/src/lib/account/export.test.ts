@@ -57,6 +57,8 @@ const formationFreeAnswerFindMany = vi.fn();
 const formationDeliveryFindMany = vi.fn();
 const formationPreferenceFindUnique = vi.fn();
 const formationGainFindMany = vi.fn();
+const formationEchangeFindMany = vi.fn();
+const formationRefusFindMany = vi.fn();
 const trainingExAnteFindMany = vi.fn();
 // The warning is observed, and one test can make the notion-state
 // computation fail ; everywhere else the real computation runs.
@@ -114,6 +116,8 @@ vi.mock('@/lib/db', () => ({
     formationPreference: { findUnique: formationPreferenceFindUnique },
     trainingExAnte: { findMany: trainingExAnteFindMany },
     formationGain: { findMany: formationGainFindMany },
+    formationEchange: { findMany: formationEchangeFindMany },
+    formationRefus: { findMany: formationRefusFindMany },
   },
 }));
 vi.mock('@/lib/observability', () => ({ reportWarning: reportWarningMock }));
@@ -200,6 +204,8 @@ beforeEach(() => {
   memberProfileFindFirst.mockReset();
   formationPreferenceFindUnique.mockReset();
   formationGainFindMany.mockReset();
+  formationEchangeFindMany.mockReset();
+  formationRefusFindMany.mockReset();
   for (const fn of ALL_FIND_MANY) fn.mockReset();
 
   // Default empty results for all readers — tests override what they need.
@@ -208,6 +214,8 @@ beforeEach(() => {
   memberProfileFindFirst.mockResolvedValue(null);
   formationPreferenceFindUnique.mockResolvedValue(null);
   formationGainFindMany.mockResolvedValue([]);
+  formationEchangeFindMany.mockResolvedValue([]);
+  formationRefusFindMany.mockResolvedValue([]);
   for (const fn of ALL_FIND_MANY) fn.mockResolvedValue([]);
 });
 
@@ -286,6 +294,8 @@ const EMPTY_SNAPSHOT = {
   formationDeliveries: [],
   formationPreference: null,
   formationGains: [],
+  formationEchanges: [],
+  formationRefus: [],
   trainingExAntes: [],
   deduit: {
     portee: PORTEE_DEDUIT,
@@ -481,6 +491,8 @@ const MODELES_PEDAGOGIE = {
   formationDelivery: 'FormationDelivery',
   formationPreference: 'FormationPreference',
   formationGain: 'FormationGain',
+  formationEchange: 'FormationEchange',
+  formationRefus: 'FormationRefus',
   trainingExAnte: 'TrainingExAnte',
 } as const;
 const LECTEURS = {
@@ -491,6 +503,8 @@ const LECTEURS = {
   formationDelivery: formationDeliveryFindMany,
   formationPreference: formationPreferenceFindUnique,
   formationGain: formationGainFindMany,
+  formationEchange: formationEchangeFindMany,
+  formationRefus: formationRefusFindMany,
   trainingExAnte: trainingExAnteFindMany,
 } as const;
 
@@ -570,7 +584,12 @@ const mesureVideo = (plages: [number, number][]) => ({
   fin: false,
   pageVisible: true,
 });
-const trace = (i: number, kind: 'carte' | 'video', unitKey: string, payload: unknown) => ({
+const trace = (
+  i: number,
+  kind: 'carte' | 'video' | 'ecran',
+  unitKey: string,
+  payload: unknown,
+) => ({
   id: `lt-${i}`,
   traceKey: `tk-${i}`,
   kind,
@@ -584,7 +603,7 @@ const trace = (i: number, kind: 'carte' | 'video', unitKey: string, payload: unk
 
 describe('pedagogie v3 : export des sept tables d apprentissage', () => {
   it('la version est 8 et les sept relations sont exportees, learningTraces a la place de learningUnitStates', () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(9);
+    expect(EXPORT_SCHEMA_VERSION).toBe(11);
     // The unit-state table never had a writer and leaves the schema with this version : the traces of
     // reading and watching take its place, so the count of learning relations stays seven.
     expect(EXPORTED_USER_RELATIONS as readonly string[]).not.toContain('learningUnitStates');
@@ -597,6 +616,8 @@ describe('pedagogie v3 : export des sept tables d apprentissage', () => {
       'formationPreference',
       'trainingExAntes',
       'formationGains',
+      'formationEchanges',
+      'formationRefus',
     ];
     for (const r of relations) {
       expect(EXPORTED_USER_RELATIONS as readonly string[]).toContain(r);
@@ -695,6 +716,45 @@ describe('pedagogie v3 : export des sept tables d apprentissage', () => {
     );
     expect(CHAMPS_PEDAGOGIE.formationGain.exportes).not.toContain('userId');
     expect(Object.keys(CHAMPS_PEDAGOGIE.formationGain.exclus)).toEqual(['userId']);
+  });
+
+  it('ses demandes a Eliott, et tous les mots d Eliott, corriges compris, sortent dans son export', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    const mots = ['Premier mot.', 'Mot corrige.'].map((texte, i) => ({
+      id: `m${i}`,
+      freeAnswerId: 'a1',
+      genre: 'reponse',
+      cle: `cle-${i}`,
+      texte,
+      createdAt: new Date('2026-01-10T10:00:00.000Z'),
+    }));
+    formationEchangeFindMany.mockResolvedValueOnce(mots);
+    const snap = await buildUserDataExport('u1');
+    expect(snap.formationEchanges).toEqual(mots);
+    expect(summariseExport(snap).formationEchangeCount).toBe(2);
+    expect(formationEchangeFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'u1' } }),
+    );
+    // The account of the owner never leaves in a member's file ; the genre says who wrote.
+    expect(Object.keys(CHAMPS_PEDAGOGIE.formationEchange.exclus)).toEqual(['userId', 'auteurId']);
+  });
+
+  it('les trades qu il a refuses et notes sortent dans son export : le jour, la paire, la porte', async () => {
+    userFindUnique.mockResolvedValueOnce(SAFE_USER);
+    const refus = [
+      { jour: new Date('2026-03-18T00:00:00.000Z'), paire: 'EURUSD', porte: 'biais' },
+      { jour: new Date('2026-03-19T00:00:00.000Z'), paire: 'GBPNZD', porte: 'marge' },
+    ];
+    formationRefusFindMany.mockResolvedValueOnce(refus);
+    const snap = await buildUserDataExport('u1');
+    expect(snap.formationRefus).toEqual(refus);
+    expect(summariseExport(snap).formationRefusCount).toBe(2);
+    expect(formationRefusFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'u1' },
+        orderBy: [{ jour: 'asc' }, { paire: 'asc' }, { porte: 'asc' }],
+      }),
+    );
   });
 
   it('les cles du paquet sont classees et les notes pour Eliott ne sortent que dans le deduit', async () => {
@@ -922,6 +982,24 @@ describe('pedagogie v3 : export des sept tables d apprentissage', () => {
     ]);
     expect(snap.learningTraces).toHaveLength(3);
     expect(snap.deduit).not.toHaveProperty('omissionVideos');
+  });
+
+  it('la forme 2 sort entiere : la cause, le dernier geste, la plus longue pause, l ecran quitte et son numero', async () => {
+    const fin = { cause: 'quittee', dernierGeste: '2026-01-01T08:00:00.000Z' };
+    const traces = [
+      trace(1, 'carte', 'module-fictif.carte.lecture', { ...MESURE_CARTE, ...fin }),
+      trace(2, 'video', VIDEO_FICTIVE, { ...mesureVideo([[0, 30]]), pauseMaxMs: 9000 }),
+      trace(3, 'ecran', 'module-fictif.revision', { ...MESURE_CARTE, ...fin }),
+    ].map((t) => ({ ...t, schemaVersion: 2 }));
+    learningTraceFindMany.mockResolvedValue(traces);
+    const snap = await buildUserDataExport('u1');
+    const lu = (t: { kind: unknown; payload: unknown; schemaVersion: unknown }) => [
+      t.kind,
+      t.payload,
+      t.schemaVersion,
+    ];
+    expect(snap.learningTraces.map(lu)).toEqual(traces.map(lu));
+    expect(snap.deduit.videos).toEqual([{ unitKey: VIDEO_FICTIVE, secondesVues: 30 }]);
   });
 
   it('un compte sans trace de video n a aucune video dans le deduit, sans erreur', async () => {
@@ -1330,6 +1408,8 @@ describe('summariseExport — defensive shape handling', () => {
       'formationDeliveryCount',
       'formationPreferenceCount',
       'formationGainCount',
+      'formationEchangeCount',
+      'formationRefusCount',
       'trainingExAnteCount',
     ]);
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { creerMesureCarte, INACTIVITE_MS, type EvenementCarte } from './mesure-carte';
 import { MODULES } from './parcours';
-import { TraceSchema, type Trace } from './traces';
+import { formeDe, TraceSchema, type Trace } from './traces';
 
 // The measure of a card read, a pure machine. Fictitious card, fictitious ids, a past clock only.
 
@@ -33,6 +33,30 @@ describe('mesure d une carte : les tranches', () => {
     expect(traces).toHaveLength(1);
     expect(traces[0]).toMatchObject({ kind: 'carte', unitKey: UNITE, visite: VISITE });
     expect(mesure(traces[0]!)?.visibleMs).toBe(3000);
+  });
+
+  it('sous des mots qui ne les annoncent pas (forme 1) : ni la cause, ni l heure du dernier geste', () => {
+    const jouee = (forme: 1 | 2) => {
+      const m = creerMesureCarte({
+        forme,
+        unitKey: UNITE,
+        visite: VISITE,
+        blocsTotal: 4,
+        cle: () => VISITE,
+        heure: () => '2026-01-01T00:00:00.000Z',
+      });
+      return jouer(m, [
+        { type: 'visible', t: 0 },
+        { type: 'cachee', t: 1000 },
+      ])[0]!;
+    };
+    expect(formeDe(jouee(1))).toBe(1);
+    expect(TraceSchema.safeParse(jouee(1)).success).toBe(true);
+    expect(mesure(jouee(2))).toEqual({
+      ...mesure(jouee(1)),
+      cause: 'cachee',
+      dernierGeste: '2026-01-01T00:00:00.000Z',
+    });
   });
 
   it('cachee puis quittee, ou quittee puis cachee : une seule trace', () => {
@@ -239,6 +263,124 @@ describe('mesure d une carte : la trace rendue', () => {
       blocsAtteints: 0,
       blocsTotal: 0,
       remontees: 0,
+      cause: 'cachee',
+      dernierGeste: '2026-01-01T00:00:00.000Z',
     });
+  });
+});
+
+describe('mesure d une carte : pourquoi elle s arrete, et quand etait son dernier geste', () => {
+  /** A machine whose hour is the test's: `t` (performance.now) and the hour are set apart, as after a sleep. */
+  const avecHeure = (kind?: 'ecran', envoyee?: () => boolean) => {
+    let n = 0;
+    const montre = { h: '08:00' };
+    const m = creerMesureCarte({
+      kind,
+      unitKey: kind ? `${MODULES[0]}.test-de-notion` : UNITE,
+      visite: VISITE,
+      blocsTotal: 4,
+      envoyee,
+      cle: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+      heure: () => `2026-01-01T${montre.h}:00.000Z`,
+    });
+    const a = (h: string, e: EvenementCarte) => {
+      montre.h = h;
+      return m.recevoir(e);
+    };
+    return a;
+  };
+  const fin = (t: Trace | undefined) =>
+    t && t.kind !== 'video' ? [t.mesure.cause, t.mesure.dernierGeste, t.occurredAt] : null;
+  const h = (heure: string) => `2026-01-01T${heure}:00.000Z`;
+
+  it('page quittee, page cachee, plus de geste : trois fins, trois causes', () => {
+    for (const cause of ['quittee', 'cachee'] as const) {
+      const a = avecHeure();
+      a('08:00', { type: 'visible', t: 0 });
+      a('08:02', { type: 'geste', t: 120_000 });
+      expect(fin(a('08:03', { type: cause, t: 180_000 })[0])).toEqual([
+        cause,
+        h('08:02'),
+        h('08:03'),
+      ]);
+    }
+    const a = avecHeure();
+    a('08:00', { type: 'visible', t: 0 });
+    a('08:02', { type: 'geste', t: 120_000 });
+    expect(fin(a('08:08', { type: 'tic', t: 120_000 + INACTIVITE_MS })[0])?.[0]).toBe('inactif');
+    // Hidden long after his last gesture: the slice had already ended, without a gesture.
+    a('09:00', { type: 'geste', t: 3_600_000 });
+    expect(fin(a('09:30', { type: 'cachee', t: 5_400_000 })[0])?.[0]).toBe('inactif');
+  });
+
+  it('ses reponses parties : toute fin dit envoyee ; restees la, chaque fin garde sa cause', () => {
+    for (const [type, t, sans] of [
+      ['quittee', 180_000, 'quittee'],
+      ['cachee', 180_000, 'cachee'],
+      ['tic', INACTIVITE_MS, 'inactif'],
+    ] as const)
+      for (const parties of [true, false]) {
+        const a = avecHeure('ecran', () => parties);
+        a('08:00', { type: 'visible', t: 0 });
+        expect(fin(a('08:04', { type, t })[0])?.[0]).toBe(parties ? 'envoyee' : sans);
+      }
+  });
+
+  it('un ordinateur ferme a 8 h et rouvert a 21 h, sans un geste : la ligne part a 21 h, le dernier geste reste a 8 h', () => {
+    const a = avecHeure();
+    a('08:00', { type: 'visible', t: 0 });
+    a('08:01', { type: 'geste', t: 60_000 });
+    // The clock of the page slept too: one second passed for it, thirteen hours for him.
+    const traces = a('21:00', { type: 'cachee', t: 61_000 });
+    expect(traces.map(fin)).toEqual([['inactif', h('08:01'), h('21:00')]]);
+    expect(mesure(traces[0]!)?.visibleMs).toBe(61_000);
+  });
+
+  it('ferme a 8 h, rouvert a 21 h, et il touche la page : deux lectures, la premiere garde son 8 h', () => {
+    const a = avecHeure();
+    a('08:00', { type: 'visible', t: 0 });
+    a('08:01', { type: 'geste', t: 60_000 });
+    const traces = [
+      ...a('21:00', { type: 'geste', t: 61_000 }),
+      ...a('21:02', { type: 'quittee', t: 181_000 }),
+    ];
+    expect(traces.map(fin)).toEqual([
+      ['inactif', h('08:01'), h('21:00')],
+      ['quittee', h('21:00'), h('21:02')],
+    ]);
+    expect(traces.map((t) => mesure(t)?.visibleMs)).toEqual([61_000, 120_000]);
+  });
+
+  it('une veille de moins de cinq minutes, ou une montre remise en arriere, ne coupe rien', () => {
+    const a = avecHeure();
+    a('08:00', { type: 'visible', t: 0 });
+    a('08:01', { type: 'geste', t: 60_000 });
+    expect(a('08:05', { type: 'geste', t: 61_000 })).toEqual([]);
+    expect(a('07:00', { type: 'geste', t: 62_000 })).toEqual([]);
+    expect(fin(a('07:01', { type: 'cachee', t: 122_000 })[0])).toEqual([
+      'cachee',
+      h('07:00'),
+      h('07:01'),
+    ]);
+  });
+
+  it('sans aucun geste, l heure est celle ou la tranche s est ouverte ; la tranche suivante a la sienne', () => {
+    const a = avecHeure();
+    a('08:00', { type: 'visible', t: 0 });
+    expect(fin(a('08:04', { type: 'cachee', t: 240_000 })[0])).toEqual([
+      'cachee',
+      h('08:00'),
+      h('08:04'),
+    ]);
+    a('10:00', { type: 'visible', t: 7_200_000 });
+    expect(fin(a('10:01', { type: 'quittee', t: 7_260_000 })[0])?.[1]).toBe(h('10:00'));
+  });
+
+  it('le test ou une revision : la meme mesure, sous le genre ecran, et TraceSchema l accepte', () => {
+    const a = avecHeure('ecran');
+    a('08:00', { type: 'visible', t: 0 });
+    const [t] = a('08:01', { type: 'quittee', t: 60_000 });
+    expect(t).toMatchObject({ kind: 'ecran', mesure: { visibleMs: 60_000, cause: 'quittee' } });
+    expect(TraceSchema.safeParse(t).error).toBeUndefined();
   });
 });

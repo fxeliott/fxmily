@@ -52,9 +52,15 @@ const MEMBRES = [
   'FormationDelivery',
   'FormationPreference',
   'FormationGain',
+  'FormationEchange',
+  'FormationRefus',
   'TrainingExAnte',
 ] as const;
 const CONTENU = ['FormationContenu', 'NotionRef'] as const;
+/** The one model that hangs off another table of the formation too: an exchange leaves with the answer it is about. */
+const RATTACHES: Readonly<Record<string, RegExp>> = {
+  FormationEchange: /^freeAnswer\s+FormationFreeAnswer\s+@relation\(.*onDelete: Cascade/,
+};
 /**
  * Models a learning table never names: the trade, and every behavioural score or report (R l.478
  * names `Trade`, `BehavioralScore`, `WeeklyReport`, `MindsetCheck` and any behavioural score ;
@@ -106,7 +112,10 @@ describe('isolation des donnees d apprentissage : schema', () => {
 
   it.each(MEMBRES)('%s : une seule relation, vers User, en cascade', (modele) => {
     const b = bloc(modele);
-    const relations = champs(b).filter((l) => /@relation\b/.test(l));
+    const toutes = champs(b).filter((l) => /@relation\b/.test(l));
+    const rattache = RATTACHES[modele];
+    const relations = rattache ? toutes.filter((l) => !rattache.test(l)) : toutes;
+    expect(toutes.length - relations.length).toBe(rattache ? 1 : 0);
     expect(relations, `${modele} : une seule @relation`).toHaveLength(1);
     expect(relations[0]).toMatch(/^user\s+User\s+@relation\(.*onDelete: Cascade/);
     expect(b).not.toMatch(/onDelete: (Restrict|NoAction|SetDefault)/);
@@ -247,8 +256,8 @@ const LECTURE_APPRENTISSAGE = new RegExp(
 
 describe('isolation des donnees d apprentissage : noms d acces derives du schema', () => {
   it('chaque forme a son denominateur', () => {
-    expect(APPRENTISSAGE.accesseurs).toHaveLength(10);
-    expect(APPRENTISSAGE.tables).toHaveLength(10);
+    expect(APPRENTISSAGE.accesseurs).toHaveLength(12);
+    expect(APPRENTISSAGE.tables).toHaveLength(12);
     expect(APPRENTISSAGE.relations).toEqual(expect.arrayContaining(['learningEvents', 'exAnte']));
     expect(APPRENTISSAGE.relations.length).toBeGreaterThanOrEqual(8);
     expect(SCORES.tables).toHaveLength(4);

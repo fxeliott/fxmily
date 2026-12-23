@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { clesDuParcours } from './evenements';
 import { secondesVues } from './lecture-traces';
 import { creerMesure, enTrace, type Entree } from './mesure-video';
-import { PLAGES_MAX, TraceSchema, type MesureVideo } from './traces';
+import { formeDe, PLAGES_MAX, TraceSchema, type MesureVideo } from './traces';
 import { lireMessage, type EvenementLecteur } from './vimeo-messages';
 
 const DUREE = 1131.5;
@@ -35,15 +35,26 @@ function jouer(entrees: readonly Entree[], visible = true): MesureVideo[] {
   return entrees.flatMap((e) => [...m.recevoir(e)]);
 }
 
-const trace = (mesure: MesureVideo) =>
-  enTrace(mesure, {
-    traceKey: UUID,
-    occurredAt: new Date(0).toISOString(),
-    visite: UUID,
-    unitKey: CLE,
-  });
+const trace = (mesure: MesureVideo, forme: 1 | 2 = 2) =>
+  enTrace(
+    mesure,
+    {
+      traceKey: UUID,
+      occurredAt: new Date(0).toISOString(),
+      visite: UUID,
+      unitKey: CLE,
+    },
+    forme,
+  );
 
 describe('mesure de la video : plages, tranches, pauses, sauts', () => {
+  it('sous des mots qui ne l annoncent pas (forme 1), la trace part sans sa plus longue pause', () => {
+    const [m] = jouer([...lecture(0, 0, 1000), { type: 'quitter', t: 1000 }]);
+    expect(formeDe(trace(m!, 1))).toBe(1);
+    expect(TraceSchema.safeParse(trace(m!, 1)).success).toBe(true);
+    expect(trace(m!, 2).mesure).toEqual({ ...trace(m!, 1).mesure, pauseMaxMs: 0 });
+  });
+
   it('lecture continue : une plage, le temps vecu, la pause comptee a la fermeture', () => {
     const mesures = jouer([
       ...lecture(0, 0, 30_000),
@@ -61,8 +72,68 @@ describe('mesure de la video : plages, tranches, pauses, sauts', () => {
         sautsArriere: 0,
         fin: false,
         pageVisible: true,
+        pauseMaxMs: 10_000,
       },
     ]);
+  });
+
+  it('la plus longue pause : de la pause au play, jamais un saut ni la fin naturelle', () => {
+    const [m] = jouer([
+      ...lecture(0, 0, 5000),
+      ev('pause', 5, 5000),
+      ev('play', 5, 8000),
+      ev('timeupdate', 5.25, 8250),
+      ev('pause', 5.25, 8250),
+      // He looks elsewhere in the video while it is paused: still the same pause.
+      ev('timeupdate', 60, 9000),
+      ev('seeked', 60, 9001),
+      ev('play', 60, 20_250),
+      ev('timeupdate', 60.25, 20_500),
+      { type: 'quitter', t: 21_000 },
+    ]);
+    expect([m!.pauses, m!.pauseMaxMs]).toEqual([2, 12_000]);
+    const [fin] = jouer([
+      ...lecture(1100, 0, 5000),
+      ev('pause', 1105, 5000),
+      ev('ended', 1105, 5008),
+      { type: 'quitter', t: 60_000 },
+    ]);
+    expect([fin!.pauses, fin!.pauseMaxMs]).toEqual([0, 0]);
+    const [sans] = jouer([...lecture(0, 0, 5000), { type: 'quitter', t: 5000 }]);
+    expect(sans!.pauseMaxMs).toBe(0);
+  });
+
+  it('une pause de trois heures, page cachee entre-temps : la tranche ou il reprend la dit entiere', () => {
+    const heures = 3 * 3_600_000;
+    const mesures = jouer([
+      ...lecture(0, 0, 5000),
+      ev('pause', 5, 5000),
+      { type: 'visibilite', visible: false, t: 7000 },
+      { type: 'visibilite', visible: true, t: 5000 + heures - 1000 },
+      ev('play', 5, 5000 + heures),
+      ev('timeupdate', 5.25, 5250 + heures),
+      { type: 'quitter', t: 6000 + heures },
+    ]);
+    expect(mesures.map((x) => [x.pauses, x.pauseMaxMs])).toEqual([
+      [1, 2000],
+      [0, heures],
+    ]);
+  });
+
+  it('une pause de plus de trente jours, ou une horloge qui recule : la borne, jamais une trace refusee', () => {
+    const [longue] = jouer([
+      ...lecture(0, 0, 5000),
+      ev('pause', 5, 5000),
+      { type: 'quitter', t: 3_000_000_000 },
+    ]);
+    expect(longue!.pauseMaxMs).toBe(2_592_000_000);
+    expect(TraceSchema.safeParse(trace(longue!)).success).toBe(true);
+    const [recule] = jouer([
+      ...lecture(0, 0, 5000),
+      ev('pause', 5, 5000),
+      { type: 'quitter', t: 1000 },
+    ]);
+    expect(recule!.pauseMaxMs).toBe(0);
   });
 
   it('position qui saute de 13 s a 300 s sans seeked : plage neuve ; 5 s pile prolonge, 5,5 s coupe', () => {

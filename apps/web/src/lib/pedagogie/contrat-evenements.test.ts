@@ -99,8 +99,11 @@ const empreinte = (l: LigneTemoin) =>
  * `accord_testeur` (the consent of a test account), the eleventh, `preference_modifiee_suivi` (the refusal of the
  * tracking, a stored form of its own, written by the action of the first refusal, whose line stays as it was), the
  * twelfth, `erreur_expliquee` (the reason of one wrong answer, one per attempt, written by `expliquerErreurAction`)
- * and the thirteenth, `preference_modifiee_suivi_mots` (the choice of the tracking with the version of the words
- * shown, written by the same action ; the eleventh stays as it was, marked `formeRemplacee`).
+ * the thirteenth, `preference_modifiee_suivi_mots` (the choice of the tracking with the version of the words
+ * shown, written by the same action ; the eleventh stays as it was, marked `formeRemplacee`), the fourteenth,
+ * `exercice_pratique` (a play of the practice on a real market, under its one key `pratique`), and the last three,
+ * `exercice_scene` (a moment of a card in scene), `exercice_fiche` (a sheet, by the keys of its answers) and
+ * `exercice_fiche_de_carte` (the same, from a card: sent by its ranks, written by its keys).
  */
 const EMPREINTES = [
   '21c8284c8e0e16c7fd28adeb1670d7e584677d13e6e3030c36b89a24a71dd8cd',
@@ -116,6 +119,10 @@ const EMPREINTES = [
   '5d48fc2c65175d73314d3d8846f39073b96a7e69b605a2a8332fbc5535e80066',
   'b11633c93736e1fe92ffa74ac44b69cb6e4e7f0e898ec85d9869e66fa417db97',
   '2c5fec09af538ee1b9b5467472eec954d3644ff4fb6e6e5f76ad845ff495ef35',
+  'd8ba9f4d2faad1b4de5badfca1c0dce4df68b33b00a55264e062bdf002e0d652',
+  'd99853f897b993d604aa23a967b73a5b05cf243f636a5019196b32f17b3ead2d',
+  '555c74c10ecfddb38b5cea7e20c9928f8084ad30cdfa9f1fb16a23be402b8d6c',
+  'c9e7e43fdacbfa720013f1b824354deb13ca03bed44fee6dafae7918a50d8876',
 ];
 
 /** A value as the witness spells it: a Date becomes `{ $date }`. */

@@ -10,6 +10,7 @@ import { parEchelle, type Calendrier } from './calendrier';
 import { parFsrs } from './calendrier-fsrs';
 import { choisirCas } from './choix-cas';
 import { acquiseLe, etatNotion, rappelDepuis, type Tentative } from './etats';
+import { ORDRE } from './parcours';
 import {
   CALENDRIER_ADAPTATIF,
   LARGEUR_MIN,
@@ -81,6 +82,8 @@ export type EntreesRevisions = {
    * notion whose questions all have a minute of the video can never be acquired). Absent, none.
    */
   readonly controles?: readonly { readonly notions: readonly string[]; readonly depuis: Date }[];
+  /** Only the points of these notions may be asked: the question of a return, on his last card. Absent, every point. */
+  readonly seulement?: ReadonlySet<string>;
 };
 
 /** A yes/no item is found by chance one time out of two: it never counts (etats.ts), so it is never served. */
@@ -105,6 +108,27 @@ const RANG_GENRE: Readonly<Record<GenreRevision, number>> = {
   rappel: 2,
   lecture: 2,
 };
+/**
+ * The points that keep his account alive: his risk, his stop, saying no to a trade, what closes an account. Among the
+ * points of one kind they go first, until a review asked them once and again when he misses one ; known, they wait
+ * their turn like the others (always first, they took more than half of his reviews). Missed, they never go first twice
+ * in a row: a member who often misses them never saw his other misses again (revisions-simulation.test.ts). A name the
+ * course no longer uses changes nothing: its point waits like the others.
+ */
+export const PROTEGE_TON_COMPTE: ReadonlySet<string> = new Set([
+  'independance-education.cramer-par-besoin',
+  'parametres-tradingview.pips-de-sl',
+  'prop-firms.limite-du-jour',
+  'prop-firms.base-du-lendemain',
+  'prop-firms.plancher-fixe-ou-suiveur',
+  'prop-firms.pratiques-et-sanctions',
+  'analyse-technique-et-gestion.strategie-suite-de-confirmation',
+  'analyse-technique-et-gestion.ton-risque-avant-d-entrer',
+  'analyse-technique-et-gestion.placement-du-sl',
+  'analyse-technique-et-gestion.sl-selon-heure-entree',
+]);
+/** The rank of the module of a point in the path. */
+const rangModule = (notionId: string) => ORDRE.findIndex((m) => notionId.startsWith(`${m}.`));
 /** Four kinds: his last three reviews say which one was asked the longest ago. */
 const TOUR = 3;
 /** The second gap of the recalls (7 days): when a miss made while certain is checked once more. */
@@ -211,8 +235,9 @@ function pointLe(
  * after its last attempt at the earliest. A recall: a point he knows, when its one calendar says so (`rappelDuPoint`). A
  * point he read and was never asked: from the 7th day after its card, by a case. A question is never asked again before
  * REFROIDISSEMENT_H hours. A case of the reserve he never answered is asked first (`choisirCas`), else the
- * question the two banks give. The kinds take turns: the one asked the longest ago first, then the point waiting the
- * longest.
+ * question the two banks give. The kinds take turns: the one asked the longest ago first ; inside a kind, what
+ * protects his account (PROTEGE_TON_COMPTE), then, for the points nothing asked yet, the modules in turn, the highest
+ * first, then the point waiting the longest.
  */
 export function revisionsDues(e: EntreesRevisions): readonly RevisionDue[] {
   if (e.refus) return [];
@@ -232,6 +257,7 @@ export function revisionsDues(e: EntreesRevisions): readonly RevisionDue[] {
   // Read on all his lines: a case answered is never new again, whatever its notion or the clock was then.
   const vus = new Set(e.lignes.map((l) => l.itemId));
   for (const notionId of new Set([...lignes.map((l) => l.notionId), ...(e.lues?.keys() ?? [])])) {
+    if (e.seulement && !e.seulement.has(notionId)) continue;
     const p = pointLe(e, notionId, lignes, e.maintenant);
     const { comptees, qs, juste, genre } = p;
     if (!genre) continue;
@@ -302,17 +328,49 @@ export function revisionsDues(e: EntreesRevisions): readonly RevisionDue[] {
     .flatMap((l, i) => (estRevision(l) ? [i] : []))
     .slice(-TOUR)
     .map((i) => pointLe(e, lignes[i]!.notionId, lignes.slice(0, i), lignes[i]!.le).genre);
+  // For the points nothing asked yet, the modules take turns too, from one first question to the next: the highest first
+  // alone would leave the first ones behind for good, the longest wait first alone kept the last ones for months later
+  // (revisions-simulation.test.ts).
+  const revus = new Set<string>();
+  const demandes = new Set<string>();
+  const tourModules = new Map<number, number>();
+  lignes.forEach((l, i) => {
+    if (estRevision(l)) {
+      revus.add(l.notionId);
+      if (!demandes.has(l.notionId)) tourModules.set(rangModule(l.notionId), i);
+    }
+    demandes.add(l.notionId);
+  });
+  // Whether the last weak point a review asked was one of the list: then the longest wait decides among the weak ones.
+  let listeAvant = PROTEGE_TON_COMPTE.has(
+    lignes.findLast(
+      (l, i) =>
+        estRevision(l) && pointLe(e, l.notionId, lignes.slice(0, i), l.le).genre === 'faible',
+    )?.notionId ?? '',
+  );
+  const protege = (d: RevisionDue) =>
+    PROTEGE_TON_COMPTE.has(d.notionId) &&
+    (d.genre === 'faible' ? !listeAvant : d.genre !== 'rappel' || !revus.has(d.notionId));
   const choisies: RevisionDue[] = [];
   while (choisies.length < reste && candidates.length > 0) {
     const rang = ({ due, depuis }: (typeof candidates)[number]): readonly number[] => [
       tour.lastIndexOf(due.genre),
       RANG_GENRE[due.genre],
+      protege(due) ? 0 : 1,
+      // Never for a point he answered: the few points of a small module came back at each of its turns, up to thirty-three
+      // times a year for one of them. There the longest wait decides alone.
+      ...(due.genre === 'lecture'
+        ? [tourModules.get(rangModule(due.notionId)) ?? -1, -rangModule(due.notionId)]
+        : [-1, 0]),
       depuis,
     ];
     candidates.sort((a, b) => comparer(rang(a), rang(b)));
     const { due } = candidates.shift()!;
     choisies.push(due);
     tour.push(due.genre);
+    if (due.genre === 'faible') listeAvant = PROTEGE_TON_COMPTE.has(due.notionId);
+    if (due.genre === 'lecture')
+      tourModules.set(rangModule(due.notionId), lignes.length + choisies.length);
   }
   return choisies;
 }

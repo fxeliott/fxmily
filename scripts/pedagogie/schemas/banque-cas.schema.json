@@ -84,6 +84,25 @@
           "imageFacultative": {
             "type": "boolean"
           },
+          "graphique": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["attributs", "lignes"],
+            "properties": {
+              "attributs": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "lignes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "difficulte": {
             "type": "integer",
             "enum": [1, 2, 3]
@@ -94,6 +113,23 @@
               "type": ["string", "null"],
               "maxLength": 64,
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          "familles": {
+            "type": "array",
+            "items": {
+              "type": ["string", "null"],
+              "enum": [
+                "force",
+                "attend",
+                "issue",
+                "dehors",
+                "soi",
+                "risque",
+                "lecture",
+                "savoir",
+                null
+              ]
             }
           }
         }

@@ -70,10 +70,16 @@ chmod +x "$TMP/bin/docker"
 export PATH="$TMP/bin:$PATH"
 export FAKE_LOG="$TMP/docker.log"
 export FAKE_PLAYED="$TMP/played.sql"
+export FXMILY_CHARGEMENTS="$TMP/chargements.tsv"
+# On the server this journal exists before the script ever writes in it (the first load predates it).
+printf '# journal fictif\n' >"$FXMILY_CHARGEMENTS"
+T=$'\t'
 EMPREINTE_ATTENDUE="$(printf 'carte|m0.exemple-1|h1\ncarte|m0.exemple-2|h2\n' | sha256sum | cut -d' ' -f1)"
 
 C1=0123456789abcdef0123456789abcdef01234567
 C2=89abcdef0123456789abcdef0123456789abcdef
+# The commit of the course repository ; C1 is the parentless copy of its tree the real pass played (kb_version).
+SRC=5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e
 TREE=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 HAND=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
@@ -90,6 +96,7 @@ mk_sql() {
   printf '%s\n' "  SELECT gen_random_uuid()::text, notion_id, module_id, body, hash, '$1', now() FROM lot_n"
   printf '%s\n' '  ON CONFLICT (notion_id) DO UPDATE SET hash = EXCLUDED.hash'
   printf '%s\n' "  RETURNING 1) SELECT 'ECRIT-NOTION=' || count(*) FROM e;"
+  printf '%s\n' "WITH a AS (UPDATE formation_contenus t SET retired_at = now() WHERE t.retired_at IS NULL AND (${2:-module_id = 'm0'}) AND NOT EXISTS (SELECT 1 FROM lot_c l WHERE l.family = t.family AND l.content_key = t.content_key) RETURNING 1) SELECT 'ARCHIVE-CONTENU=' || count(*) FROM a;"
   printf '%s\n' "SELECT 'LU-CONTENU|' || family FROM formation_contenus WHERE retired_at IS NULL AND module_id = 'm0';"
   printf '%s\n' 'COMMIT;'
 }
@@ -103,7 +110,7 @@ mk_verdict() {
 }
 # The real pass rerun on the current file: its journal, then its verdict.
 seal() {
-  printf 'PASSE=vrai-navigateur (banc fictif)\nSQL_SHA256=%s\nDESSINS=PASS\n' "$(sha "$D/cours.sql")" >"$D/journal.txt"
+  printf 'PASSE=vrai-navigateur (banc fictif)\ncours_commit=%s\nSQL_SHA256=%s\nDESSINS=PASS\n' "$SRC" "$(sha "$D/cours.sql")" >"$D/journal.txt"
   mk_verdict "$C1" >"$D/verdict.txt"
 }
 fresh() { mk_sql "$C1" >"$D/cours.sql"; seal; }
@@ -132,6 +139,54 @@ expect "green : the play runs psql with ON_ERROR_STOP=1" 1 "$(grep -c -- "$PLAY_
 expect "green : the four counts are shown" 1 "$(grep -c '^ECRIT-CONTENU=1$' <<<"$OUT")"
 expect "green : content fingerprint read back" "EMPREINTE_CONTENU=$EMPREINTE_ATTENDUE" "$(grep '^EMPREINTE_CONTENU=' <<<"$OUT")"
 expect "green : no course body printed" 0 "$(grep -c 'COURSEBODYHEX' <<<"$OUT$ERR")"
+
+# ── 1b. the journal of the loads: the commit of every load is kept ───────────
+CHARGE_LINE="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z"
+expect "green : one line in the journal of the loads" 1 "$(grep -c "$T" "$FXMILY_CHARGEMENTS")"
+expect "green : its hour, the commit of the course repository, the module, the file, the base, kb_version" 1 \
+  "$(grep -cE "$CHARGE_LINE"$'\t'"$SRC"$'\tm0\t'"$(sha "$D/cours.sql")"$'\tfxmily-postgres/fxmily\t'"$C1"'$' "$FXMILY_CHARGEMENTS")"
+mk_sql "$C1" "family IN ('carte', 'banque-tests')" >"$D/cours.sql" && seal
+load
+expect "a second load, the whole course : a second line, the first kept" "0 2 tous" \
+  "$RC $(grep -c "$T" "$FXMILY_CHARGEMENTS") $(tail -n 1 "$FXMILY_CHARGEMENTS" | cut -f3)"
+fresh
+FXMILY_CHARGEMENTS="$TMP/absent/chargements.tsv" load
+expect "the journal of the loads cannot be written : exit 2, nothing played" "2 no" "$RC $(played)"
+FXMILY_CHARGEMENTS="$TMP" load
+expect "it is a folder : exit 2, nothing played" "2 no" "$RC $(played)"
+ABSENT="$TMP/jamais-pose.tsv"
+FXMILY_CHARGEMENTS="$ABSENT" load
+expect "production, no journal yet : a load before it is missing, nothing played nor created" "2 no no" \
+  "$RC $(played) $([[ -e "$ABSENT" ]] && echo yes || echo no)"
+: >"$ABSENT"
+FXMILY_CHARGEMENTS="$ABSENT" load
+expect "production, an empty journal : the same" "2 no" "$RC $(played)"
+# A rehearsal sets the base and nothing else, as the day program does.
+OPT="$TMP/opt"
+repeter() {
+  local garde="$FXMILY_CHARGEMENTS"
+  rm -rf "$OPT"; mkdir -p "$OPT"; printf '# journal fictif\n' >"$OPT/chargements-cours.tsv"
+  unset FXMILY_CHARGEMENTS
+  FXMILY_DIR="$OPT" FXMILY_PG_DB=repetition load
+  export FXMILY_CHARGEMENTS="$garde"
+}
+repeter
+expect "rehearsal on another base : played, its line beside, the journal of the members untouched" "0 1 0" \
+  "$RC $(grep -c "$T"fxmily-postgres/repetition"$T" "$OPT/chargements-cours.essai.tsv" 2>/dev/null) $(grep -c "$T" "$OPT/chargements-cours.tsv")"
+fresh
+sed -i '/^cours_commit=/d' "$D/journal.txt"; mk_verdict "$C1" >"$D/verdict.txt"
+load
+expect "the pass names no commit of the course repository : refused, nothing played" "1 no" "$RC $(played)"
+fresh
+printf 'cours_commit=%s\n' "$C2" >>"$D/journal.txt"; mk_verdict "$C1" >"$D/verdict.txt"
+load
+expect "it names two of them : refused, nothing played" "1 no" "$RC $(played)"
+fresh
+FAKE_PSQL_FAIL=1 load
+expect "psql fails : no line, nothing was loaded" 2 "$(grep -c "$T" "$FXMILY_CHARGEMENTS")"
+fresh
+FAKE_COUNTS=3 load
+expect "committed, a count missing : the load is kept all the same" 3 "$(grep -c "$T" "$FXMILY_CHARGEMENTS")"
 
 # ── 2. P11 b: the verdict, its journal, and the SQL the journal names ────────
 fresh
@@ -278,6 +333,22 @@ if mutate 'relire 4 "$DEJA_CHARGE"' 'relire 3 "$DEJA_CHARGE"'; then
   fresh
   FAKE_RELIRE_FAIL=1 SCRIPT="$TMP/mutant.sh" load
   expect "M7 read-back failure after COMMIT coded 3 : exit 3, not 4" 3 "$RC"
+fi
+
+if mutate '"$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SOURCE"' '"$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${SOURCE:0:12}"'; then
+  fresh; printf '# journal fictif\n' >"$FXMILY_CHARGEMENTS"
+  SCRIPT="$TMP/mutant.sh" load
+  expect "M8 the commit cut short : the whole commit is no longer kept" "1 0" \
+    "$(grep -c "$T" "$FXMILY_CHARGEMENTS") $(grep -c "$SRC" "$FXMILY_CHARGEMENTS")"
+fi
+if mutate '[[ -s "$CHARGEMENTS" ]]' 'true'; then
+  fresh; rm -f "$ABSENT"
+  FXMILY_CHARGEMENTS="$ABSENT" SCRIPT="$TMP/mutant.sh" load
+  expect "M9 the journal may start by itself : played, the first load is lost" "0 yes" "$RC $(played)"
+fi
+if mutate 'essai=".essai"' 'essai=""'; then
+  fresh; SCRIPT="$TMP/mutant.sh" repeter
+  expect "M10 a rehearsal has no file of its own : it writes in the journal of the members" 1 "$(grep -c "$T" "$OPT/chargements-cours.tsv")"
 fi
 
 echo "Pass: $PASS  Fail: $FAIL"

@@ -14,8 +14,11 @@
 import { z } from 'zod';
 
 import { AUTO_EVALUATION, REGISTRES } from './adaptation/input';
+import { SITUATIONS_MAX } from './dire-non';
+import { ActeSchema, ScelleSchema } from './epreuve/regles';
 import { CERTITUDES, type Tentative } from './etats';
 import { REGLAGES_SIMULATEUR } from './lecon/schema';
+import { CLE_PRATIQUE } from './pratique/pratique';
 import { OBJECTIFS } from './objectifs';
 import {
   chaineOuverte,
@@ -105,6 +108,11 @@ export function cleCarte(module: ModuleId, carte: string): string {
 }
 export const RE_CLE_CARTE = new RegExp(`^(?:${MODULES.join('|')})\\.carte\\.[a-z0-9-]+$`);
 
+/** Key of the exam of a module, `epreuve.<module>` (lib/pedagogie/epreuve): no step carries it, only its acts. */
+export const cleEpreuve = (module: ModuleId): string => `epreuve.${module}`;
+export const moduleDeLEpreuve = (cle: string | null): ModuleId | null =>
+  MODULES.find((m) => cle === cleEpreuve(m)) ?? null;
+
 /**
  * Product decision: the completion of his return on the sentence
  * « si... alors » of the module before, `<module>.seance`, under the key of the module it OPENS. Never a step kind:
@@ -113,6 +121,14 @@ export const RE_CLE_CARTE = new RegExp(`^(?:${MODULES.join('|')})\\.carte\\.[a-z
  */
 export function cleSeance(module: ModuleId): string {
   return `${module}.seance`;
+}
+
+/**
+ * Key of the screen of one review, `<module>.revision` (the module of its question), for its reading trace only
+ * (`traces.ts`): no event of the journal carries it. A meaning kept forever, like every stored key.
+ */
+export function cleRevision(module: ModuleId): string {
+  return `${module}.revision`;
 }
 
 /** The keys of the returns: one per open module after the first of the chain (the first has no sentence before it). */
@@ -169,8 +185,84 @@ const Preference = z.discriminatedUnion('champ', [
  * the simulator draw the same trades again). Never a verdict, never a score. The words of the four cases are the
  * decisions of the served card, which the writer checks ; `version` lets a later form live beside this one.
  */
-export const EXERCICES = ['simulateur-risque', 'vingt-avenirs', 'quatre-cases'] as const;
+export const EXERCICES = [
+  'simulateur-risque',
+  'vingt-avenirs',
+  'quatre-cases',
+  'dire-non',
+  'pratique',
+  'scene',
+  'fiche',
+  'epreuve',
+] as const;
 const Etiquette = z.string().min(1).max(120);
+/**
+ * A play of the practice on a real market: the exercise, his choice at each step by rank and the certitude he locked
+ * it with. Never a verdict nor a note: the writer judges the choices again against the stored exercise.
+ */
+const PratiqueJouee = z
+  .strictObject({
+    exercice: z.literal('pratique'),
+    id: z
+      .string()
+      .max(96)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    choix: z.array(z.number().int().min(0).max(99)).min(1).max(40),
+    certitudes: z.array(z.enum(CERTITUDES)).min(1).max(40),
+    version: z.literal(1),
+  })
+  .refine((p) => p.choix.length === p.certitudes.length, {
+    message: 'une certitude par choix',
+    path: ['certitudes'],
+  });
+/** A name the app gives, never a text of his: a moment, a field, an answer. */
+const Nom = z
+  .string()
+  .max(40)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const plein = (v: object) => Object.keys(v).length > 0;
+/**
+ * A moment of a card in scene, as the browser sends it: his answers by name, a rank, a number or a key, never a text.
+ * The writer judges each one on the card served (`gesteDeScene`, fiches.ts) and keeps this form, ranks alone, or the
+ * next one when the moment fills a sheet.
+ */
+const MomentDeScene = z.strictObject({
+  exercice: z.literal('scene'),
+  moment: Nom,
+  valeurs: z
+    .record(Nom, z.union([z.number(), Nom, z.array(z.union([z.number(), Nom])).max(40)]))
+    .refine(plein),
+  version: z.literal(1),
+});
+/**
+ * A sheet, or a part of it (fiches.ts): his answers by their keys, whatever the card says later. `moment` is the one of
+ * the card that asked, null at the other places.
+ */
+const FicheRemplie = z.strictObject({
+  exercice: z.literal('fiche'),
+  fiche: Nom,
+  sujet: Nom,
+  moment: Nom.nullable(),
+  valeurs: z.record(Nom, z.union([z.number(), Nom, z.array(Nom).max(40)])).refine(plein),
+  version: z.literal(1),
+});
+/**
+ * One act of an exam, written by the server alone (epreuve/suivi.ts): the passage, the rank of the act in it, the markets drawn
+ * for him, by names that say nothing of them, and what he did. Never a verdict: it is worked out again from the acts.
+ */
+export const EpreuveJoueeSchema = z.strictObject({
+  exercice: z.literal('epreuve'),
+  passage: z.number().int().min(0).max(999),
+  rang: z.number().int().min(0).max(999),
+  matins: z.tuple([Nom, Nom]),
+  instant: Nom,
+  acte: z.union([ActeSchema, ScelleSchema]),
+  version: z.literal(1),
+});
+/** Where a sheet comes back outside a card: an opening, an end, a report of a module, or a visit. */
+const RE_CLE_FICHE = new RegExp(
+  `^fiche\\.(?:visite|(?:ouverture|fin|compte-rendu)\\.(?:${MODULES.join('|')}))$`,
+);
 const Exercice = z.discriminatedUnion('exercice', [
   z.strictObject({
     exercice: z.literal('simulateur-risque'),
@@ -196,6 +288,14 @@ const Exercice = z.discriminatedUnion('exercice', [
     perdant: Etiquette.nullable(),
     version: z.literal(1),
   }),
+  z.strictObject({
+    exercice: z.literal('dire-non'),
+    situation: z.number().int().min(1).max(SITUATIONS_MAX),
+    choix: z.enum(['passe', 'prends']),
+    version: z.literal(1),
+  }),
+  MomentDeScene,
+  FicheRemplie,
 ]);
 
 /** What an exercise hands to the screen at a gesture: the payload of its row, nothing else. */
@@ -267,13 +367,32 @@ export const EvenementSchema = z.discriminatedUnion('kind', [
     ...Commun,
     payload: Preference,
   }),
-  z.strictObject({
-    kind: z.literal('exercice_joue'),
-    ...Commun,
-    // The card that carries the exercise: the writer checks it is served to him, and carries this drawing.
-    unitKey: z.string().max(UNIT_KEY_MAX).regex(RE_CLE_CARTE),
-    payload: Exercice,
-  }),
+  z
+    .strictObject({
+      kind: z.literal('exercice_joue'),
+      ...Commun,
+      // The card that carries the exercise: the writer checks it is served to him, and carries this drawing. A play of
+      // the practice on a real market has one key, `pratique`, and names its exercise in its payload.
+      unitKey: z.union([
+        z.string().max(UNIT_KEY_MAX).regex(RE_CLE_CARTE),
+        z.literal(CLE_PRATIQUE),
+        z.string().max(UNIT_KEY_MAX).regex(RE_CLE_FICHE),
+        z.enum(MODULES.map(cleEpreuve)),
+      ]),
+      payload: z.union([Exercice, PratiqueJouee, EpreuveJoueeSchema]),
+    })
+    .refine((e) => (moduleDeLEpreuve(e.unitKey) !== null) === (e.payload.exercice === 'epreuve'), {
+      message: 'un acte de l epreuve porte la cle de l epreuve, et lui seul',
+      path: ['unitKey'],
+    })
+    .refine((e) => (e.unitKey === CLE_PRATIQUE) === (e.payload.exercice === 'pratique'), {
+      message: 'une partie de la pratique porte la cle pratique, et elle seule',
+      path: ['unitKey'],
+    })
+    .refine((e) => !RE_CLE_FICHE.test(e.unitKey) || e.payload.exercice === 'fiche', {
+      message: 'hors d une carte, une fiche et elle seule',
+      path: ['unitKey'],
+    }),
   // The consent of a test account: its one key, no unit, nothing but its version.
   z.strictObject({
     kind: z.literal('accord_testeur'),

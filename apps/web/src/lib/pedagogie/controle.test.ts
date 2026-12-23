@@ -46,9 +46,7 @@ const lecon = (carte: string, objectif: string, noeuds: unknown[]): Lecon =>
 
 const CARTES = [
   lecon('c-plan', N('juger-sur-le-plan'), [{ nature: 'texte', texte: 'Un texte de cinq mots.' }]),
-  lecon('c-discours', N('juger-un-discours'), [
-    bloc('question-libre', 'Passe-le.', { id: 'passe' }),
-  ]),
+  lecon('c-seul', N('decider-seul'), [bloc('question-libre', 'Passe-le.', { id: 'passe' })]),
   lecon('c-reunion', N('rediger-sa-reunion-du-matin'), [
     bloc('question-libre', 'Ta reunion.', { id: 'ta-reunion' }),
     bloc('question-libre', 'Avant.', { id: 'pour-trader-seul', moment: 'avant' }),
@@ -74,7 +72,7 @@ const q = (id: string, notion: string, n = 3): QuestionDuTest => ({
 const TEST = [
   q('t1', 'respect-du-plan'),
   q('t2', 'respect-du-plan'),
-  q('t3', 'rien-a-vendre'),
+  q('t3', 'test-de-la-disparition'),
   q('t4', 'dependance-a-celui-copie'),
   q('t5', 'reunion-du-matin'),
   q('t6', 'reunion-du-matin', 2),
@@ -177,15 +175,15 @@ describe('controle du module, la regle par objectif', () => {
     expect(etat(aucune, { image }, ['t1', 't2'])).toBe('pas-encore');
   });
 
-  it('la seconde notion de juger un discours compte : ratee, l objectif est pas encore', () => {
-    expect(etats(serie('s1', jour(0), ['t4']))['juger-un-discours']).toBe('pas-encore');
-    expect(etats(serie('s1', jour(0)))['juger-un-discours']).toBe('acquis');
+  it('la seconde notion de decider seul compte : ratee, l objectif est pas encore', () => {
+    expect(etats(serie('s1', jour(0), ['t4']))['decider-seul']).toBe('pas-encore');
+    expect(etats(serie('s1', jour(0)))['decider-seul']).toBe('acquis');
   });
 
   it('un seul rate parmi ses questions : pas encore', () => {
     const e = etats(serie('s1', jour(0), ['t2']));
     expect(e['juger-sur-le-plan']).toBe('pas-encore');
-    expect(e['juger-un-discours']).toBe('acquis');
+    expect(e['decider-seul']).toBe('acquis');
   });
 
   it('juste en devinant : pas encore', () => {
@@ -233,8 +231,8 @@ describe('controle du module, la regle par objectif', () => {
 
   it('objectif d ecriture : texte non envoye, pas encore ; envoye, acquis', () => {
     const sans = new Set([...ECRITS].filter((c) => c !== cleEcrite(N('passe'), 'carte')));
-    expect(etats(serie('s1', jour(0)), sans)['juger-un-discours']).toBe('pas-encore');
-    expect(etats(serie('s1', jour(0)))['juger-un-discours']).toBe('acquis');
+    expect(etats(serie('s1', jour(0)), sans)['decider-seul']).toBe('pas-encore');
+    expect(etats(serie('s1', jour(0)))['decider-seul']).toBe('acquis');
     expect(etats(serie('s1', jour(0)), sans)['juger-sur-le-plan']).toBe('acquis');
   });
 
@@ -360,9 +358,9 @@ describe('controle du module, le contenu', () => {
   });
 
   it('un objectif d ecriture sans question libre rend le controle rouge', () => {
-    const d = defautsDuContenu(M, [lecon('c-d', N('juger-un-discours'), [])], TEST);
+    const d = defautsDuContenu(M, [lecon('c-d', N('decider-seul'), [])], TEST);
     expect(d).toEqual([
-      { defaut: 'objectif-ecrit-sans-question-libre', objectif: N('juger-un-discours') },
+      { defaut: 'objectif-ecrit-sans-question-libre', objectif: N('decider-seul') },
     ]);
   });
 
@@ -386,6 +384,24 @@ describe('controle du module, le contenu', () => {
   it('mesure du cours : les mots et les questions libres des cartes servies du module', () => {
     expect(mesureDuCours(M, CARTES)).toEqual({ mots: 5 + 1 + 2 + 1 + 1 + 2, questionsLibres: 5 });
   });
+
+  it('mesure du cours : un graphique compte sa legende, jamais ses prix ni ses reperes', () => {
+    const texte = '@bougies 1,4,1,3 3,5,2,2\nRegarde la fin.\n  @zone 1 5 2 golden zone';
+    const cartes = [lecon('c-graphique', N('decider-seul'), [bloc('graphique', texte)])];
+    expect(mesureDuCours(M, cartes)).toEqual({ mots: 3, questionsLibres: 0 });
+  });
+
+  it('une carte en scene compte les mots de ses moments, jamais les donnees de sa scene', () => {
+    const cartes = [
+      lecon('c-scene', N('juger-sur-le-plan'), [
+        bloc('scene', 'Une image fictive.\n@donnees { "etats": { "un": {} } }', {
+          acteur: 'lumieres',
+        }),
+        bloc('moment', '# Un titre\n@suite Continuer', { id: 'un' }),
+      ]),
+    ];
+    expect(mesureDuCours(M, cartes)).toEqual({ mots: 3, questionsLibres: 0 });
+  });
 });
 
 describe('duree estimee du module', () => {
@@ -401,10 +417,10 @@ describe('duree estimee du module', () => {
 
   it('la video principale, la lecture, les questions, arrondies aux 5 minutes du dessus', () => {
     const mesure = { mots: 2720, questionsAChoix: 65, questionsLibres: 11 };
-    // 1132 + 816 + 1950 + 990 = 4888 s, rounded up to 5100 s: 1 h 25.
-    expect(dureeEstimeeSec(AVEC_SATELLITE, mesure)).toBe(5100);
+    // 1132 + 816 + 1950 + 11 x 360 = 7858 s, rounded up to 8100 s: 2 h 15.
+    expect(dureeEstimeeSec(AVEC_SATELLITE, mesure)).toBe(8100);
     expect(ligneDureeEstimee(AVEC_SATELLITE, mesure)).toBe(
-      COPY['module.duree-estimee'].replace('{duree}', '1 h 25'),
+      COPY['module.duree-estimee'].replace('{duree}', '2 h 15'),
     );
   });
 

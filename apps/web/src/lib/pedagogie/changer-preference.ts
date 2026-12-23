@@ -2,9 +2,9 @@ import 'server-only';
 
 import type { Prisma } from '@/generated/prisma/client';
 import { db } from '@/lib/db';
-import { verrouillerSuivi } from '@/lib/pedagogie/noter-trace';
+import { formeAcceptee, verrouillerSuivi } from '@/lib/pedagogie/noter-trace';
 import { rapporterErreur } from '@/lib/pedagogie/rapport-erreur';
-import { SUIVI_REFUSE_PAR_DEFAUT } from '@/lib/pedagogie/traces';
+import { SUIVI_REFUSE_PAR_DEFAUT, type Suivi } from '@/lib/pedagogie/traces';
 
 /**
  * « Tes choix »: a member's two refusals, read and changed here only. His reviews (`adaptationRefused`: his
@@ -52,17 +52,30 @@ export async function suiviDejaChoisi(
   return choix !== null;
 }
 
+/** What a screen may send of him, from his choices already read: a measure his words do not announce never leaves it. */
+export async function suiviDe(userId: string, choix: Choix): Promise<Suivi> {
+  return choix.suiviRefuse ? 0 : formeAcceptee(userId);
+}
+
 /**
- * Whether a screen measures him (the card screen). A failed read measures nothing, reported by its name: never a
- * measure he may have refused, and the card stays.
+ * Whether a screen measures him, and in which form (the card screen). A failed read measures nothing, reported by its
+ * name: never a measure he may have refused, and the card stays.
  */
-export async function suiviDuMembre(userId: string): Promise<boolean> {
+export async function suiviDuMembre(userId: string): Promise<Suivi> {
   try {
-    return !(await lireChoix(userId)).suiviRefuse;
+    return await suiviDe(userId, await lireChoix(userId));
   } catch (err) {
     rapporterErreur('formation.preference', err);
-    return false;
+    return 0;
   }
+}
+
+/**
+ * Whether the test of a module and a review measure him: born with form 2 of the traces, so only under words that
+ * announce it (`formeAcceptee`). Under older words nothing is listened to, nothing is sent. Same failure as above.
+ */
+export async function ecranSuivi(userId: string): Promise<boolean> {
+  return (await suiviDuMembre(userId)) === 2;
 }
 
 /**

@@ -75,12 +75,14 @@ describe('the second notice of the formation', () => {
     expect(preavis2Body(DATE)[6]).toBe(
       "Une dernière chose change : la façon dont je te préviens. Jusqu'ici, mes pages promettaient un e-mail 14 jours avant tout changement important. À partir de l'ouverture de la formation, je te préviendrai toujours par e-mail, raisonnablement à l'avance, avant qu'un changement important s'applique. Tu seras toujours prévenu avant ; je retire seulement le délai fixe, pour pouvoir ajouter plus vite ce qui t'aide.",
     );
-    // The detail follows the privacy page: its words on the kind of device are newer than the notice already sent.
+    // The detail follows the privacy page: its words on the kind of device, on what the distress filter
+    // reads again, on his last gesture and how he left (a card, a test, a review) and on his longest pause are
+    // newer than the notice already sent.
     const all = [FORMATION_NOTICE_SUBJECT, ...preavis2Body('{date}'), preavis2DetailText()].join(
       '\n',
     );
     expect(createHash('sha256').update(all, 'utf8').digest('hex')).toBe(
-      '502592d437751ea0c4360a8b17af67d055aa0464506243221995d2db3ffc23f5',
+      'f46743e9a743a0cb61782c7c30efc1a57353d3f1bcc57f219786c9cc2b458ecc',
     );
   });
 

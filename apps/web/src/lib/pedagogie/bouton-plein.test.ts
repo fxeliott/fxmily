@@ -5,7 +5,7 @@ import { boutonPlein, type EcranDuModule } from '@/lib/pedagogie/bouton-plein';
 // The order is written here from the product decision's words, never from
 // the code.
 // (0) a screen held waits for its « Continuer », the first in the order of the code ; (a) the gate open ; (b) his
-// return due, then the question before the video ; (c) a video to watch ; (d) the video playing, its declaration ;
+// return due, then the question before the video, then the before-test ; (c) a video to watch ; (d) the video playing, its declaration ;
 // (e) the open step's own gesture.
 const ECRANS = ['porte', 'auto-evaluation', 'question-libre'] as const;
 const ETAPES = [null, 'auto-evaluation', 'question-libre', 'lien'] as const;
@@ -15,6 +15,7 @@ const VIDE: EcranDuModule = {
   porteOuverte: false,
   seance: false,
   questionAvant: false,
+  avantTest: false,
   aRegarder: false,
   declaration: false,
   etape: null,
@@ -27,6 +28,7 @@ function oracle(e: EcranDuModule): string | null {
     ...(e.porteOuverte ? ['valider'] : []),
     ...(e.seance ? ['seance'] : []),
     ...(e.questionAvant ? ['question-avant'] : []),
+    ...(e.avantTest ? ['avant-test'] : []),
     ...(e.aRegarder ? ['regarder'] : []),
     ...(e.declaration ? ['declaration'] : []),
     ...(e.etape ? [`etape:${e.etape}`] : []),
@@ -40,10 +42,10 @@ const sousEnsembles = [0, 1, 2, 3, 4, 5, 6, 7].map((m) =>
 );
 
 describe('boutonPlein : une seule source decide du bouton plein', () => {
-  it('table de verite complete : 8 x 2^5 x 4 etats, chacun rend la tete de la liste des candidats', () => {
+  it('table de verite complete : 8 x 2^6 x 4 etats, chacun rend la tete de la liste des candidats', () => {
     const etats: EcranDuModule[] = [];
     for (const attendent of sousEnsembles)
-      for (let m = 0; m < 32; m++)
+      for (let m = 0; m < 64; m++)
         for (const etape of ETAPES)
           etats.push({
             attendent,
@@ -52,9 +54,10 @@ describe('boutonPlein : une seule source decide du bouton plein', () => {
             questionAvant: Boolean(m & 4),
             aRegarder: Boolean(m & 8),
             declaration: Boolean(m & 16),
+            avantTest: Boolean(m & 32),
             etape,
           });
-    expect(etats).toHaveLength(1024);
+    expect(etats).toHaveLength(2048);
     const ecarts = etats.filter((e) => boutonPlein(e) !== oracle(e));
     expect(ecarts).toEqual([]);
   });
@@ -65,6 +68,7 @@ describe('boutonPlein : une seule source decide du bouton plein', () => {
       porteOuverte: true,
       seance: true,
       questionAvant: true,
+      avantTest: true,
       aRegarder: true,
       declaration: true,
       etape: 'lien',
@@ -80,6 +84,7 @@ describe('boutonPlein : une seule source decide du bouton plein', () => {
       'porteOuverte',
       'seance',
       'questionAvant',
+      'avantTest',
       'aRegarder',
       'declaration',
       'etape',
@@ -93,6 +98,7 @@ describe('boutonPlein : une seule source decide du bouton plein', () => {
       'valider',
       'seance',
       'question-avant',
+      'avant-test',
       'regarder',
       'declaration',
       'etape:lien',

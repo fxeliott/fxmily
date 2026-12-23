@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,7 @@ const { FAMILLES_BANQUE, itemsDuTest, lireBanque, lireReserve, questionsDeVision
   await import('./banques');
 
 const { graineMelange } = await import('./empreinte');
+const { FAMILLES_DE_PIEGE } = await import('./familles-de-piege');
 
 const M = 'independance-education';
 const MEMBRE = 'membre-fictif';
@@ -166,7 +167,7 @@ describe('banques lues pour une page', () => {
   });
 });
 
-describe('la réserve de cas : lue par les révisions seulement', () => {
+describe('la réserve de cas : les révisions, puis les passages suivants d une épreuve', () => {
   const casDe = (id: string) => ({
     ...item(id, { videoId: VIDEO, debutMs: 1000 }, ['a', 'b', 'c']),
     difficulte: 2,
@@ -200,17 +201,32 @@ describe('la réserve de cas : lue par les révisions seulement', () => {
     expect(famillesLues()).toContain('banque-cas');
   });
 
-  it('ni le test, ni la vidéo, ni le contrôle du module ne nomment la réserve dans leur code', () => {
-    const source = (rel: string) =>
-      readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-    const REVISIONS = './revisions-lecture.ts';
-    expect(source(REVISIONS)).toContain('lireReserve(');
-    for (const f of [
-      '../../app/(pedagogie)/formation/actions.ts',
-      './fin-du-module.ts',
-      './controle-lecture.ts',
-    ])
-      expect(source(f), f).not.toMatch(/lireReserve|banque-cas/);
+  // A case is read by the reviews and, for a module with an exam, by a passage after the first. What must stay true of it is
+  // played in epreuve/attaques.test.ts (never in a first passage ; none in the check nor the end of a module without an exam)
+  // and above (never in the test, nor after the video). Here, every road to the reserve has a name: a file that takes one, by
+  // its own reader or through the exam, is added to this list by hand, or this test fails.
+  it('les chemins vers la réserve sont comptés : les révisions, et les trois appelants de l épreuve', () => {
+    const racine = fileURLToPath(new URL('../..', import.meta.url));
+    const sources = readdirSync(racine, { recursive: true, encoding: 'utf8' })
+      .map((f) => f.replaceAll('\\', '/'))
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test(-aide)?\.tsx?$/.test(f))
+      .map((f) => [f, readFileSync(`${racine}/${f}`, 'utf8')] as const);
+    const nomment = (nom: string) =>
+      sources.flatMap(([f, texte]) => (texte.includes(nom) ? [f] : [])).sort();
+    expect(nomment('lireReserve')).toEqual([
+      'lib/pedagogie/banques.ts',
+      'lib/pedagogie/epreuve/reserve.ts',
+      'lib/pedagogie/revisions-lecture.ts',
+    ]);
+    expect(nomment('casDeLEpreuve')).toEqual([
+      // The check judges the series the server drew, no other (`reserve: true`).
+      'lib/pedagogie/controle-lecture.ts',
+      // The draw of a passage after the first.
+      'lib/pedagogie/epreuve/questions.ts',
+      'lib/pedagogie/epreuve/reserve.ts',
+      // The corrections of that series, after its last act.
+      'lib/pedagogie/fin-du-module.ts',
+    ]);
   });
 
   it('un cas est lu entier pour les révisions : sa difficulté, ses pièges, sa réponse', async () => {
@@ -218,6 +234,16 @@ describe('la réserve de cas : lue par les révisions seulement', () => {
     expect(await lireReserve(M)).toMatchObject([
       { id: 'cas-1', difficulte: 2, pieges: ['croit-le-premier', null, 'croit-le-dernier'] },
     ]);
+  });
+
+  it('la famille de chaque piège se lit ; mal formée, elle tombe et le cas reste posé', async () => {
+    const familles = ['force', null, 'savoir'];
+    parFamille({ items: [{ ...casDe('cas-1'), familles }] });
+    expect(await lireReserve(M)).toMatchObject([{ id: 'cas-1', familles }]);
+    parFamille({ items: [{ ...casDe('cas-1'), familles: ['inconnue', null, 'force'] }] });
+    const [cas] = await lireReserve(M);
+    expect(cas).toMatchObject({ id: 'cas-1' });
+    expect(cas?.familles).toBeUndefined();
   });
 
   it('une réserve absente, retirée, vide ou mal formée se lit vide', async () => {
@@ -237,6 +263,22 @@ describe('la réserve de cas : lue par les révisions seulement', () => {
       parFamille({ items });
       expect(await lireReserve(M), JSON.stringify(items)).toEqual([]);
     }
+  });
+
+  it('les familles de pièges de l app sont exactement celles du schéma du chargeur', () => {
+    const url = new URL(
+      '../../../../../scripts/pedagogie/schemas/banque-cas.schema.json',
+      import.meta.url,
+    );
+    const schema = JSON.parse(readFileSync(url, 'utf8')) as {
+      properties: {
+        items: { items: { properties: { familles: { items: { enum: (string | null)[] } } } } };
+      };
+    };
+    expect(schema.properties.items.items.properties.familles.items.enum).toEqual([
+      ...FAMILLES_DE_PIEGE,
+      null,
+    ]);
   });
 
   it('les familles de banque de l app sont exactement celles du chargeur', async () => {

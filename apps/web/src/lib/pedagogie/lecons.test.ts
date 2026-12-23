@@ -159,8 +159,8 @@ describe('leconsDuModule', () => {
     expect([absent.raison, absent.carteId]).toEqual(['schema', `${M}/carte-fictive-a`]);
     const ailleurs = OBJECTIFS.find((o) => o.module !== M)!.id;
     expect((await refus([CHAPITRES, avec(ailleurs)])).raison).toBe('schema');
-    findManyMock.mockResolvedValueOnce([CHAPITRES, avec(`${M}.juger-un-discours`)]);
-    expect((await leconsDuModule(M)).map((l) => l.objectif)).toEqual([`${M}.juger-un-discours`]);
+    findManyMock.mockResolvedValueOnce([CHAPITRES, avec(`${M}.decider-seul`)]);
+    expect((await leconsDuModule(M)).map((l) => l.objectif)).toEqual([`${M}.decider-seul`]);
   });
 
   it('une carte invalide refuse tout le module : jamais servi partiellement', async () => {
@@ -498,6 +498,29 @@ describe('moments, productions et ordre des cartes (L1b, 5)', () => {
     expect(await refuser(P, [carteDe(P, 'carte-a', 1, null), carteDe(P, 'carte-b', 1, null)])).toBe(
       'chapter-duplicate',
     );
+  });
+
+  it('une carte sans vidéo marquée première ouvre le module, avant sa vidéo ; les autres restent après', async () => {
+    const premiere = (c: ReturnType<typeof carteDe>) => ({
+      ...c,
+      body: { texte: c.body.texte.replace('premiereDuModule: false', 'premiereDuModule: true') },
+    });
+    expect(
+      await servir(M, [
+        CHAPITRES,
+        carteDe(M, 'carte-a', 1, VIDEO),
+        carteDe(M, 'sans-video', 2, null),
+        premiere(carteDe(M, 'ouverture', 1, null)),
+      ]),
+    ).toEqual(['ouverture', 'carte-a', 'sans-video']);
+    // A card cut from a video keeps the place of its passage, marked or not.
+    expect(
+      await servir(M, [
+        CHAPITRES,
+        carteDe(M, 'carte-a', 1, VIDEO),
+        premiere(carteDe(M, 'carte-b', 2, VIDEO)),
+      ]),
+    ).toEqual(['carte-a', 'carte-b']);
   });
 
   it('une carte sans vidéo dans un module à vidéo vient après les cartes à vidéo, son rang sans trou', async () => {

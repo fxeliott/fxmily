@@ -12,6 +12,8 @@ import { describe, expect, it, vi } from 'vitest';
  */
 vi.mock('@/lib/db', () => ({ db: {} }));
 
+import { relectureAnnoncee } from '@/lib/legal/preavis-formation';
+
 import { moduleOuvert, preuvesDuModule, type ActesModule } from './etats';
 import { CLE_ENTREE, cleSeance } from './evenements';
 import { ouEnEst, type LigneJournal, type Lu } from './faits';
@@ -56,6 +58,12 @@ const lu = (journal: readonly LigneJournal[]): Lu => ({
 });
 
 describe('la source unique : l etat reel', () => {
+  // The mirror reads more than one text again: no module is published, and nothing opens to all, without the sentence
+  // that names them (`ouverture-core.test.ts`).
+  it('la page de confidentialite dit que ses textes sont relus, avant tout autre module', () => {
+    expect(relectureAnnoncee()).toBe(true);
+  });
+
   it('PUBLIES vaut exactement le module 1, et la publication par defaut le suit', () => {
     expect(PUBLIES).toEqual([M1]);
     expect([...PUBLICATION]).toEqual([M1]);

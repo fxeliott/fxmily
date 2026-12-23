@@ -9,6 +9,7 @@ import {
   etapesDuModule,
   lienVideo,
   methodeDuParcours,
+  moduleDeLaCarte,
   moduleSuivant,
   resumeParcours,
   stationsDuParcours,
@@ -393,6 +394,53 @@ describe('etapesDuModule', () => {
 
   it('un module a venir n a aucune etape', () => {
     expect(etapesDuModule('gestion-du-risque', ou({ module: null }), undefined, TOUS)).toEqual([]);
+  });
+});
+
+describe('moduleDeLaCarte : la liste a cote d une carte en scene', () => {
+  const [m1, m3] = [ORDRE[0]!, ORDRE[2]!];
+  const cartes = [
+    { cle: 'l-independance', faite: true },
+    { cle: 'carte-fictive', faite: true },
+    { cle: 'la-troisieme', faite: false },
+    { cle: 'la-derniere', faite: false },
+  ];
+  const liste = (id = m1, ici = 'la-troisieme', epreuve = { ouverte: false, faite: false }) =>
+    moduleDeLaCarte(id, cartes, ici, epreuve, TOUS);
+
+  it('son rang, son nom, sa video, ses cartes dans leur ordre, son epreuve', () => {
+    const l = liste();
+    expect([l.position, l.nom]).toEqual(['Module 1 sur 7', COPY[`module.${m1}.nom` as CleCopy]]);
+    expect(l.etapes.map((e) => `${e.type} ${e.etat}`)).toEqual([
+      'video faite',
+      'carte faite',
+      'carte faite',
+      'carte ici',
+      'carte a-venir',
+      'epreuve a-venir',
+    ]);
+    expect(l.etapes[1]!.titre).toBe(COPY['carte.titre.l-independance']);
+    // A card copy.ts does not name yet says its key: never an empty line.
+    expect(l.etapes[2]!.titre).toBe('carte-fictive');
+  });
+
+  it('ne mene que la ou il peut aller : rien vers la carte a l ecran, ni vers ce qui est ferme', () => {
+    expect(liste().etapes.map((e) => e.href)).toEqual([
+      lienVideo(m1, { videoId: moduleParcours(m1).videos.find((v) => v.role === 'principale')!.vimeoId, debutMs: 0 }, TOUS), // prettier-ignore
+      `/formation/${m1}/l-independance`,
+      `/formation/${m1}/carte-fictive`,
+      null,
+      null,
+      null,
+    ]);
+    // Back on a done card, the first one not done is open to him ; the test, once its step is.
+    const relue = liste(m1, 'l-independance', { ouverte: true, faite: true }).etapes;
+    expect(relue.map((e) => e.href !== null)).toEqual([true, false, true, true, false, true]);
+    expect(relue.at(-1)).toMatchObject({ etat: 'faite', href: `/formation/epreuve/${m1}` });
+  });
+
+  it('un module sans video commence a ses cartes', () => {
+    expect(liste(m3).etapes[0]!.type).toBe('carte');
   });
 });
 

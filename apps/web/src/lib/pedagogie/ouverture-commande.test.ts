@@ -16,7 +16,15 @@ const fixture = vi.hoisted(() => ({
     ouverteLe: Date | null;
   },
   touched: [] as string[],
+  /** The privacy page as if its sentence on the distress filter were up to date ; null, the page as it is. */
+  annoncee: true as true | null,
 }));
+
+type Legal = typeof import('@/lib/legal/preavis-formation');
+vi.mock('@/lib/legal/preavis-formation', async (original) => {
+  const vrai = await original<Legal>();
+  return { ...vrai, relectureAnnoncee: () => fixture.annoncee ?? vrai.relectureAnnoncee() };
+});
 
 vi.mock('@/lib/db', () => {
   const tx = {
@@ -100,6 +108,21 @@ describe('scripts/formation-ouverture.ts, without the 14-day lock', () => {
     expect(fixture.stored).toMatchObject({ etat: 'tous', comptesTest: [] });
     expect(fixture.stored?.ouverteLe).toBeInstanceOf(Date);
     expect(lines.at(-1)).toMatchObject({ event: 'written', mode: 'ouvrir-a-tous', etat: 'tous' });
+  }, 60_000);
+
+  it('ouvrir-a-tous reads the page this build serves: refused as long as it says less than the filter reads', async () => {
+    const vrai = await vi.importActual<Legal>('@/lib/legal/preavis-formation');
+    fixture.stored = null;
+    fixture.touched = [];
+    fixture.annoncee = null;
+    const { lines, code } = await commande('ouvrir-a-tous', '--confirmer').finally(() => {
+      fixture.annoncee = true;
+    });
+    if (vrai.relectureAnnoncee()) expect(code).toBe(0);
+    else {
+      expect([code, lines]).toEqual([1, [{ event: 'refused', reason: 'privacy_text_behind' }]]);
+      expect(fixture.touched).toEqual([]);
+    }
   }, 60_000);
 
   it('ouvrir-a-tous without --confirmer is a dry run: nothing is written', async () => {

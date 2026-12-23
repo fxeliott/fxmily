@@ -71,7 +71,8 @@ couverture-cours.mjs  (contrat : REGLES §14, section Generateurs ; mesure de RE
 Citation : la seule forme [<id> mm:ss] « ... » (REGLES §2) ; une ancre [<id> mm:ss] sans guillemets couvre son
     paragraphe sans compter comme citation. Les citations de meme ancre (id et seconde) se fusionnent, contigues ou
     non, avant de prendre la plus longue. Blocs : lignes "::: <type>" ; interactifs = exercice-court,
-    question-libre, auto-eval, checklist, exercice ; immersifs = schema, capture. Les commentaires HTML <!-- ... -->
+    question-libre, auto-eval, checklist, exercice ; immersifs = schema, capture, graphique (ses lignes « @ », bougies
+    et reperes, ne se comptent pas en mots). Les commentaires HTML <!-- ... -->
     sont retires avant ancres, citations et blocs ; leur texte reste compte dans le recouvrement.
 Front-matter (MANDAT-D5) : la grammaire de l'app (lireFront de lecons.ts et les champs de LeconSchema) : les sept
     cles module, carte, videoId, premiereDuModule, notions, objectif, chapitre, une fois chacune et aucune autre ;
@@ -81,7 +82,7 @@ Exemples travailles (ARBITRAGE-L6-BIS-v2 point 1) : un bloc etayage=exemple-trav
     qui suit son ::: fermant sortent du numerateur de texte-visible (ils restent dans la lecture de la carte) ;
     80 mots au plus chacun (MOTIF exemple), 2 par module au plus (MOTIF exemples).
 Approfondissements (bloc approfondir) : leurs mots sortent du numerateur de texte-visible et du plafond hors video, et
-    ne depassent pas la moitie des mots du tronc (MOTIF approfondir). Une ancre posee dans un approfondissement ne
+    ne depassent pas la moitie des mots du tronc (MOTIF approfondir). Corriges (bloc corrige) : lus apres sa reponse, hors de toute mesure. Une ancre posee dans un approfondissement ne
     couvre rien. Le recouvrement et la part-citations se jugent sur la carte entiere ET sur son tronc seul : la plus
     forte des deux valeurs est imprimee et jugee. Une carte sans approfondissement se mesure comme avant.
 Filtre (DECISIONS-S13 D3) : formulesInterdites de constants.ts (importe tel quel) sur le texte visible de chaque
@@ -119,7 +120,7 @@ export const INTERACTIFS = [
   'checklist',
   'exercice',
 ];
-export const IMMERSIFS = ['schema', 'capture'];
+export const IMMERSIFS = ['schema', 'capture', 'graphique'];
 // `simulateur` (DECISIONS-S13 D1.9, a block type of lecon/schema.ts) is counted by `blocs` like any block and stays
 // out of both lists: it is neither the interaction floor of a card (its production is) nor a schema, until the
 // constitution lot writes its exception. Adding it here would move the floors of cards 5 and 7.
@@ -227,7 +228,9 @@ const somme = (b, types) => types.reduce((s, t) => s + (b[t] || 0), 0);
 const motsDuCorps = (corps) =>
   mots(
     sansCommentaires(corps)
-      .replace(/^[ \t]*:::.*$/gm, ' ')
+      // Les donnees d'une scene se dessinent, elles ne se lisent pas : le bloc entier sort.
+      .replace(/^[ \t]*:::[ \t]*scene\b[\s\S]*?^[ \t]*:::[ \t]*$/gm, ' ')
+      .replace(/^[ \t]*(?::::|@[a-z]).*$/gm, ' ')
       .replace(RE_ANCRE, ' '),
   );
 
@@ -277,6 +280,13 @@ export function approfondissements(texte) {
   }
   return out;
 }
+
+/**
+ * A card without its corrected answers (bloc corrige): he reads them after his own answer, so they teach nothing the
+ * card should have taught, and they weigh on no share of it. The filter of the forbidden words still reads them.
+ */
+export const sansCorriges = (texte) =>
+  texte.replace(/^[ \t]*:::[ \t]*corrige\b.*\r?\n[\s\S]*?^[ \t]*:::[ \t]*(?:\r?\n|$)/gmu, '');
 
 /** The share of what goes further, against the words of the trunk of the card (worked examples included). */
 const motifsApprofondir = (plis, visibles, seuils) => {
@@ -377,9 +387,10 @@ export function debutsMinutes(minutes) {
  * eux, la mesure est celle de la video entiere, inchangee.
  */
 export function mesurerCours(
-  { cours, minutes, transcript, id = '', domaine = null, motsBase = null },
+  { cours: carte, minutes, transcript, id = '', domaine = null, motsBase = null },
   seuils = SEUILS,
 ) {
+  const cours = carte ? sansCorriges(carte) : carte;
   if (!cours || !cours.trim()) throw new Aveugle('carte vide');
   if (!minutes || !minutes.trim()) throw new Aveugle('minutes vides');
   if (!transcript || !transcript.trim()) throw new Aveugle('transcript vide');
@@ -454,7 +465,8 @@ const motifsExemples = (exemples, seuils) =>
  * part du chapitre, qu'elle n'a pas ; le recouvrement contre la video du module, les deux seuils de citation, le
  * plancher d'interaction, 450 mots visibles au plus, le budget de chaque exemple travaille.
  */
-export function mesurerHorsVideo({ cours, transcript }, seuils = SEUILS) {
+export function mesurerHorsVideo({ cours: carte, transcript }, seuils = SEUILS) {
+  const cours = carte ? sansCorriges(carte) : carte;
   if (!cours || !cours.trim()) throw new Aveugle('carte vide');
   if (!transcript || !transcript.trim()) throw new Aveugle('transcript vide');
   const motsTr = mots(transcript);

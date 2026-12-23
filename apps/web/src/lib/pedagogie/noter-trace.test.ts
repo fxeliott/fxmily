@@ -36,11 +36,14 @@ const h = vi.hoisted(() => {
     },
   );
   const txPref = vi.fn();
+  // The last choice of the tracking, as the journal keeps it.
+  const txChoix = vi.fn();
   // The member's lock, as Prisma hands a tagged template: the text pieces, then the bound values.
   const txLock = vi.fn(async (..._args: unknown[]) => 1);
   const tx = {
     $executeRaw: txLock,
     formationPreference: { findUnique: txPref },
+    learningEvent: { findFirst: txChoix },
     learningTrace: { createMany: txCreate },
   };
   return {
@@ -48,6 +51,7 @@ const h = vi.hoisted(() => {
     cles,
     txCreate,
     txPref,
+    txChoix,
     txLock,
     transaction: vi.fn(async (f: (t: typeof tx) => Promise<unknown>) => f(tx)),
     count: vi.fn(),
@@ -157,6 +161,129 @@ beforeEach(() => {
   );
   h.count.mockResolvedValue(0);
   h.txPref.mockResolvedValue({ suiviRefuse: false });
+  h.txChoix.mockResolvedValue({
+    payload: { champ: 'refusSuivi', valeur: false, mots: 'avant-de-commencer.1' },
+  });
+});
+
+describe('noterTrace, un accord ancien ne couvre pas une mesure neuve', () => {
+  const FIN = { cause: 'inactif', dernierGeste: '2026-09-27T07:55:00Z' };
+  const carte2 = () => {
+    const t = carte();
+    return { ...t, mesure: { ...t.mesure, ...FIN } };
+  };
+  const video2 = () => {
+    const t = video();
+    return { ...t, mesure: { ...t.mesure, pauseMaxMs: 9000 } };
+  };
+  const ecran = (cle = 'revision') => ({ ...carte2(), kind: 'ecran', unitKey: `${M}.${cle}` });
+  const accepte = (payload: unknown) => h.txChoix.mockResolvedValue({ payload });
+  const NEUF = { champ: 'refusSuivi', valeur: false, mots: 'avant-de-commencer.2' };
+
+  it('accord ancien : la carte et la video s ecrivent en forme 1, sans les champs neufs', async () => {
+    const [c, v] = [carte2(), video2()];
+    expect(await noterTrace(USER, c)).toBe('ecrite');
+    expect(await noterTrace(USER, v)).toBe('ecrite');
+    expect(h.lignes.map((l) => l['payload'])).toEqual([carte().mesure, video().mesure]);
+    for (const l of h.lignes) expect(l).not.toHaveProperty('schemaVersion');
+  });
+
+  it('accord neuf : la forme 2 entiere, sous son numero', async () => {
+    accepte(NEUF);
+    const [c, v] = [carte2(), video2()];
+    expect(await noterTrace(USER, c)).toBe('ecrite');
+    expect(await noterTrace(USER, v)).toBe('ecrite');
+    expect(h.lignes.map((l) => l['payload'])).toEqual([c.mesure, v.mesure]);
+    expect(h.lignes.map((l) => l['schemaVersion'])).toEqual([2, 2]);
+  });
+
+  it('accord neuf, un onglet d avant : sa forme 1 est ecrite en forme 1, sans relire son accord', async () => {
+    accepte(NEUF);
+    const t = carte();
+    expect(await noterTrace(USER, t)).toBe('ecrite');
+    expect(h.lignes[0]!['payload']).toEqual(t.mesure);
+    expect(h.lignes[0]).not.toHaveProperty('schemaVersion');
+    expect(h.txChoix).not.toHaveBeenCalled();
+  });
+
+  it('un accord sans la version de ses mots, un dernier choix qui refuse, aucun choix lu : la forme 1', async () => {
+    for (const choix of [
+      { payload: { champ: 'refusSuivi', valeur: false } },
+      { payload: { ...NEUF, valeur: true } },
+      null,
+    ]) {
+      h.txChoix.mockResolvedValueOnce(choix);
+      expect(await noterTrace(USER, carte2())).toBe('ecrite');
+      expect(h.lignes.at(-1)!['payload']).toEqual(carte().mesure);
+    }
+  });
+
+  it('son accord se lit sous le verrou, dans la transaction : son dernier choix du suivi, le sien', async () => {
+    expect(await noterTrace(USER, carte2())).toBe('ecrite');
+    expect(h.txChoix.mock.calls).toEqual([
+      [
+        {
+          where: {
+            userId: USER,
+            kind: 'preference_modifiee',
+            payload: { path: ['champ'], equals: 'refusSuivi' },
+          },
+          orderBy: { recordedAt: 'desc' },
+          select: { payload: true },
+        },
+      ],
+    ]);
+    const ordre = [h.txLock, h.txPref, h.txChoix, h.txCreate].map(
+      (f) => f.mock.invocationCallOrder[0]!,
+    );
+    expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
+  });
+
+  it('une revision ou un test quittes : rien sous un accord ancien, une ligne sous un accord neuf', async () => {
+    expect(await noterTrace(USER, ecran())).toBe('suivi-refuse');
+    expect(h.lignes).toHaveLength(0);
+    accepte(NEUF);
+    const t = ecran();
+    expect(await noterTrace(USER, t)).toBe('ecrite');
+    expect(h.lignes).toEqual([
+      {
+        userId: USER,
+        traceKey: t.traceKey,
+        kind: 'ecran',
+        unitKey: `${M}.revision`,
+        visite: t.visite,
+        payload: t.mesure,
+        schemaVersion: 2,
+        contentHash: null,
+        occurredAt: new Date(t.occurredAt),
+      },
+    ]);
+  });
+
+  it('le test d un module : seulement quand son etape est ouverte a ce membre ; une revision, son module', async () => {
+    accepte(NEUF);
+    expect(await noterTrace(USER, ecran('test-de-notion'))).toBe('unite-fermee');
+    h.faits.mockResolvedValue(JAMAIS_ENTRE);
+    expect(await noterTrace(USER, ecran())).toBe('unite-fermee');
+    expect(h.lignes).toHaveLength(0);
+    // Every step before the test done, then the test itself: the last slice of a sent test leaves after its answers.
+    const etapes = moduleParcours(M).etapes.map((e) => e.type);
+    for (const faites of [etapes.slice(0, etapes.indexOf('test-de-notion')), etapes]) {
+      const actes = { [M]: { soumis: new Set(faites), videoValidee: true } };
+      h.faits.mockResolvedValue({ ...RIEN, actes });
+      expect(await noterTrace(USER, ecran('test-de-notion'))).toBe('ecrite');
+    }
+    expect(h.lignes.map((l) => l['unitKey'])).toEqual(Array(2).fill(`${M}.test-de-notion`));
+  });
+
+  it('suivi refuse : la forme 2 non plus n est pas ecrite, et son accord n est pas relu', async () => {
+    accepte(NEUF);
+    h.txPref.mockResolvedValue({ suiviRefuse: true });
+    expect(await noterTrace(USER, carte2())).toBe('suivi-refuse');
+    expect(await noterTrace(USER, ecran())).toBe('suivi-refuse');
+    expect(h.lignes).toHaveLength(0);
+    expect(h.txChoix).not.toHaveBeenCalled();
+  });
 });
 
 describe('noterTrace, le seul ecrivain des traces', () => {

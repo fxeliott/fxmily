@@ -1,4 +1,5 @@
 import { localDateOf } from '@/lib/checkin/timezone';
+import { PUBLICATION } from '@/lib/pedagogie/parcours';
 
 /**
  * The one source of the legal texts of the formation and of the consent screen of a test account.
@@ -103,6 +104,10 @@ export interface BlocDuTexte {
 export const PRIVACY_SECTION_9_DEROULE =
   'la façon dont tu réponds, si tu l’as accepté (« Tes choix », plus bas), à chaque réponse écrite et à chaque question : par exemple le temps que tu prends, tes pauses, combien de fois tu effaces, colles ou changes de choix, et si tu quittes la page avant d’envoyer ; jamais les mots que tu effaces, ni le choix que tu abandonnes ;';
 
+/** The line of the replay report, on the page only once module 4 is published. */
+export const PRIVACY_SECTION_9_REPLAY =
+  'ton compte rendu de replay des modules 4 et 5 : ton avant, gardé tel quel une fois scellé, ton après et, si tu le donnes, comment le replay s’est fini ; ce dernier choix n’est jamais une note ;';
+
 /** Privacy policy, the new section 9 « Le parcours de formation », in full. */
 export const PRIVACY_SECTION_9: readonly BlocDuTexte[] = [
   {
@@ -115,8 +120,9 @@ export const PRIVACY_SECTION_9: readonly BlocDuTexte[] = [
       'à chaque question du test, de la vidéo et de tes révisions, à quel point tu étais sûr de ta réponse (« Je devine », « Plutôt sûr » ou « Certain ») ; et, après une erreur, la raison que tu en donnes, si tu en donnes une ;',
       'tes auto-évaluations ;',
       'tes essais dans les exercices : par exemple ce que tu règles, ce que tu prédis avant de voir le résultat, et où tu ranges les exemples ;',
+      ...(PUBLICATION.has('comprehension-de-marche') ? [PRIVACY_SECTION_9_REPLAY] : []),
       PRIVACY_SECTION_9_DEROULE,
-      'la façon dont tu lis et regardes, si tu l’as accepté (« Tes choix », plus bas) : combien de temps chaque carte reste à l’écran (après 5 minutes sans aucun geste de ta part, l’app arrête de compter), jusqu’où tu la fais défiler et si tu remontes ; pour chaque vidéo, les passages regardés et le temps que ça t’a pris, tes pauses, tes sauts en avant et en arrière, l’endroit où tu t’arrêtes, si tu vas jusqu’au bout, et si la page était à l’écran ou cachée (derrière un autre onglet, par exemple) ;',
+      'la façon dont tu lis et regardes, si tu l’as accepté (« Tes choix », plus bas) : combien de temps chaque carte reste à l’écran (après 5 minutes sans aucun geste de ta part, l’app arrête de compter), jusqu’où tu la fais défiler et si tu remontes, l’heure de ton dernier geste, et si tu as quitté la page, si tu l’as cachée ou si tu n’as plus rien touché ; la même chose quand tu ouvres un test ou une révision, même si tu pars sans envoyer ; pour chaque vidéo, les passages regardés et le temps que ça t’a pris, tes pauses et la durée de la plus longue, tes sauts en avant et en arrière, l’endroit où tu t’arrêtes, si tu vas jusqu’au bout, et si la page était à l’écran ou cachée (derrière un autre onglet, par exemple) ;',
       'la date et l’heure de chacun de ces gestes, et, si tu as accepté le suivi, si tu étais sur un téléphone ou un ordinateur.',
     ],
     after:
@@ -132,7 +138,7 @@ export const PRIVACY_SECTION_9: readonly BlocDuTexte[] = [
   },
   {
     lead: 'Si un texte que tu envoies contient des mots de détresse.',
-    text: 'L’app t’affiche aussitôt des numéros d’aide. Pour reconnaître ces mots, un filtre automatique lit le texte au moment où tu l’envoies, et relit ta phrase « si... alors » quand l’app te la remontre. Il ne sert qu’à te protéger : t’afficher ces numéros et, à ce moment-là, ne pas t’inviter à trader seul. Il ne garde rien. Base légale : la protection de ton intérêt vital (article 6 du RGPD). L’app ne signale rien à personne et n’alerte personne quand tu écris : si tu ne vas pas bien, appelle un de ces numéros. Ton texte, lui, est gardé comme tes autres réponses, et tu peux demander à Eliott de l’effacer (section 6).',
+    text: 'L’app t’affiche aussitôt des numéros d’aide. Pour reconnaître ces mots, un filtre automatique lit le texte au moment où tu l’envoies, et relit tes textes quand tu rouvres la page où tu les as écrits, ou quand l’app te les remontre. Il ne sert qu’à te protéger : t’afficher ces numéros et, à ce moment-là, ne pas t’inviter à trader seul. Il ne garde rien. Base légale : la protection de ton intérêt vital (article 6 du RGPD). L’app ne signale rien à personne et n’alerte personne quand tu écris : si tu ne vas pas bien, appelle un de ces numéros. Ton texte, lui, est gardé comme tes autres réponses, et tu peux demander à Eliott de l’effacer (section 6).',
   },
   {
     lead: 'Ce que l’app calcule.',
@@ -151,6 +157,14 @@ export const PRIVACY_SECTION_9: readonly BlocDuTexte[] = [
     text: 'Tu peux arrêter tes révisions. Et l’app ne note la façon dont tu lis, regardes et réponds que si tu l’acceptes. Les deux se règlent dans la formation : tu les vois avant de commencer, puis en bas de la page Formation, sous « Tes choix », et tu peux changer d’avis quand tu veux. Si tu retires ton accord, l’app arrête de noter, et efface ce qu’elle avait noté. Dans tous les cas, le cours reste le même. Tes réponses, ta certitude et le temps de chaque réponse restent gardés.',
   },
 ];
+
+/**
+ * Whether section 9 says that the distress filter reads his texts again when the app shows them: only then does the
+ * mirror read more than his sentence « si... alors » (fin-du-module.ts), and only then may the formation open to all
+ * (`ouverture-core.ts`). The sentence is looked for itself: reworded, or taken out, it opens nothing.
+ */
+export const relectureAnnoncee = (section9: readonly BlocDuTexte[] = PRIVACY_SECTION_9): boolean =>
+  JSON.stringify(section9).includes('et relit tes textes ');
 
 /** AI disclosure (`/legal/ai-disclosure`): the sentence added to « Filtre de routage de crise ». */
 export const AI_DISCLOSURE = {

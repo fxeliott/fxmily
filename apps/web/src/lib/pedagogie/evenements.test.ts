@@ -59,6 +59,22 @@ const CASES = {
   perdant: null,
   version: 1,
 } as const;
+const NON = { exercice: 'dire-non', situation: 20, choix: 'passe', version: 1 } as const;
+/** A moment of a card in scene, and a sheet: names, ranks and keys, never a text. */
+const SCENE = {
+  exercice: 'scene',
+  moment: 'combien',
+  valeurs: { combien: 40 },
+  version: 1,
+} as const;
+const FICHE = {
+  exercice: 'fiche',
+  fiche: 'trade',
+  sujet: 'perdant',
+  moment: null,
+  valeurs: { plan: 'oui' },
+  version: 1,
+} as const;
 
 describe('evenements', () => {
   it('les valeurs de LearningUnitKind egalent TYPES_ETAPE', () => {
@@ -333,6 +349,10 @@ describe('evenements', () => {
     ['exercice_joue', 'prop-firms.carte.carte-fictive', SIMULATEUR],
     ['exercice_joue', 'prop-firms.carte.carte-fictive', VINGT],
     ['exercice_joue', 'prop-firms.carte.carte-fictive', CASES],
+    ['exercice_joue', 'prop-firms.carte.carte-fictive', SCENE],
+    ['exercice_joue', 'prop-firms.carte.carte-fictive', FICHE],
+    ['exercice_joue', 'fiche.visite', FICHE],
+    ['exercice_joue', 'fiche.compte-rendu.analyse-technique-et-gestion', FICHE],
   ] as const;
   const valide = (kind: string, unitKey: string | undefined, payload: object) => ({
     kind,
@@ -387,7 +407,7 @@ describe('evenements', () => {
         unitKey,
         payload,
       }).success;
-    for (const p of [SIMULATEUR, VINGT, CASES]) expect(geste(p), p.exercice).toBe(true);
+    for (const p of [SIMULATEUR, VINGT, CASES, NON]) expect(geste(p), p.exercice).toBe(true);
     // The bounds of the screen: 0.1 to 25 percent, a prediction among the 200 trades or none, both sizings.
     expect(geste({ ...SIMULATEUR, risque: 0.1, prediction: null, reglage: 'double' })).toBe(true);
     expect(geste({ ...SIMULATEUR, risque: 25, prediction: 200 })).toBe(true);
@@ -412,6 +432,33 @@ describe('evenements', () => {
     expect(geste({ ...CASES, gagnant: '' })).toBe(false);
     expect(geste({ ...CASES, gagnant: 'x'.repeat(121) })).toBe(false);
     expect(geste({ ...CASES, exercice: 'exercice-inconnu' })).toBe(false);
+    expect(geste({ ...NON, situation: 21 })).toBe(false);
+    expect(geste({ ...NON, choix: 'juste' })).toBe(false);
+    expect(geste({ ...NON, juste: true })).toBe(false);
+    // A name, a rank, a key: no sentence of his passes by here, and a send that says nothing is not one.
+    expect(geste({ ...SCENE, valeurs: { a: 'cle-x', b: [0, 2], c: ['plan', 'risque'] } })).toBe(
+      true,
+    );
+    for (const valeurs of [
+      {},
+      { combien: 'Une phrase de lui.' },
+      { combien: 'x'.repeat(41) },
+      { 'Un nom': 1 },
+      { combien: { de: 1 } },
+      { combien: null },
+      { combien: Array.from({ length: 41 }, () => 1) },
+    ]) {
+      expect(geste({ ...SCENE, valeurs }), JSON.stringify(valeurs)).toBe(false);
+      expect(geste({ ...FICHE, valeurs }), JSON.stringify(valeurs)).toBe(false);
+    }
+    expect(geste({ ...SCENE, juste: true })).toBe(false);
+    // Outside a card, a sheet and nothing else, at a place that exists.
+    expect(geste(FICHE, 'fiche.visite')).toBe(true);
+    expect(geste(SCENE, 'fiche.visite')).toBe(false);
+    expect(geste(VINGT, 'fiche.visite')).toBe(false);
+    expect(geste(FICHE, 'fiche.fin')).toBe(false);
+    expect(geste(FICHE, 'fiche.fin.module-inconnu')).toBe(false);
+    expect(geste(FICHE, 'pratique')).toBe(false);
     // Never on a step nor on a video: an exercise lives in a card.
     expect(geste(VINGT, 'prop-firms.carte')).toBe(false);
     expect(geste(VINGT, 'prop-firms.video.1')).toBe(false);

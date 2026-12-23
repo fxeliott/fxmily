@@ -7,13 +7,15 @@
  *   writes every 0.27 s to 2.9 s ; two positions 0 to 5 s apart extend the range, more (or a `seeked`) starts a new one ;
  * - after a jump, the position arrives BEFORE the `seeked`, so the jump is judged from the position before that one ;
  * - the player sends a `pause` 8 ms before `ended`: that one is the end, never his pause ;
+ * - a pause lasts from its `pause` to his next `play` (or to the end): a slice that closes meanwhile says how long it
+ *   has lasted so far, and the one where he plays again says the whole of it (`pauseMaxMs`, the longest) ;
  * - a phone can kill a tab without a signal: a slice leaves after at most 120 s of reading, and a page that hides
  *   closes its slice (the next one says `pageVisible: false`), so nothing long is lost ;
  * - the resume moves the video itself: the `seeked` it causes is never his jump.
  *
  * Pure: no window, no clock, no I/O ; the caller gives each event its time in ms and draws the keys of a trace.
  */
-import { PLAGES_MAX, type MesureVideo, type Trace } from './traces';
+import { enForme1, PLAGES_MAX, type MesureVideo, type Trace } from './traces';
 import type { EvenementLecteur } from './vimeo-messages';
 
 /** Two positions further apart than this are not one continuous reading. */
@@ -22,6 +24,8 @@ export const ECART_MAX_SEC = 5;
 export const PAUSE_AVANT_FIN_MS = 500;
 /** The longest reading a slice holds before it leaves. */
 export const TRANCHE_MAX_MS = 120_000;
+/** The bound of `MS` (deroule.ts), 30 days: a pause longer than that says the bound, its slice is never refused. */
+const PAUSE_MAX_MS = 2_592_000_000;
 
 export type Entree =
   | {
@@ -42,11 +46,13 @@ export function creerMesure(visibleAuDepart: boolean): Mesureur {
   let plages: [number, number][] = [];
   let lectureMs = 0;
   let pauses = 0;
+  let pauseMaxMs = 0;
   let sautsAvant = 0;
   let sautsArriere = 0;
   let fin = false;
   let pageVisible = visible;
   // Across slices.
+  let enPauseDepuis: number | null = null;
   let derniere: number | null = null;
   let precedente: number | null = null;
   let duree: number | null = null;
@@ -60,7 +66,14 @@ export function creerMesure(visibleAuDepart: boolean): Mesureur {
   const ATTENTE_REPRISE_MS = 2_000;
   let repriseVue: number | null = null;
 
+  /** The pause in progress, measured up to `t`. */
+  function mesurerPause(t: number): void {
+    if (enPauseDepuis === null) return;
+    pauseMaxMs = Math.max(pauseMaxMs, Math.min(Math.round(t - enPauseDepuis), PAUSE_MAX_MS));
+  }
+
   function fermer(t: number): MesureVideo[] {
+    mesurerPause(t);
     if (depuis !== null) {
       lectureMs += t - depuis;
       depuis = t;
@@ -82,11 +95,13 @@ export function creerMesure(visibleAuDepart: boolean): Mesureur {
       sautsArriere,
       fin,
       pageVisible,
+      pauseMaxMs,
     };
     // The next slice starts where this one stopped, on the page as it is now.
     plages = derniere === null ? [] : [[derniere, derniere]];
     lectureMs = 0;
     pauses = 0;
+    pauseMaxMs = 0;
     sautsAvant = 0;
     sautsArriere = 0;
     fin = false;
@@ -127,6 +142,10 @@ export function creerMesure(visibleAuDepart: boolean): Mesureur {
       ev.type === 'ended' && pauseEnAttente !== null && t - pauseEnAttente < PAUSE_AVANT_FIN_MS;
     if (pauseEnAttente !== null && !finDeLecture) pauses += 1;
     pauseEnAttente = null;
+    if (ev.type === 'play' || ev.type === 'ended') {
+      if (!finDeLecture) mesurerPause(t);
+      enPauseDepuis = null;
+    }
     switch (ev.type) {
       case 'play':
         positionner(ev.seconds, t, sortie);
@@ -139,6 +158,7 @@ export function creerMesure(visibleAuDepart: boolean): Mesureur {
         positionner(ev.seconds, t, sortie);
         arreter(t);
         pauseEnAttente = t;
+        enPauseDepuis ??= t;
         break;
       case 'ended':
         positionner(ev.seconds, t, sortie);
@@ -197,7 +217,7 @@ export function creerMesure(visibleAuDepart: boolean): Mesureur {
   };
 }
 
-/** One measure as the trace the browser sends: its keys are drawn by the caller (`traces.ts`). */
+/** One measure as the trace the browser sends, in the form his words announce: its keys are drawn by the caller. */
 export function enTrace(
   mesure: MesureVideo,
   cles: {
@@ -206,6 +226,11 @@ export function enTrace(
     readonly visite: string;
     readonly unitKey: string;
   },
+  forme: 1 | 2,
 ): Trace {
-  return { ...cles, kind: 'video', mesure };
+  return {
+    ...cles,
+    kind: 'video',
+    mesure: forme === 2 ? mesure : (enForme1(mesure) as MesureVideo),
+  };
 }

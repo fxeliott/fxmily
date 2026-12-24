@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { lireCarte } from './lecon/schema';
 import { MODULES, moduleParcours, type ModuleId, type Publication } from './parcours';
-import { liensReplay, replayDuModule, videoDuModule } from './vue-parcours';
+import {
+  liensMoments,
+  liensReplay,
+  replayDuModule,
+  videoDuModule,
+  videosPrincipales,
+} from './vue-parcours';
 
 /**
  * Where a passage to see again leads. The videos are read from the path itself, never written here.
@@ -63,5 +69,35 @@ describe('liensReplay : un passage a revoir mene a sa minute', () => {
     for (const id of MODULES)
       for (const v of moduleParcours(id).videos.filter((x) => x.role === 'archivee'))
         expect(replayDuModule(id, v.vimeoId)).toBeNull();
+  });
+});
+
+describe('liensMoments : chaque moment d une carte en scene mene a la minute qui le dit', () => {
+  const V = videosPrincipales(MODULE)[0]!.vimeoId;
+  const noeuds = (cours: string) =>
+    lireCarte(
+      [
+        '::: scene acteur=lumieres\nUne image fictive.\n@donnees {"etats":{"un":{},"deux":{}}}\n:::',
+        '::: moment id=un\n# Un titre fictif\n:::',
+        cours,
+        '::: moment id=deux\n# Un autre titre fictif\n:::',
+        '::: question-libre id=fictive\nUne question fictive ?\n:::',
+      ].join('\n\n'),
+    );
+  const liens = (cours: string, video: string | null = V, p = TOUS) =>
+    liensMoments(MODULE, noeuds(cours), video, p);
+
+  it('la premiere minute de son cours, dans la video de la carte', () => {
+    expect(liens(`Un texte [${V} 02:05].\n\nUn autre [${V} 01:09].`)).toEqual({
+      0: { href: `/formation/video/${MODULE}?v=${V}&a=69`, temps: '1:09' },
+    });
+  });
+
+  it('aucun lien : une autre video, une minute apres la fin, une carte sans video, sans scene, un module ferme', () => {
+    expect(liens('Un texte [1000000001 01:09].')).toEqual({});
+    expect(liens(`Un texte [${V} 59:59:59].`)).toEqual({});
+    expect(liens(`Un texte [${V} 01:09].`, null)).toEqual({});
+    expect(liens(`Un texte [${V} 01:09].`, V, new Set() as never)).toEqual({});
+    expect(liensMoments(MODULE, lireCarte(`Un texte [${V} 01:09].`), V, TOUS)).toEqual({});
   });
 });

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
@@ -23,7 +24,7 @@ import {
  * carried by the JWT) ; the switch row `formation_reglage` and the pure rule `regle-ouverture.ts`.
  *
  * This is the ONLY place that reads the session for the formation, the role, the switch row and the member's facts
- * (a sweep test reads every source file). One read per key at each call, no memory between requests. A session
+ * (a sweep test reads every source file). One read per key and request (`cache` of React), no memory between requests. A session
  * whose status is not `active` is refused before the rule. There is no notice e-mail: the admin tells the members,
  * and each one reads, at the formation's entry, what the app keeps. So in `tous` a check reads the switch row
  * and nothing else ; the facts (a gesture after an opening, the consent of a test account) are read only outside
@@ -56,8 +57,11 @@ const ID_REGLAGE = 'ouverture';
 /** The consent of a test account in the formation's journal (`EVENT_KINDS`, `evenements.ts`). */
 const ACCORD = 'accord_testeur';
 
-/** The switch row, or null: absent, missing table or unreadable, all closed. */
-async function lireReglage(): Promise<ReglageOuverture | null> {
+/**
+ * The switch row, or null: absent, missing table or unreadable, all closed. Once per request (`cache` of React: the
+ * shell and the page of one render read the same row), never kept between requests.
+ */
+const lireReglage = cache(async function lireReglage(): Promise<ReglageOuverture | null> {
   try {
     return await db.formationReglage.findUnique({
       where: { id: ID_REGLAGE },
@@ -67,13 +71,17 @@ async function lireReglage(): Promise<ReglageOuverture | null> {
     rapporterErreur('formation.reglage', err);
     return null;
   }
-}
+});
 
 /**
  * The member's facts the rule needs, asked only outside `tous` (`faitsNecessaires`). An account with no gesture and no
- * consent gives « false, false », never null: only a failed read leaves the facts absent, and the caller closes.
+ * consent gives « false, false », never null: only a failed read leaves the facts absent, and the caller closes. Once
+ * per request and member, like the switch row.
  */
-async function lireFaits(userId: string, reglage: ReglageOuverture): Promise<FaitsDuMembre> {
+const lireFaits = cache(async function lireFaits(
+  userId: string,
+  reglage: ReglageOuverture,
+): Promise<FaitsDuMembre> {
   const testeur = reglage.etat === 'test' && reglage.comptesTest.includes(userId);
   const [geste, accord] = await Promise.all([
     // A gesture of his ; his consent is not one (a tester who only consented has not begun).
@@ -89,7 +97,7 @@ async function lireFaits(userId: string, reglage: ReglageOuverture): Promise<Fai
       : null,
   ]);
   return { accord: accord !== null, aCommence: geste !== null };
-}
+});
 
 /** The rule's decision for this session, with its user ; null without an active session. */
 async function decisionDeLaSession(

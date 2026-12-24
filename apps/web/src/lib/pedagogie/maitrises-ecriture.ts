@@ -2,8 +2,9 @@ import 'server-only';
 
 import { db } from '@/lib/db';
 
-import { lireBanque, servable } from './banques';
-import { cleEcrite, objectifsDuControle } from './controle';
+import { objectifsDuControle, sansLesRetenues } from './controle';
+import { preuvesEcrites, questionsDuTest } from './controle-lecture';
+import { lireEpreuves } from './epreuve/suivi';
 import { tentativeDepuisLigne } from './evenements';
 import { cartesServies } from './lecons';
 import {
@@ -17,11 +18,12 @@ import { rapporterErreur } from './rapport-erreur';
 
 /**
  * The reads of `constaterGains` for one member: his attempts on every module, the hour of each free answer he sent
- * (its key and moment, never its text), his explained errors, and, for each module he answered on, the objectives of its
- * served cards and the servable items of its test (the same reads as the check, controle-lecture.ts).
+ * (its key and moment, never its text) and of each card he has done, his explained errors, and, for each module he answered
+ * on, the objectives of its served cards and the servable items of its test (the same reads as the check, controle-lecture.ts).
  */
 export async function lireDonneesMaitrises(userId: string): Promise<DonneesMaitrises> {
-  const [lignes, ecrites, erreurs, gardes] = await Promise.all([
+  const epreuves = await lireEpreuves(userId);
+  const [lignes, erreurs, gardes, ecrites] = await Promise.all([
     db.learningQuizAttempt.findMany({
       where: { userId },
       select: {
@@ -37,17 +39,14 @@ export async function lireDonneesMaitrises(userId: string): Promise<DonneesMaitr
         certitude: true,
       },
     }),
-    db.formationFreeAnswer.findMany({
-      where: { userId },
-      select: { questionKey: true, moment: true, createdAt: true },
-    }),
     db.learningEvent.findMany({
       where: { userId, kind: 'erreur_expliquee' },
       select: { id: true, payload: true },
     }),
     db.formationGain.findMany({ where: { userId }, select: { cle: true, gagneLe: true } }),
+    preuvesEcrites(userId, epreuves),
   ]);
-  const tentatives = lignes.map((l) => ({
+  const tentatives = sansLesRetenues(lignes, epreuves).map((l) => ({
     ...tentativeDepuisLigne(l),
     notionId: l.notionId,
     seriesId: l.seriesId,
@@ -60,15 +59,17 @@ export async function lireDonneesMaitrises(userId: string): Promise<DonneesMaitr
       try {
         const [cartes, banque] = await Promise.all([
           cartesServies(module),
-          lireBanque('banque-tests', module),
+          questionsDuTest(module),
         ]);
+        const epreuve = epreuves.get(module);
         return {
           module,
           objectifs: objectifsDuControle(
             module,
             cartes.map((c) => c.lecon),
           ),
-          questionsDuTest: banque.filter((q) => servable(q)),
+          questionsDuTest: banque,
+          ...(epreuve ? { epreuve } : {}),
         };
       } catch (err) {
         // One module that cannot be read never hides the gains of the others.
@@ -81,11 +82,7 @@ export async function lireDonneesMaitrises(userId: string): Promise<DonneesMaitr
     modules: lus.filter((m): m is ModuleDuControle => m !== null),
     tentatives,
     // His before-test choices (`<module>.avant-test-<id>`) are no writing of the masteries (CONTRAT-DONNEES.md).
-    ecrits: new Map(
-      ecrites
-        .filter((e) => !e.questionKey.includes('.avant-test-'))
-        .map((e) => [cleEcrite(e.questionKey, e.moment), e.createdAt]),
-    ),
+    ecrits: new Map([...ecrites].filter(([cle]) => !cle.includes('.avant-test-'))),
     gardes,
     erreursExpliquees: erreurs.flatMap((e) => {
       const cle = (e.payload as { attemptKey?: unknown } | null)?.attemptKey;

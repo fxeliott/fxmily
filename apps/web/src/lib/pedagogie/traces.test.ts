@@ -3,9 +3,16 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { cleCarte, clesDuParcours, cleVideo } from './evenements';
+import { cleCarte, cleEtape, cleRevision, clesDuParcours, cleVideo } from './evenements';
 import { PARCOURS } from './parcours';
-import { PLAGES_MAX, SUIVI_REFUSE_PAR_DEFAUT, TRACE_KINDS, TraceSchema } from './traces';
+import {
+  enForme1,
+  formeDe,
+  PLAGES_MAX,
+  SUIVI_REFUSE_PAR_DEFAUT,
+  TRACE_KINDS,
+  TraceSchema,
+} from './traces';
 
 /**
  * The contract of a reading or watching trace: what the browser may send at `POST /formation/geste`, and nothing
@@ -153,11 +160,52 @@ describe('traces : le contrat de ce que le navigateur envoie', () => {
         sautsAvant: 1_000_000,
         sautsArriere: 1_000_000,
         pageVisible: false,
+        pauseMaxMs: 2_592_000_000,
       },
       { unitKey: plusLongue },
     );
     expect(passe(trace)).toBe(true);
     expect(JSON.stringify({ trace }).length).toBeLessThanOrEqual(2048);
+  });
+
+  // Form 2, beside form 1: a tab opened before the update still sends the first, and is never refused.
+  const FIN = { cause: 'inactif', dernierGeste: QUAND };
+
+  it('forme 1 et forme 2 passent cote a cote, chacune dite par son numero', () => {
+    const forme = (x: unknown) => formeDe(TraceSchema.parse(x));
+    expect(forme(carte())).toBe(1);
+    expect(forme(video())).toBe(1);
+    expect(forme(carte(FIN))).toBe(2);
+    expect(forme(video({ pauseMaxMs: 0 }))).toBe(2);
+    for (const cause of ['quittee', 'cachee', 'inactif', 'envoyee'])
+      expect(passe(carte({ ...FIN, cause })), cause).toBe(true);
+  });
+
+  it('la cause et l heure du dernier geste vont ensemble ; une cause inconnue ou une heure sans fuseau est refusee', () => {
+    expect(passe(carte({ cause: 'quittee' }))).toBe(false);
+    expect(passe(carte({ dernierGeste: QUAND }))).toBe(false);
+    expect(passe(carte({ ...FIN, cause: 'distrait' }))).toBe(false);
+    expect(passe(carte({ ...FIN, dernierGeste: '2026-09-27T10:00:00' }))).toBe(false);
+    expect(passe(carte({ ...FIN, pauseMaxMs: 1 }))).toBe(false);
+    expect(passe(video({ pauseMaxMs: -1 }))).toBe(false);
+    expect(passe(video({ pauseMaxMs: 2_592_000_001 }))).toBe(false);
+  });
+
+  it('un ecran : le test d un module ou une revision, sa cause toujours dite, aucune autre cle', () => {
+    const ecran = (unitKey: string, fin: Champs = FIN) => carte(fin, { kind: 'ecran', unitKey });
+    for (const cle of [cleEtape(M.id, 'test-de-notion'), cleRevision(M.id)]) {
+      expect(passe(ecran(cle)), cle).toBe(true);
+      expect(cle.length).toBeLessThanOrEqual(64);
+      expect(formeDe(TraceSchema.parse(ecran(cle)))).toBe(2);
+      expect(passe(ecran(cle, {})), 'sans cause').toBe(false);
+    }
+    for (const cle of [CLE_CARTE, CLE_VIDEO, cleEtape(M.id, 'auto-evaluation'), 'x.revision'])
+      expect(passe(ecran(cle)), cle).toBe(false);
+  });
+
+  it('enForme1 rend la mesure d avant, entiere, sans les champs neufs', () => {
+    expect(enForme1({ ...MESURE_CARTE, ...FIN })).toEqual(MESURE_CARTE);
+    expect(enForme1({ ...MESURE_VIDEO, pauseMaxMs: 3 })).toEqual(MESURE_VIDEO);
   });
 
   // Under article 82, the tracking is off until he accepts it, never on until he refuses.
@@ -185,20 +233,22 @@ const blocModele = (nom: string) => {
 
 describe('traces : la table learning_traces et sa migration', () => {
   it('la contrainte de liste de kind egale exactement TRACE_KINDS, dans la migration qui l elargit', () => {
-    expect(TRACE_KINDS).toEqual(['carte', 'video', 'reponse']);
+    expect(TRACE_KINDS).toEqual(['carte', 'video', 'reponse', 'ecran']);
     const genres = (sql: string) =>
       (/CHECK \("kind" IN \(([^)]*)\)\)/u.exec(sql)?.[1] ?? '')
         .split(',')
         .map((c) => c.trim().replace(/'/gu, ''));
-    // The first migration keeps its two kinds ; the widening one drops the constraint and sets it again, one kind more.
+    // The first migration keeps its two kinds ; each widening one drops the constraint and sets it again, one kind more.
     expect(genres(SQL)).toEqual(['carte', 'video']);
-    const elargie = lire(
+    const elargies = [
       'prisma/migrations/20261129000000_formation_deroule_sous_accord/migration.sql',
-    );
-    expect(elargie).toContain(
-      'ALTER TABLE "learning_traces" DROP CONSTRAINT "learning_traces_kind";',
-    );
-    expect(genres(elargie)).toEqual([...TRACE_KINDS]);
+      'prisma/migrations/20261222020000_formation_traces_ecran/migration.sql',
+    ].map(lire);
+    for (const elargie of elargies)
+      expect(elargie).toContain(
+        'ALTER TABLE "learning_traces" DROP CONSTRAINT "learning_traces_kind";',
+      );
+    expect(elargies.map(genres)).toEqual([['carte', 'video', 'reponse'], [...TRACE_KINDS]]);
   });
 
   it('un renvoi n ecrit rien : cle unique (user_id, trace_key), dans la migration et le schema', () => {

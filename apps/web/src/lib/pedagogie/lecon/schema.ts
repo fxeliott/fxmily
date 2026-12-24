@@ -22,8 +22,12 @@
  */
 import { z } from 'zod';
 
+import { lireGraphique } from '../graphique';
 import { OBJECTIFS } from '../objectifs';
 import { MODULES } from '../parcours';
+import { fautesDeFiches } from '../fiches';
+import { fautesDesMots } from '../glossaire';
+import { lireScene } from '../scene';
 
 import { SCHEMAS_RETIRES } from './schemas-retires';
 
@@ -33,6 +37,8 @@ export const TYPES_BLOC = [
   'analogie',
   'schema',
   'capture',
+  // The real chart: real candles and the few marks that say where to look (graphique.ts reads and refuses it).
+  'graphique',
   'checklist',
   'exercice',
   'exercice-court',
@@ -49,6 +55,13 @@ export const TYPES_BLOC = [
   // and no exercise can stand in it (a block holds no block). That no notion is said only there is read by a person: no
   // check knows which words of a card say which notion.
   'approfondir',
+  // What a member reads once he has sent his own answer to the question above it: an answer that holds, and three points
+  // to check in his. The page leaves it out until then (`sansCorriges`): it never reaches a browser before his answer.
+  'corrige',
+  // A card in scene: its stage, then its moments ; what stands under a moment is its written course (scene.ts reads and
+  // refuses them). A card that carries neither stays exactly what it is.
+  'scene',
+  'moment',
 ] as const;
 export type TypeBloc = (typeof TYPES_BLOC)[number];
 
@@ -74,6 +87,9 @@ export const ETAYAGES = ['exemple-travaille', 'completion', 'autonome'] as const
 
 /** A worked example crosses decision quality and outcome ; these two crossings are required per module. */
 export const CROISEMENTS_REQUIS = ['bon-processus/perte', 'mauvais-processus/gain'] as const;
+
+/** The points to check in his own answer, under each corrected answer. */
+export const CORRIGE_POINTS = 3;
 
 const cle = z.string().regex(/^[a-z][a-z0-9-]*$/);
 /** Id of a schema block, as `SCHEMAS_RETIRES` names it. */
@@ -101,6 +117,10 @@ export function roleDe(n: Noeud): Role {
   const f = n.bloc.attributs['fente'];
   return f === 'ouverture' || f === 'blocs-pourquoi' || f === 'longueur-par-omission' ? f : 'corps';
 }
+
+/** What he reads before he has answered: the card without its corrected answers. */
+export const sansCorriges = (noeuds: readonly Noeud[]): readonly Noeud[] =>
+  noeuds.filter((n) => !(n.nature === 'bloc' && n.bloc.type === 'corrige'));
 
 /**
  * Width of a card name: the key of its production, `<module>.carte.<carte>`, fills the 64 of
@@ -171,6 +191,10 @@ export const LeconSchema = z
               message: 'attribut de simulateur inconnu',
             });
       }
+      // A chart is read whole or refused: a candle whose high does not hold its body, a word that finds no free place.
+      if (n.bloc.type === 'graphique')
+        for (const message of lireGraphique(a, n.bloc.texte).fautes)
+          ctx.addIssue({ code: 'custom', path: ['noeuds', i, 'bloc', 'texte'], message });
       // « ::: analogie dessin=analogie-carte-3 » was read as an analogy without a
       // drawing, and the screen showed its words alone. A key the screen does not read is refused, never ignored.
       if (n.bloc.type === 'analogie')
@@ -196,6 +220,27 @@ export const LeconSchema = z
             message: 'approfondissement vide',
           });
       }
+      // A corrected answer stands right under its question and names it ; three points to check, no more, no fewer.
+      if (n.bloc.type === 'corrige') {
+        const avant = l.noeuds[i - 1];
+        if (
+          Object.keys(a).join() !== 'id' ||
+          avant?.nature !== 'bloc' ||
+          avant.bloc.type !== 'question-libre' ||
+          avant.bloc.attributs['id'] !== a['id'] ||
+          // Only the production of the card is answered on the card: the question of another moment is shown elsewhere.
+          avant.bloc.attributs['moment'] !== undefined
+        )
+          ctx.addIssue({ code: 'custom', path: chemin('id'), message: 'corrige sans sa question' });
+        const lignes = n.bloc.texte.split('\n').filter((x) => x.trim() !== '');
+        const points = lignes.filter((x) => x.startsWith('- ')).length;
+        if (points !== CORRIGE_POINTS || points === lignes.length || lignes[0]!.startsWith('- '))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['noeuds', i, 'bloc', 'texte'],
+            message: 'corrige : une reponse, puis trois points',
+          });
+      }
       if (a['etayage'] !== undefined && !(ETAYAGES as readonly string[]).includes(a['etayage']))
         ctx.addIssue({ code: 'custom', path: chemin('etayage'), message: 'etayage inconnu' });
       if (a['etayage'] === 'exemple-travaille') {
@@ -217,6 +262,12 @@ export const LeconSchema = z
           });
       }
     });
+    const { scene, fautes } = lireScene(l.noeuds);
+    for (const message of [
+      ...fautes,
+      ...(scene ? [...fautesDeFiches(scene), ...fautesDesMots(scene)] : []),
+    ])
+      ctx.addIssue({ code: 'custom', path: ['noeuds'], message });
     l.notions.forEach((notion, k) => {
       if (!notion.startsWith(`${l.module}.`))
         ctx.addIssue({ code: 'custom', path: ['notions', k], message: 'notion hors du module' });

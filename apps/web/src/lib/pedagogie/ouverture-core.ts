@@ -8,7 +8,8 @@ import { errorFields } from './champs-erreur';
  * switch is a dry run without `--confirmer`, and every refusal is decided before that branch, so a dry run refuses
  * exactly what a real one does. The opening to all waits for no date and no proof of an e-mail: the owner tells his
  * members himself, and each reads what the formation keeps before starting. What still guards it from a mistake: the
- * exact confirmation word, the dry run, and the read-back of the written row.
+ * exact confirmation word, the dry run, the read-back of the written row, and the privacy page: the members read it from
+ * that day, so it must say all the distress filter reads again (`privacy_text_behind`).
  *
  * Journal rule: one JSON line per event, numbers, states and dates. Never a member id (a refused test account is
  * named by its position in the list), never an address, never `error.message` (a Prisma message can echo a row).
@@ -50,6 +51,8 @@ export interface OuvertureDeps {
   writeSwitch(next: Reglage, audit: AuditEntry): Promise<void>;
   findUsers(ids: string[]): Promise<TestCandidate[]>;
   now(): Date;
+  /** `relectureAnnoncee` (`lib/legal/preavis-formation.ts`), read on the page this build serves. */
+  relectureAnnoncee(): boolean;
   log(line: string): void;
 }
 
@@ -194,6 +197,7 @@ export async function runFormationOuverture(argv: string[], deps: OuvertureDeps)
         ouverteLe: kept.ouverteLe,
       };
     } else {
+      if (!deps.relectureAnnoncee()) return refuse({ reason: 'privacy_text_behind' });
       // Written once, at the first opening to all, and never moved: the legal pages and the pause read it.
       next = {
         etat: 'tous',

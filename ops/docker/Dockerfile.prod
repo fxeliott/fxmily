@@ -92,7 +92,25 @@ RUN pnpm --filter @fxmily/web prisma:generate
 # NEXT_BUILD_HEAP_MB=3072`. A value that is too low makes the build fail with
 # a heap OOM, which is how this knob is proven to be read.
 ARG NEXT_BUILD_HEAP_MB=4096
-RUN NODE_OPTIONS="--max-old-space-size=${NEXT_BUILD_HEAP_MB}" pnpm --filter @fxmily/web build
+# Server Actions key. Next draws a new one at every build, and the name of every
+# action is salted with it: a page left open during a deploy then calls actions
+# that no longer exist, and its « Réessayer » can never succeed. One key for all
+# builds keeps the unchanged actions reachable. A BuildKit secret, never an ARG
+# (an ARG stays readable in `docker history`) ; Next itself writes the key in its
+# server manifest, inside the image: keep the image private, and never close over
+# a private value in an inline action. Absent or empty: Next draws its own key,
+# as before. The value of a secret is not part of the layer cache: to change the
+# key, change SERVER_ACTIONS_KEY_DATE with it (deploy.yml).
+ARG SERVER_ACTIONS_KEY_DATE=""
+RUN --mount=type=secret,id=server_actions_key,required=false \
+    if [ -s /run/secrets/server_actions_key ]; then \
+      echo "server actions: one key for all builds (${SERVER_ACTIONS_KEY_DATE})"; \
+      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat /run/secrets/server_actions_key)"; \
+      export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY; \
+    else \
+      echo "server actions: a new key at this build, open pages will have to reload"; \
+    fi; \
+    NODE_OPTIONS="--max-old-space-size=${NEXT_BUILD_HEAP_MB}" pnpm --filter @fxmily/web build
 
 # ---- Stage 3 : sharp native binaries (clean linux/x64 install) -------------
 # `sharp` (MT5-proof normalisation) is externalised (serverExternalPackages), so

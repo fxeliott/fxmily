@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ItemBanque, ItemCas } from './banques';
 import { etatNotion } from './etats';
+import { MODULES } from './parcours';
 import {
   notionsSansAcquisition,
   PREFIXE_REVISION,
+  PROTEGE_TON_COMPTE,
   revisionsDues,
   type LigneRevision,
 } from './revisions';
@@ -550,6 +552,93 @@ describe('le tour des quatre genres : le genre pose il y a le plus longtemps pas
   });
 });
 
+describe('a genre egal : ce qui protege le compte, puis chaque module a son tour, le plus haut d abord', () => {
+  const J = 24;
+  const RISQUE = 'analyse-technique-et-gestion.ton-risque-avant-d-entrer';
+  const point = (notionId: string): ItemCas => ({ ...cas(`cas-${notionId}`, 'x'), notionId });
+  const revue = (notionId: string, reussie: boolean, jours: number): LigneRevision =>
+    ligne(point(notionId), reussie, jours * J, `${PREFIXE_REVISION}${notionId}-${jours}`);
+  /** The points read, each with the days since its card ; what is asked now, in order. */
+  const poses = (
+    lus: Readonly<Record<string, number>>,
+    lignes: readonly LigneRevision[] = [],
+    questions: readonly ItemBanque[] = [],
+  ) =>
+    revisionsDues({
+      lignes,
+      questions,
+      reserve: Object.keys(lus).map(point),
+      lues: new Map(Object.entries(lus).map(([n, jours]) => [n, il(jours * J)])),
+      maintenant: MAINTENANT,
+      refus: false,
+    }).map((d) => d.notionId);
+  const M1 = 'independance-education.m1';
+  const M1B = 'independance-education.m1-b';
+  const M4 = 'comprehension-de-marche.m4';
+  const M5 = 'analyse-technique-et-gestion.m5';
+
+  it('la liste est courte, sans doublon, et chaque point est dans un module qui existe', () => {
+    expect(PROTEGE_TON_COMPTE.size).toBeGreaterThan(0);
+    expect(PROTEGE_TON_COMPTE.size).toBeLessThanOrEqual(12);
+    for (const n of PROTEGE_TON_COMPTE) expect(MODULES).toContain(n.slice(0, n.indexOf('.')));
+    expect(PROTEGE_TON_COMPTE.has(RISQUE)).toBe(true);
+  });
+
+  it('le risque par trade, lu il y a huit jours, passe devant des points lus il y a des mois', () => {
+    expect(poses({ [M1]: 200, [M4]: 100, [M5]: 60, [RISQUE]: 8 })[0]).toBe(RISQUE);
+    // Witness: read six days ago, nothing of it is due yet.
+    expect(poses({ [M1]: 200, [RISQUE]: 6 })).toEqual([M1]);
+  });
+
+  it('rate en revision, il repasse devant ; su et deja revu, il attend son tour comme les autres', () => {
+    const lus = { [M1]: 200, [M5]: 200, [RISQUE]: 200 };
+    const autres = [revue(M1, false, 20), revue(M5, false, 30)];
+    expect(poses(lus, [...autres, revue(RISQUE, false, 10)])[0]).toBe(RISQUE);
+    const sus = [revue(M1, true, 100), revue(M5, true, 110)];
+    // Known points: the longest wait alone, never the turn of the modules.
+    expect(poses(lus, [...sus, revue(RISQUE, true, 95)])).toEqual([M5, M1]);
+  });
+
+  it('parmi ses points rates, la liste ne passe jamais deux fois de suite devant les autres', () => {
+    const LIMITE = 'prop-firms.limite-du-jour';
+    const autres = [1, 2, 3].map((k) => `${M4}-${k}`);
+    const lus = Object.fromEntries([M1, M5, RISQUE, LIMITE, ...autres].map((n) => [n, 200]));
+    const rate = (n: string, jours: number) => ligne(point(n), false, jours * J, 'test');
+    const test = [rate(RISQUE, 160), rate(M1, 150), rate(M5, 140), rate(LIMITE, 130)];
+    // His last weak review was a point of the list: the longest wait decides, then the list again.
+    const risque = [...test, revue(RISQUE, false, 10)];
+    const sansLus = { [M1]: 200, [M5]: 200, [RISQUE]: 200, [LIMITE]: 200 };
+    expect(poses(sansLus, risque)).toEqual([M1, LIMITE]);
+    expect(poses(sansLus, [...risque, revue(M5, false, 9)])).toEqual([LIMITE, M1]);
+    // Three reviews of another kind since: it is still remembered.
+    const entre = autres.map((n, k) => revue(n, true, 9 - k));
+    expect(poses(lus, [...risque, ...entre])[0]).toBe(M1);
+  });
+
+  it('su depuis le test et jamais revu, il passe devant ; il ne passe jamais devant un autre genre', () => {
+    const test = (n: string, reussie: boolean, jours: number) =>
+      ligne(point(n), reussie, jours * J, 'test');
+    const questions = [RISQUE, M1, M4].map((n) => ({ ...item(`q-${n}`, 'x'), notionId: n }));
+    const lignes = [test(M4, true, 200), test(RISQUE, true, 60)];
+    expect(poses({}, lignes, questions)[0]).toBe(RISQUE);
+    expect(poses({}, [...lignes, test(M1, false, 30)], questions)).toEqual([M1, RISQUE]);
+  });
+
+  it('aucune revision faite : le module le plus haut d abord, puis un autre module', () => {
+    expect(poses({ [M1]: 200, [M1B]: 190, [M4]: 100, [M5]: 60 })).toEqual([M5, M4]);
+  });
+
+  it('le module demande il y a le plus longtemps passe : les premiers modules gardent leur tour', () => {
+    const lus = { [M1]: 200, [M4]: 100, [M5]: 60, [`${M5}-b`]: 60, [`${M4}-b`]: 100 };
+    const faites = [revue(M4, true, 3), revue(M5, true, 2)];
+    expect(poses(lus, faites)).toEqual([M1, `${M4}-b`]);
+  });
+
+  it('un seul module : le point qui attend depuis le plus longtemps, comme avant', () => {
+    expect(poses({ [M1]: 100, [M1B]: 190 })).toEqual([M1B, M1]);
+  });
+});
+
 describe('un point lu et jamais demande : son cas arrive le septieme jour apres sa carte', () => {
   const J = 24;
   const N7 = 'independance-education.n7';
@@ -948,5 +1037,39 @@ describe('certitude (K2C) : les revisions la lisent, regle fixe', () => {
     ];
     expect(dues(lignes, [A, B, S], true)).toEqual([]);
     expect(dues(lignes, [A, B, S]).length).toBeGreaterThan(0);
+  });
+});
+
+describe('la question du retour : les points d une seule carte, dans les places du jour', () => {
+  const entrees = (lignes: readonly LigneRevision[], notions: readonly string[]) => ({
+    lignes,
+    questions: [A, B, S],
+    maintenant: MAINTENANT,
+    refus: false,
+    seulement: new Set(notions),
+  });
+  const deux = () => [ligne(S, false, 300), ligne(A, false, 200)];
+
+  it('ne pose qu un point de cette carte, meme quand un autre attend depuis plus longtemps', () => {
+    expect(dues(deux(), [A, B, S]).map((d) => d.notionId)).toEqual([S.notionId, A.notionId]);
+    expect(revisionsDues(entrees(deux(), [A.notionId])).map((d) => d.notionId)).toEqual([
+      A.notionId,
+    ]);
+  });
+
+  it('rien de du sur cette carte : rien, jamais la question d une autre', () => {
+    expect(revisionsDues(entrees(deux(), ['independance-education.n9']))).toEqual([]);
+    expect(revisionsDues(entrees(deux(), []))).toEqual([]);
+  });
+
+  it('elle prend une des deux places des 24 heures : deux revisions faites, plus de question', () => {
+    const faite = (n: number) =>
+      ligne(item(`fait-${n}`, `fait-${n}`), true, n, `${PREFIXE_REVISION}${n}`);
+    expect(revisionsDues(entrees([...deux(), faite(1)], [A.notionId]))).toHaveLength(1);
+    expect(revisionsDues(entrees([...deux(), faite(1), faite(2)], [A.notionId]))).toEqual([]);
+  });
+
+  it('revisions arretees : aucune question', () => {
+    expect(revisionsDues({ ...entrees(deux(), [A.notionId]), refus: true })).toEqual([]);
   });
 });

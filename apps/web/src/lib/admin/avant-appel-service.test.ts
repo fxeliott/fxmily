@@ -203,7 +203,8 @@ describe('son accord du suivi', () => {
       ...o,
     });
     vi.mocked(db.learningTrace.findMany).mockResolvedValue([
-      trace({}),
+      // Written in form 2: read as the first, its new fields change nothing here.
+      trace({ payload: { ...mesure, cause: 'cachee', dernierGeste: '2026-01-01T08:00:00Z' } }),
       // A measure out of its form, and a row without its notions, are skipped, never an error.
       trace({ payload: { ...mesure, blocsAtteints: 11 } }),
       trace({ payload: { ...mesure, blocsAtteints: 9 }, notions: null }),

@@ -83,7 +83,13 @@ import { MesureVideoSchema, type MesureVideo } from '@/lib/pedagogie/traces';
  */
 
 /** Version 9: the gains of « Tes maîtrises » (`formationGains`), one row per gain, append-only. */
-export const EXPORT_SCHEMA_VERSION = 9 as const;
+/**
+ * Version 10: what passed between him and the owner under his written answers (`formationEchanges`): his requests, every
+ * version of the owner's words, and when he read them.
+ *
+ * Version 11: the trades he let go and noted (`formationRefus`): the day, the pair, the gate.
+ */
+export const EXPORT_SCHEMA_VERSION = 11 as const;
 
 /**
  * `User` relation fields whose data is included in the portability export.
@@ -162,6 +168,8 @@ export const EXPORTED_USER_RELATIONS = [
   'formationDeliveries',
   'formationPreference',
   'formationGains',
+  'formationEchanges',
+  'formationRefus',
   'trainingExAntes',
 ] as const;
 
@@ -313,6 +321,18 @@ export const CHAMPS_PEDAGOGIE = {
     exportes: ['id', 'genre', 'cle', 'gagneLe', 'preuve', 'versionRegle', 'createdAt'],
     exclus: { userId: RAISON_CLE_MEMBRE },
   },
+  formationEchange: {
+    exportes: ['id', 'freeAnswerId', 'genre', 'cle', 'texte', 'createdAt'],
+    exclus: {
+      userId: RAISON_CLE_MEMBRE,
+      auteurId:
+        'The account key of whoever wrote the row : `genre` already says it (`reponse`, the owner ; else the member).',
+    },
+  },
+  formationRefus: {
+    exportes: ['jour', 'paire', 'porte'],
+    exclus: { userId: RAISON_CLE_MEMBRE },
+  },
   formationPreference: {
     exportes: [
       'id',
@@ -365,6 +385,8 @@ const SELECTION = {
   formationDelivery: choix(CHAMPS_PEDAGOGIE.formationDelivery.exportes),
   formationPreference: choix(CHAMPS_PEDAGOGIE.formationPreference.exportes),
   formationGain: choix(CHAMPS_PEDAGOGIE.formationGain.exportes),
+  formationEchange: choix(CHAMPS_PEDAGOGIE.formationEchange.exportes),
+  formationRefus: choix(CHAMPS_PEDAGOGIE.formationRefus.exportes),
   trainingExAnte: choix(CHAMPS_PEDAGOGIE.trainingExAnte.exportes),
 };
 
@@ -433,6 +455,8 @@ export interface UserDataExport {
   formationDeliveries: SafeFormationDeliveryLivree[];
   formationPreference: SafeFormationPreference | null;
   formationGains: SafeFormationGain[];
+  formationEchanges: SafeFormationEchange[];
+  formationRefus: SafeFormationRefus[];
   trainingExAntes: SafeTrainingExAnte[];
   /** What the app deduced : access right (art. 15), outside portability (art. 20). */
   deduit: DeduitPedagogie;
@@ -459,6 +483,12 @@ type SafeFormationPreference = Prisma.FormationPreferenceGetPayload<{
   select: typeof SELECTION.formationPreference;
 }>;
 type SafeFormationGain = Prisma.FormationGainGetPayload<{ select: typeof SELECTION.formationGain }>;
+type SafeFormationEchange = Prisma.FormationEchangeGetPayload<{
+  select: typeof SELECTION.formationEchange;
+}>;
+type SafeFormationRefus = Prisma.FormationRefusGetPayload<{
+  select: typeof SELECTION.formationRefus;
+}>;
 type SafeTrainingExAnte = Prisma.TrainingExAnteGetPayload<{
   select: typeof SELECTION.trainingExAnte;
 }>;
@@ -800,6 +830,8 @@ export interface ExportSummary {
   formationDeliveryCount: number;
   formationPreferenceCount: number;
   formationGainCount: number;
+  formationEchangeCount: number;
+  formationRefusCount: number;
   trainingExAnteCount: number;
 }
 
@@ -973,6 +1005,8 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
     formationPreference,
     trainingExAntes,
     formationGains,
+    formationEchanges,
+    formationRefus,
   ] = await Promise.all([
     db.learningTrace.findMany({
       where: { userId },
@@ -1012,6 +1046,16 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
       where: { userId },
       select: SELECTION.formationGain,
       orderBy: [{ gagneLe: 'asc' }, { cle: 'asc' }],
+    }),
+    db.formationEchange.findMany({
+      where: { userId },
+      select: SELECTION.formationEchange,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
+    db.formationRefus.findMany({
+      where: { userId },
+      select: SELECTION.formationRefus,
+      orderBy: [{ jour: 'asc' }, { paire: 'asc' }, { porte: 'asc' }],
     }),
   ]);
   const formationDeliveries = livraisons.map((d) => ({
@@ -1092,6 +1136,8 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
     formationPreference,
     trainingExAntes,
     formationGains,
+    formationEchanges,
+    formationRefus,
     deduit,
   };
 }
@@ -1146,6 +1192,8 @@ export function summariseExport(snapshot: UserDataExport): ExportSummary {
     formationDeliveryCount: snapshot.formationDeliveries.length,
     formationPreferenceCount: snapshot.formationPreference ? 1 : 0,
     formationGainCount: snapshot.formationGains.length,
+    formationEchangeCount: snapshot.formationEchanges.length,
+    formationRefusCount: snapshot.formationRefus.length,
     trainingExAnteCount: snapshot.trainingExAntes.length,
   };
 }

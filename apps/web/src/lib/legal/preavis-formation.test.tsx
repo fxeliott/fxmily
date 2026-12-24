@@ -7,6 +7,8 @@ import AIDisclosurePage from '@/app/legal/ai-disclosure/page';
 import PrivacyPolicyPage from '@/app/legal/privacy/page';
 import TermsPage from '@/app/legal/terms/page';
 import { LegalLayout } from '@/components/legal/legal-layout';
+import { PUBLIES } from '@/lib/pedagogie/parcours';
+import { revisionsDues } from '@/lib/pedagogie/revisions';
 
 import {
   AI_DISCLOSURE,
@@ -21,6 +23,8 @@ import {
   PRIVACY_ERASURE,
   PRIVACY_SECTION_9,
   PRIVACY_SECTION_9_DEROULE,
+  PRIVACY_SECTION_9_REPLAY,
+  relectureAnnoncee,
   TERMS,
   TESTER_CONSENT,
 } from './preavis-formation';
@@ -379,7 +383,7 @@ describe('the approved words of the policy and the terms', () => {
           'la date et l’heure de chacun de ces gestes, et, si tu as accepté le suivi, si tu étais sur un téléphone ou un ordinateur.',
         ) - 1
       ],
-      'la façon dont tu lis et regardes, si tu l’as accepté (« Tes choix », plus bas) : combien de temps chaque carte reste à l’écran (après 5 minutes sans aucun geste de ta part, l’app arrête de compter), jusqu’où tu la fais défiler et si tu remontes ; pour chaque vidéo, les passages regardés et le temps que ça t’a pris, tes pauses, tes sauts en avant et en arrière, l’endroit où tu t’arrêtes, si tu vas jusqu’au bout, et si la page était à l’écran ou cachée (derrière un autre onglet, par exemple) ;',
+      'la façon dont tu lis et regardes, si tu l’as accepté (« Tes choix », plus bas) : combien de temps chaque carte reste à l’écran (après 5 minutes sans aucun geste de ta part, l’app arrête de compter), jusqu’où tu la fais défiler et si tu remontes, l’heure de ton dernier geste, et si tu as quitté la page, si tu l’as cachée ou si tu n’as plus rien touché ; la même chose quand tu ouvres un test ou une révision, même si tu pars sans envoyer ; pour chaque vidéo, les passages regardés et le temps que ça t’a pris, tes pauses et la durée de la plus longue, tes sauts en avant et en arrière, l’endroit où tu t’arrêtes, si tu vas jusqu’au bout, et si la page était à l’écran ou cachée (derrière un autre onglet, par exemple) ;',
     ],
     [
       'privacy 9, « Ce que l’app ne garde pas. »',
@@ -483,7 +487,7 @@ describe('the approved words of the policy and the terms', () => {
         'tes essais dans les exercices : par exemple ce que tu règles, ce que tu prédis avant de voir le résultat, et où tu ranges les exemples ;',
         'la façon dont tu réponds, si tu l’as accepté (« Tes choix », plus bas), à chaque réponse écrite et à chaque question : par exemple le temps que tu prends, tes pauses, combien de fois tu effaces, colles ou changes de choix, et si tu quittes la page avant d’envoyer ; jamais les mots que tu effaces, ni le choix que tu abandonnes ;',
         // The tracking needs his consent.
-        'la façon dont tu lis et regardes, si tu l’as accepté (« Tes choix », plus bas) : combien de temps chaque carte reste à l’écran (après 5 minutes sans aucun geste de ta part, l’app arrête de compter), jusqu’où tu la fais défiler et si tu remontes ; pour chaque vidéo, les passages regardés et le temps que ça t’a pris, tes pauses, tes sauts en avant et en arrière, l’endroit où tu t’arrêtes, si tu vas jusqu’au bout, et si la page était à l’écran ou cachée (derrière un autre onglet, par exemple) ;',
+        'la façon dont tu lis et regardes, si tu l’as accepté (« Tes choix », plus bas) : combien de temps chaque carte reste à l’écran (après 5 minutes sans aucun geste de ta part, l’app arrête de compter), jusqu’où tu la fais défiler et si tu remontes, l’heure de ton dernier geste, et si tu as quitté la page, si tu l’as cachée ou si tu n’as plus rien touché ; la même chose quand tu ouvres un test ou une révision, même si tu pars sans envoyer ; pour chaque vidéo, les passages regardés et le temps que ça t’a pris, tes pauses et la durée de la plus longue, tes sauts en avant et en arrière, l’endroit où tu t’arrêtes, si tu vas jusqu’au bout, et si la page était à l’écran ou cachée (derrière un autre onglet, par exemple) ;',
         'la date et l’heure de chacun de ces gestes, et, si tu as accepté le suivi, si tu étais sur un téléphone ou un ordinateur.',
       ],
       after:
@@ -491,7 +495,7 @@ describe('the approved words of the policy and the terms', () => {
     });
     expect(PRIVACY_SECTION_9[3]).toEqual({
       lead: 'Si un texte que tu envoies contient des mots de détresse.',
-      text: 'L’app t’affiche aussitôt des numéros d’aide. Pour reconnaître ces mots, un filtre automatique lit le texte au moment où tu l’envoies, et relit ta phrase « si... alors » quand l’app te la remontre. Il ne sert qu’à te protéger : t’afficher ces numéros et, à ce moment-là, ne pas t’inviter à trader seul. Il ne garde rien. Base légale : la protection de ton intérêt vital (article 6 du RGPD). L’app ne signale rien à personne et n’alerte personne quand tu écris : si tu ne vas pas bien, appelle un de ces numéros. Ton texte, lui, est gardé comme tes autres réponses, et tu peux demander à Eliott de l’effacer (section 6).',
+      text: 'L’app t’affiche aussitôt des numéros d’aide. Pour reconnaître ces mots, un filtre automatique lit le texte au moment où tu l’envoies, et relit tes textes quand tu rouvres la page où tu les as écrits, ou quand l’app te les remontre. Il ne sert qu’à te protéger : t’afficher ces numéros et, à ce moment-là, ne pas t’inviter à trader seul. Il ne garde rien. Base légale : la protection de ton intérêt vital (article 6 du RGPD). L’app ne signale rien à personne et n’alerte personne quand tu écris : si tu ne vas pas bien, appelle un de ces numéros. Ton texte, lui, est gardé comme tes autres réponses, et tu peux demander à Eliott de l’effacer (section 6).',
     });
   });
 
@@ -651,6 +655,98 @@ describe('the approved corrected passages (A, B, C)', () => {
     expect(live).toContain(`Compte supprimé : ${APPROVED.old4}`);
     expect(live).toContain(`/account/delete. ${APPROVED.old6}`);
     expect(live).toContain(`Sauvegardes Postgres chiffrées : ${APPROVED.oldBackups}`);
+  });
+});
+
+describe('the line of the replay report', () => {
+  it('waits for module 4: the notice sent to the members did not carry it', async () => {
+    open();
+    const page = words(renderToStaticMarkup(await PrivacyPolicyPage()));
+    expect(page.includes(words(PRIVACY_SECTION_9_REPLAY))).toBe(
+      PUBLIES.includes('comprehension-de-marche'),
+    );
+  });
+});
+
+describe('the page and the notice of December 7th', () => {
+  // The words added to the section after its first version, listed one by one so that none enters unseen.
+  const DEPUIS = [
+    ', et, si tu as accepté le suivi, si tu étais sur un téléphone ou un ordinateur',
+    ', l’heure de ton dernier geste, et si tu as quitté la page, si tu l’as cachée ou si tu n’as plus rien touché ; la même chose quand tu ouvres un test ou une révision, même si tu pars sans envoyer',
+    ' et la durée de la plus longue',
+  ] as const;
+  // The one sentence that changed, and what it said before.
+  const RELECTURE = [
+    'et relit tes textes quand tu rouvres la page où tu les as écrits, ou quand l’app te les remontre.',
+    'et relit ta phrase « si... alors » quand l’app te la remontre.',
+  ] as const;
+
+  it('section 9 says what the notice said, and nothing more than the words named here', () => {
+    const servie = JSON.stringify(
+      PRIVACY_SECTION_9.map((b) =>
+        b.items ? { ...b, items: b.items.filter((i) => i !== PRIVACY_SECTION_9_REPLAY) } : b,
+      ),
+    );
+    const envoyee = DEPUIS.reduce(
+      (texte, mots) => {
+        expect(texte.split(mots), mots).toHaveLength(2);
+        return texte.replace(mots, '');
+      },
+      servie.replace(RELECTURE[0], RELECTURE[1]),
+    );
+    expect(servie.split(RELECTURE[0])).toHaveLength(2);
+    // The section as the commit of that day held it (9f182f27).
+    expect(createHash('sha256').update(envoyee, 'utf8').digest('hex')).toBe(
+      '961aec9e56a52c15c4d7d434466e4b13b633438099e510075d229aefaa944056',
+    );
+  });
+
+  it('knows whether it says all the distress filter reads again', () => {
+    const avec = (text: string) => [{ lead: 'L', text }];
+    expect(
+      relectureAnnoncee(avec('et relit ta phrase « si... alors » quand l’app te la remontre.')),
+    ).toBe(false);
+    // Neither reworded nor taken out: only the wider sentence itself counts.
+    expect(relectureAnnoncee(avec('et relit ta phrase quand l’app te la remontre.'))).toBe(false);
+    expect(relectureAnnoncee(avec('Un filtre automatique lit le texte.'))).toBe(false);
+    expect(relectureAnnoncee(avec('et relit tes textes quand l’app te les remontre.'))).toBe(true);
+    // The served section says it: the opening to all is no longer held by it.
+    expect(relectureAnnoncee()).toBe(true);
+  });
+});
+
+describe('the promise on the number of reviews', () => {
+  it('never more reviews in 24 hours than the served page says, the number read in its text', async () => {
+    open();
+    const page = words(renderToStaticMarkup(await PrivacyPolicyPage()));
+    const [, said = ''] = /(\S+) questions au plus par 24 heures/u.exec(page) ?? [];
+    const promised = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq'].indexOf(said.toLowerCase());
+    expect(promised, `« ${said} »`).toBeGreaterThan(0);
+    // Twelve missed points wait, on a day without a review yet: what the rule serves, not a constant.
+    const now = new Date('2026-01-20T12:00:00Z');
+    const questions = Array.from({ length: 12 }, (_, i) => ({
+      id: `q-${i}`,
+      notionId: `independance-education.point-${i}`,
+      enonce: 'Enonce fictif',
+      options: ['Option 0', 'Option 1', 'Option 2'],
+      reponse: 0,
+      explication: null,
+      ancre: null,
+    }));
+    const missed = questions.map((q, ordre) => ({
+      itemId: q.id,
+      notionId: q.notionId,
+      seriesId: 'test',
+      reussie: false,
+      binaire: false,
+      contexteNeuf: true,
+      le: new Date(now.getTime() - 100 * 3_600_000),
+      ordre,
+      choix: null,
+    }));
+    const due = revisionsDues({ lignes: missed, questions, maintenant: now, refus: false });
+    expect(due.length).toBeGreaterThan(0);
+    expect(due.length).toBeLessThanOrEqual(promised);
   });
 });
 

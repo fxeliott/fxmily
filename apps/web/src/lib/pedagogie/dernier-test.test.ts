@@ -14,6 +14,10 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/db', () => ({ db: { learningQuizAttempt: { findFirst } } }));
 vi.mock('@/lib/pedagogie/revisions', () => ({ PREFIXE_REVISION: 'revision-fictive:' }));
 
+/** The series of an exam under way, none unless a test says so. */
+const retenue = vi.fn(async (): Promise<string | null> => null);
+vi.mock('./epreuve/suivi', () => ({ serieRetenue: retenue }));
+
 const { derniereSerieDuTest } = await import('./dernier-test');
 
 const M1 = 'independance-education';
@@ -36,6 +40,13 @@ describe('derniereSerieDuTest', () => {
       orderBy: { answeredAt: 'desc' },
       select: { seriesId: true },
     });
+  });
+
+  it('leaves out the series of an exam under way: its verdicts come after its last act', async () => {
+    retenue.mockResolvedValueOnce('epreuve.1.s-fictive');
+    findFirst.mockResolvedValueOnce(null);
+    expect(await derniereSerieDuTest('u-fictif', M1, ['t-1'])).toBeNull();
+    expect(findFirst.mock.calls[0]![0].where.seriesId).toEqual({ not: 'epreuve.1.s-fictive' });
   });
 
   it('is null when he never tried', async () => {

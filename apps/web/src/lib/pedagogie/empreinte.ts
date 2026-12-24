@@ -42,6 +42,9 @@ export function cleDerivee(eventKey: string, suffixe: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variante}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
+/** What sets a member's drafts apart in a shared tab (`brouillon-onglet.ts`): a name that says nothing of him. */
+export const nomDesBrouillons = (userId: string): string => cleDerivee(userId, 'brouillon-test');
+
 /** A JSON text whose objects have their keys sorted, at every depth: one value, one text. */
 function canonique(valeur: unknown): string {
   if (Array.isArray(valeur)) return `[${valeur.map(canonique).join(',')}]`;
@@ -61,15 +64,16 @@ function canonique(valeur: unknown): string {
  * not split the attempts of an item in two.
  */
 export function empreinteItem(
-  item: Pick<ItemBanque, 'enonce' | 'options' | 'reponse' | 'image'>,
+  item: Pick<ItemBanque, 'enonce' | 'options' | 'reponse' | 'image' | 'graphique'>,
 ): string {
   return sha256(
     canonique({
       enonce: item.enonce,
       options: item.options,
       reponse: item.reponse,
-      // Another image is another question ; without one, the fingerprint of before.
+      // Another image or another chart is another question ; without one, the fingerprint of before.
       ...(item.image ? { image: item.image } : {}),
+      ...(item.graphique ? { graphique: item.graphique } : {}),
     }),
   );
 }

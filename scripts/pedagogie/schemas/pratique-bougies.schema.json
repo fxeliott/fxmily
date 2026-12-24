@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "pratique/<id>.bougies.json : les vrais prix d'un exercice de pratique, deja coupes",
+  "$comment": "sous-ensemble ferme de lib/schema.mjs ; la longueur, l'ordre, la meche et la coupe sont juges par le chargeur (refusBougies)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instrument", "coupe", "contexte", "detail", "film"],
+  "properties": {
+    "instrument": {
+      "type": "string",
+      "pattern": "^[A-Z]{6}$"
+    },
+    "coupe": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "contexte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unite", "bougies"],
+      "properties": {
+        "unite": {
+          "type": "string",
+          "enum": ["W1", "D1", "H4", "H1"]
+        },
+        "bougies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "o", "h", "l", "c"],
+            "properties": {
+              "t": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "o": {
+                "type": "number",
+                "minimum": 0
+              },
+              "h": {
+                "type": "number",
+                "minimum": 0
+              },
+              "l": {
+                "type": "number",
+                "minimum": 0
+              },
+              "c": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unite", "bougies"],
+      "properties": {
+        "unite": {
+          "type": "string",
+          "enum": ["W1", "D1", "H4", "H1"]
+        },
+        "bougies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "o", "h", "l", "c"],
+            "properties": {
+              "t": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "o": {
+                "type": "number",
+                "minimum": 0
+              },
+              "h": {
+                "type": "number",
+                "minimum": 0
+              },
+              "l": {
+                "type": "number",
+                "minimum": 0
+              },
+              "c": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "film": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unite", "bougies"],
+      "properties": {
+        "unite": {
+          "type": "string",
+          "enum": ["W1", "D1", "H4", "H1"]
+        },
+        "bougies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["t", "o", "h", "l", "c"],
+            "properties": {
+              "t": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "o": {
+                "type": "number",
+                "minimum": 0
+              },
+              "h": {
+                "type": "number",
+                "minimum": 0
+              },
+              "l": {
+                "type": "number",
+                "minimum": 0
+              },
+              "c": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

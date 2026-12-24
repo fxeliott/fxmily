@@ -38,14 +38,24 @@ function enObjet(data: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/** The event a message carries, or null when it is not from this frame of Vimeo or not understood. */
-export function lireMessage(
-  message: { readonly origin: string; readonly source: unknown; readonly data: unknown },
-  fenetre: unknown,
-): EvenementLecteur | null {
+type Message = { readonly origin: string; readonly source: unknown; readonly data: unknown };
+
+/** What a message holds, or null when it is not from this frame of Vimeo. */
+function duCadre(message: Message, fenetre: unknown): Record<string, unknown> | null {
   if (message.origin !== ORIGINE_VIMEO) return null;
   if (!fenetre || message.source !== fenetre) return null;
-  const o = enObjet(message.data);
+  return enObjet(message.data);
+}
+
+/** The position the player answers to `getCurrentTime`, in seconds, or null when the message is not that answer. */
+export function lirePosition(message: Message, fenetre: unknown): number | null {
+  const o = duCadre(message, fenetre);
+  return o?.method === 'getCurrentTime' ? nombre(o.value) : null;
+}
+
+/** The event a message carries, or null when it is not from this frame of Vimeo or not understood. */
+export function lireMessage(message: Message, fenetre: unknown): EvenementLecteur | null {
+  const o = duCadre(message, fenetre);
   if (!o) return null;
   if (o.event === 'ready') return { type: 'ready' };
   if (!estSuivi(o.event)) return null;

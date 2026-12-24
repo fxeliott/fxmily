@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { EVENEMENTS_SUIVIS, lireMessage, ORIGINE_VIMEO } from './vimeo-messages';
+import { EVENEMENTS_SUIVIS, lireMessage, lirePosition, ORIGINE_VIMEO } from './vimeo-messages';
 
 // Two stand-ins for windows: the contentWindow of THIS frame, and any other one (another frame, the page itself).
 const cadre = {};
@@ -30,6 +30,24 @@ describe('lecteur des messages du cadre Vimeo', () => {
       seconds: 40,
       duree: null,
     });
+  });
+
+  it('la reponse a « ou en es-tu » : sa position, jamais celle d une autre question ni d ailleurs', () => {
+    const lire = (data: unknown, source: unknown = cadre, origin: string = ORIGINE_VIMEO) =>
+      lirePosition({ data, source, origin }, cadre);
+    const reponse = { method: 'getCurrentTime', value: 12.5 };
+    expect([lire(reponse), lire(JSON.stringify(reponse)), lire({ ...reponse, value: 0 })]).toEqual([
+      12.5, 12.5, 0,
+    ]);
+    expect(recu(reponse)).toBeNull();
+    for (const faux of [
+      lire({ method: 'getDuration', value: 12.5 }),
+      lire({ ...reponse, value: '12' }),
+      lire({ ...reponse, value: -1 }),
+      lire(reponse, autre),
+      lire(reponse, cadre, 'https://exemple.invalid'),
+    ])
+      expect(faux).toBeNull();
   });
 
   it('origine etrangere ignoree, meme venue de la fenetre du cadre', () => {

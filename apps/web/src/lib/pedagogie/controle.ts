@@ -7,11 +7,14 @@
  * `objectif:` of its cards, the notions of objectifs.ts, its test bank).
  */
 import type { ItemBanque } from './banques';
+import { legendeGraphique } from './graphique';
 import { assembler, CHOIX_NEUTRE, type Lecon } from './lecon/schema';
 import { OBJECTIFS, VERBES, VERBES_A_CAPTURE } from './objectifs';
 import type { ModuleId } from './parcours';
+import { cleCarte, cleEpreuve } from './evenements';
 import { cleQuestionLibre } from './question-libre';
 import { PREFIXE_REVISION, type LigneRevision } from './revisions';
+import { lireScene, motsDuMoment } from './scene';
 import { tientSansImage } from './tient-sans-image';
 
 export type EtatControle = 'acquis' | 'pas-encore';
@@ -39,13 +42,37 @@ export type ObjectifDuControle = {
   readonly attendLeCompteRendu: boolean;
   /** `cleEcrite` of each free question of the cards that carry it, the moment « avant » left out. */
   readonly questionsEcrites: readonly string[];
+  /**
+   * A card crossed by the hand (`Scene.parLaMain`): its question, and the key of the card. The card done, with its sheet kept
+   * and read again by the server, proves as much as the text he may add, or had left before.
+   */
+  readonly parLaMain?: Readonly<Record<string, string>>;
 };
+/** The key of the card whose gestures stand for its question ; null for a card crossed by its text. */
+const parLaMain = (module: ModuleId, lecon: Lecon): string | null =>
+  lireScene(assembler(lecon, CHOIX_NEUTRE)).scene?.parLaMain ? cleCarte(module, lecon.carte) : null;
 
-/** A question of the notion test, as the check reads it (an `ItemBanque` is one). */
+/**
+ * A question of the notion test, as the check reads it (an `ItemBanque` is one). `reserve`: a case only a later passage of the
+ * exam asks, so its absence from a first series takes nothing from him.
+ */
 export type QuestionDuTest = Pick<
   ItemBanque,
   'id' | 'notionId' | 'options' | 'image' | 'imageFacultative'
->;
+> & { readonly reserve?: true };
+
+/** The series of a later passage of the exam (epreuve/questions.ts): the server drew its questions, and sealed them whole. */
+export const PREFIXE_EPREUVE = 'epreuve.';
+/** His lines without the series of an exam under way (epreuve/suivi.ts): its verdicts come after the last act, never before. */
+export function sansLesRetenues<T extends { readonly seriesId: string }>(
+  lignes: readonly T[],
+  epreuves: ReadonlyMap<ModuleId, { readonly retenue: string | null }>,
+): readonly T[] {
+  const retenues = new Set([...epreuves.values()].map((e) => e.retenue));
+  return lignes.filter((l) => !retenues.has(l.seriesId));
+}
+/** The morning of his exam, which followed his plan: it says what he saw and what he decided, as a text of his would. */
+export const cleMatinDeLEpreuve = (module: ModuleId): string => `${cleEpreuve(module)}.matin`;
 
 /** A two-option question is found by chance one time out of two: it never counts (etats.ts, revisions.ts). */
 const compte = (q: QuestionDuTest) => q.options.length !== 2;
@@ -67,6 +94,7 @@ export function objectifsDuControle(
       ecrit: boolean;
       attendLeCompteRendu: boolean;
       ecrites: string[];
+      main: Record<string, string>;
     }
   >();
   for (const lecon of lecons) {
@@ -79,14 +107,18 @@ export function objectifsDuControle(
       ecrit: VERBES[o.verbe] !== 'test-de-notion',
       attendLeCompteRendu: VERBES_A_CAPTURE.includes(o.verbe),
       ecrites: [],
+      main: {},
     };
     portes.set(o.id, p);
+    const main = parLaMain(module, lecon);
     for (const n of assembler(lecon, CHOIX_NEUTRE)) {
       if (n.nature !== 'bloc' || n.bloc.type !== 'question-libre') continue;
       const q = cleQuestionLibre(module, n.bloc.attributs);
       if (!q || q.moment === 'avant') continue;
       const cle = cleEcrite(q.questionKey, q.moment);
       if (!p.ecrites.includes(cle)) p.ecrites.push(cle);
+      if (main && q.moment === 'carte') p.main[cle] = main;
+      if (q.moment === 'apres') p.main[cle] = cleMatinDeLEpreuve(module);
     }
   }
   return [...portes].map(([id, p]) => ({
@@ -96,6 +128,7 @@ export function objectifsDuControle(
     ecrit: p.ecrit,
     attendLeCompteRendu: p.attendLeCompteRendu,
     questionsEcrites: p.ecrites,
+    ...(Object.keys(p.main).length > 0 ? { parLaMain: p.main } : {}),
   }));
 }
 
@@ -143,28 +176,32 @@ export type EntreesControle = {
   readonly questionsDuTest: readonly QuestionDuTest[];
   /** His attempts on the notions of the module: the test, the video questions, the reviews. */
   readonly lignes: readonly LigneRevision[];
-  /** `cleEcrite` of each free answer he sent ; the app never judges its text. */
+  /** `cleEcrite` of each free answer he sent (the app never judges its text), and the key of each card he has done. */
   readonly ecrits: ReadonlySet<string>;
+  /** The objectives his exam also asks by a gesture, with what it showed: proven, or not. An objective it leaves out asks none. */
+  readonly gestes?: ReadonlyMap<string, boolean>;
 };
 
 /**
  * PURE, one verdict per objective: « acquis » when each counted question of the test on its notions has, in his LAST
  * series, a right answer without « Je devine » (a question missing from that series, a test not finished, is not proven ;
  * only one read on an image may be missing from it: not asked that day for want of its image, it takes nothing from him),
- * and, for an objective proved by writing, each of its free questions has his answer sent ; and no review on its notions
+ * the questions of a later passage of the exam are the ones the server drew, no other), and, for an objective proved by writing,
+ * each of its free questions has his answer sent ; and, for one his exam also asks by a gesture, that gesture ; and no review on its notions
  * missed since that series. Otherwise « pas encore ». An objective without a counted question is never « acquis », nor
  * one that waits for the replay report (`attendLeCompteRendu`).
  */
 export function verdictsDuControle(e: EntreesControle): readonly VerdictObjectif[] {
   const serie = derniereSerieDuTest(e.questionsDuTest, e.lignes);
   const fin = serie.at(-1)?.le ?? null;
+  const tiree = serie.at(-1)?.seriesId.startsWith(PREFIXE_EPREUVE) === true;
   return e.objectifs.map((o) => {
     const notions = new Set(o.notions);
     const qs = e.questionsDuTest.filter(
       (q) =>
         notions.has(q.notionId) &&
         compte(q) &&
-        (tientSansImage(q) || serie.some((l) => l.itemId === q.id)),
+        (serie.some((l) => l.itemId === q.id) || (!tiree && !q.reserve && tientSansImage(q))),
     );
     const juste = (q: QuestionDuTest) => {
       const d = serie.filter((l) => l.itemId === q.id).at(-1);
@@ -173,7 +210,8 @@ export function verdictsDuControle(e: EntreesControle): readonly VerdictObjectif
     const auTest = fin !== null && qs.length > 0 && qs.every(juste);
     const ecrit =
       !o.ecrit ||
-      (o.questionsEcrites.length > 0 && o.questionsEcrites.every((c) => e.ecrits.has(c)));
+      (o.questionsEcrites.length > 0 &&
+        o.questionsEcrites.every((c) => e.ecrits.has(c) || e.ecrits.has(o.parLaMain?.[c] ?? c)));
     const rappelRate =
       fin !== null &&
       e.lignes.some(
@@ -184,7 +222,8 @@ export function verdictsDuControle(e: EntreesControle): readonly VerdictObjectif
           !l.reussie &&
           l.le.getTime() > fin.getTime(),
       );
-    const acquis = !o.attendLeCompteRendu && auTest && ecrit && !rappelRate;
+    const geste = e.gestes?.get(o.id) ?? true;
+    const acquis = !o.attendLeCompteRendu && auTest && ecrit && geste && !rappelRate;
     return {
       id: o.id,
       texte: o.texte,
@@ -208,7 +247,7 @@ export function rappelsDuControle(
   });
 }
 
-/** PURE: what the estimated length reads in the served cards: their words and their free questions. */
+/** PURE: what the estimated length reads in the served cards: their words and the free questions he must answer. */
 export function mesureDuCours(
   module: ModuleId,
   lecons: readonly Lecon[],
@@ -217,10 +256,28 @@ export function mesureDuCours(
   let questionsLibres = 0;
   for (const lecon of lecons) {
     if (lecon.module !== module) continue;
+    const main = parLaMain(module, lecon) !== null;
     for (const n of assembler(lecon, CHOIX_NEUTRE)) {
-      const texte = n.nature === 'texte' ? n.texte : n.bloc.texte;
+      const brut = n.nature === 'texte' ? n.texte : n.bloc.texte;
+      // The candles and the marks of a chart are drawn, never read: only its legend is words.
+      // So are the data of a stage ; a moment is read without the names of its lines.
+      const type = n.nature === 'bloc' ? n.bloc.type : 'texte';
+      const texte =
+        type === 'graphique'
+          ? legendeGraphique(brut)
+          : type === 'scene'
+            ? ''
+            : type === 'moment'
+              ? motsDuMoment(brut)
+              : brut;
       mots += texte.split(/\s+/u).filter(Boolean).length;
-      if (n.nature === 'bloc' && n.bloc.type === 'question-libre') questionsLibres++;
+      // A sentence he may add is not time he must give.
+      if (
+        n.nature === 'bloc' &&
+        n.bloc.type === 'question-libre' &&
+        !(main && !n.bloc.attributs['moment'])
+      )
+        questionsLibres++;
     }
   }
   return { mots, questionsLibres };

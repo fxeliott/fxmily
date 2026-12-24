@@ -30,6 +30,7 @@ vi.mock('@/lib/pedagogie/faits', () => ({
   faitsDepuisJournal: () => ({ sousUnites: new Set<string>() }),
 }));
 vi.mock('@/lib/pedagogie/banques', () => ({ itemsDuTest: vi.fn(async () => []) }));
+vi.mock('@/lib/pedagogie/epreuve/questions', () => ({ epreuveAttend: async () => false }));
 vi.mock('@/lib/pedagogie/lecons', () => ({ cartesServies: async () => [] }));
 vi.mock('@/lib/pedagogie/fin-du-module', () => ({
   correctionsDuDernierTest: correctionsMock,
@@ -56,6 +57,7 @@ vi.mock('@/lib/observability', () => ({ reportError: vi.fn() }));
 // The end page now reads his choice of reviews ; here, active.
 vi.mock('@/lib/pedagogie/changer-preference', () => ({
   lireChoix: async () => ({ revisionsArretees: false, suiviRefuse: false }),
+  ecranSuivi: async () => false,
 }));
 vi.mock('@/lib/pedagogie/illustrations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/pedagogie/illustrations')>()),

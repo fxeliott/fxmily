@@ -49,6 +49,7 @@ function harness(
     },
     findUsers: async (ids) => users.filter((u) => ids.includes(u.id)),
     now: () => NOW,
+    relectureAnnoncee: () => true,
     log: (line) => lines.push(line),
     ...rest,
   };
@@ -187,6 +188,21 @@ describe('ouvrir-a-tous: no date and no proof to wait for, the other guards kept
     });
     expect(await h.deps.readReglage()).toMatchObject({ etat: 'fermee', ouverteLe: null });
   });
+
+  it.each([
+    ['dry', []],
+    ['confirmed', [CONFIRM]],
+  ] as [string, string[]][])(
+    'refuses, %s, while the privacy page says less than the distress filter reads ; closing and testing stay possible',
+    async (_, word) => {
+      const h = harness({ relectureAnnoncee: () => false });
+      expect(await run(h, 'ouvrir-a-tous', ...word)).toBe(1);
+      expect(last(h)).toEqual({ event: 'refused', reason: 'privacy_text_behind' });
+      expect(h.writes).toEqual([]);
+      expect(await run(h, 'fermer', CONFIRM)).toBe(0);
+      expect(await run(h, 'tester', '--comptes', `${MARK}t1`, CONFIRM)).toBe(0);
+    },
+  );
 
   it('a read-back that disagrees with the opening is a crash, not a success', async () => {
     const h = harness();

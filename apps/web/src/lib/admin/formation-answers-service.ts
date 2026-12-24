@@ -19,7 +19,7 @@ export interface AdminFormationAnswer {
   memberId: string;
   memberDisplayName: string;
   questionKey: string;
-  /** avant | carte | apres | si-alors | lettre | seance | lien: a list that only grows. */
+  /** avant | carte | apres | lettre | seance | lien: a list that only grows (never `si-alors`, left out below). */
   moment: string;
   questionText: string;
   answerText: string;
@@ -33,7 +33,8 @@ export interface AdminFormationAnswersPage {
 
 /**
  * Every member, newest first (`createdAt`, then `id` so the cursor is a total order). The one-touch pre-question of a
- * card (`pre`) is left out: its text is the option he touched, written by the server, not his words. So are the rows
+ * card (`pre`) is left out: its text is the option he touched, written by the server, not his words. So is his
+ * sentence « si... alors » (product decision: it stays his ; nobody reads it here). So are the rows
  * of a deleted account, kept until the purge thirty days later: every other admin view leaves that account out, and
  * reading « pour t'accompagner » has no object for a member who left.
  */
@@ -43,7 +44,7 @@ export async function listFormationAnswersForAdmin(
 ): Promise<AdminFormationAnswersPage> {
   const limit = clampLimit(options.limit);
   const rows = await db.formationFreeAnswer.findMany({
-    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } } },
+    where: { moment: { notIn: ['pre', 'si-alors'] }, user: { status: { not: 'deleted' } } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit + 1,
     ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),

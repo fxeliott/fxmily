@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { PRIVACY_SECTION_9 } from '@/lib/legal/preavis-formation';
+
 import { empreinteVideo } from './empreinte';
 import { cleVideo, EVENT_KINDS, EvenementSchema } from './evenements';
 import { PARCOURS } from './parcours';
@@ -12,7 +14,7 @@ import { MesureCarteSchema, MesureVideoSchema, TRACE_KINDS, TraceSchema } from '
  * The data contract of the formation (`docs/pedagogie/CONTRAT-DONNEES.md`) against the
  * schema, on the model of the guard of the export (`export.test.ts`): every column of every table of the formation has
  * its line in the dictionary (what it measures, the sign of success it serves, how long it is kept, its legal basis, its
- * xAPI or Caliper name), and no line names a column that does not exist. The tables are read in the schema, never listed
+ * xAPI or Caliper name, what it reveals, what is done with it), and no line names a column that does not exist. The tables are read in the schema, never listed
  * here: a table added under `learning_` or `formation_` is judged the day it appears.
  */
 const lire = (url: URL) => readFileSync(fileURLToPath(url), 'utf8').replace(/\r\n/g, '\n');
@@ -65,8 +67,8 @@ const colonnesDeLaFormation = (schema: string): string[] =>
   colonnesDecrites(schema).map((c) => c.nom);
 
 /**
- * The dictionary: one row per column, `| \`table.colonne\` | mesure | signe | garde | base | xAPI ou Caliper |`. The
- * cells may be padded with spaces: the commit hook runs Prettier on the contract, which aligns the table (a one-space
+ * The dictionary: one row per column, `| \`table.colonne\` | mesure | signe | garde | base | xAPI ou Caliper | ce
+ * qu'elle revele | ce qu'on en fera |`. The cells may be padded with spaces: the commit hook runs Prettier on the contract, which aligns the table (a one-space
  * pattern read 1 of the 95 rows once Prettier had aligned them).
  */
 function dictionnaire(contrat: string): Map<string, string[]> {
@@ -109,7 +111,7 @@ describe('contrat des donnees : chaque colonne de la formation decrite', () => {
     const lignes = dictionnaire(CONTRAT);
     expect(lignes.size).toBeGreaterThan(0);
     for (const [colonne, cases] of lignes) {
-      expect(cases, colonne).toHaveLength(5);
+      expect(cases, colonne).toHaveLength(7);
       for (const c of cases) expect(c.length, colonne).toBeGreaterThan(0);
       for (const s of cases[1]!.split(', ')) expect(SIGNES, colonne).toContain(s);
       expect(GARDES, colonne).toContain(cases[2]);
@@ -135,8 +137,8 @@ describe('contrat des donnees : chaque colonne de la formation decrite', () => {
     expect(colonnes).toEqual(expect.arrayContaining(neuves));
     const decrites = dictionnaire(CONTRAT);
     expect(colonnes.filter((c) => !decrites.has(c))).toEqual(neuves);
-    // Today every model of the formation has its map: the same reading finds the eleven tables, and nothing else.
-    expect(new Set(colonnesDeLaFormation(SCHEMA).map((c) => c.split('.')[0])).size).toBe(11);
+    // Today every model of the formation has its map: the same reading finds the thirteen tables, and nothing else.
+    expect(new Set(colonnesDeLaFormation(SCHEMA).map((c) => c.split('.')[0])).size).toBe(13);
   });
 
   it('la garde est tant que le compte existe, et aucune purge a coder', () => {
@@ -150,6 +152,248 @@ describe('contrat des donnees : chaque colonne de la formation decrite', () => {
     expect(commentaire).not.toMatch(/unless he refuses/);
     expect(commentaire).toMatch(/true by default/);
     expect(SCHEMA).toMatch(/suiviRefuse\s+Boolean\s+@default\(true\)/);
+  });
+});
+
+/**
+ * What each column reveals, and what is done with it. The second cell takes names from ONE closed table of the contract
+ * (« Les usages »), or `aucun` and its reason: a vague purpose has no name there. A use that exists names the files that
+ * read the column, a use to come names none, and every use quotes the words of the privacy page that announce it.
+ */
+type Usage = {
+  readonly etat: string;
+  readonly accord: string;
+  readonly recoit: string;
+  readonly fichiers: readonly string[];
+  readonly annonces: readonly string[];
+};
+/** What a use says of the consent to the follow-up: asked for, not asked for, or no member behind the column. */
+const ACCORDS = ['exigé', 'non demandé', 'aucun membre'];
+
+function usagesDuContrat(contrat: string): Map<string, Usage> {
+  const usages = new Map<string, Usage>();
+  for (const m of contrat.matchAll(
+    /^\|\s*`([a-z-]+)`\s*\|\s*(existe|éteint|prévu)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$/gm,
+  ))
+    usages.set(m[1]!, {
+      etat: m[2]!,
+      accord: m[3]!,
+      recoit: m[4]!,
+      fichiers: [...m[5]!.matchAll(/`([^`]+)`/g)].map((f) => f[1]!),
+      annonces: [...m[6]!.matchAll(/« ([^»]+) »/g)].map((a) => a[1]!),
+    });
+  return usages;
+}
+
+/** Words that say nothing of a fact, and words that judge him: neither has its place in « ce qu'elle révèle ». */
+const VAGUE =
+  /amélior|analys|statisti|optimis|personnalis|divers|interne à l.app|usage futur|au cas où|mieux (?:te |le )?(?:connaître|comprendre|servir)|du service|de l.expérience/i;
+const JUGEMENT =
+  /\b(?:paresseu|mauvais|faible|nul(?:le)?\b|sérieu|distrait|doué|motivé|intelligen|personnalité|émoti|stress)/i;
+
+/**
+ * The columns nothing reads and nothing announced will read, pinned: a column enters this list by a choice, never by an
+ * empty cell. The first are never filled ; the others are kept today for the export alone.
+ */
+const VIDES = [
+  'learning_quiz_attempts.deroule',
+  'formation_free_answers.ai_response',
+  'formation_free_answers.ai_responded_at',
+  'formation_free_answers.deroule',
+  ...[
+    'id',
+    'user_id',
+    'packet_id',
+    'event',
+    'source',
+    'packet',
+    'rendered_text',
+    'delivered_at',
+    'seen_at',
+    'helpful',
+  ].map((c) => `formation_deliveries.${c}`),
+  'formation_preferences.register',
+  'formation_preferences.show_all',
+  'formation_preferences.not_me_anymore_at',
+  'training_ex_antes.exercise_ref',
+];
+const GARDEES_SANS_LECTEUR = [
+  'learning_events.occurred_at',
+  'formation_gains.genre',
+  'formation_gains.preuve',
+  'learning_traces.occurred_at',
+  'formation_echanges.auteur_id',
+  'formation_refus.porte',
+];
+
+const PAGE = JSON.stringify(PRIVACY_SECTION_9);
+const source = (fichier: string) => lire(new URL(`../../../${fichier}`, import.meta.url));
+/** The name the code gives a table or a column (`presented_at` is `presentedAt`). */
+const enCode = (nom: string) => nom.replace(/_([a-z])/g, (_, l: string) => l.toUpperCase());
+
+/** The queries a file makes on one table (`learning_events` is `db.learningEvent`), each with its arguments. */
+function requetes(table: string, code: string): string {
+  const debut = new RegExp(
+    `\\.${enCode(table).replace(/s$/, '')}s?\\.(?:find[A-Za-z]+|groupBy|aggregate|count)\\(`,
+    'g',
+  );
+  return [...code.matchAll(debut)]
+    .map(({ index, 0: appel }) => {
+      let fin = index + appel.length;
+      for (let ouvertes = 1; ouvertes > 0 && fin < code.length; fin++)
+        ouvertes += code[fin] === '(' ? 1 : code[fin] === ')' ? -1 : 0;
+      return code.slice(index, fin);
+    })
+    .join('\n');
+}
+
+/**
+ * Whether a file reads a column: a query on its own table selects it, groups by it, filters or sorts on it. A file that
+ * only writes the field, or reads the same name in another table, does not use it. A use whose file is the schema (a
+ * link, a setting, the course) needs the field to exist, no more.
+ */
+const lue = (colonne: string, fichier: string) => {
+  const [table, nom] = colonne.split('.') as [string, string];
+  const c = enCode(nom);
+  const lecture = `\\b${c}: true\\b|by: \\[[^\\]]*'${c}'|(?:where|orderBy): \\{[^}]*\\b${c}\\b`;
+  return fichier.endsWith('.prisma')
+    ? new RegExp(`\\b${c}\\b`).test(source(fichier))
+    : new RegExp(lecture).test(requetes(table, source(fichier)));
+};
+
+function ecartsDesUsages(contrat: string): string[] {
+  const usages = usagesDuContrat(contrat);
+  const ecarts: string[] = [];
+  for (const [nom, u] of usages) {
+    if (!ACCORDS.includes(u.accord)) ecarts.push(`${nom} : accord`);
+    if (u.recoit.length < 20 || VAGUE.test(u.recoit)) ecarts.push(`${nom} : vague`);
+    // A use to come has no file yet ; a use that exists, or is written and off, names at least one.
+    if ((u.etat === 'prévu') !== (u.fichiers.length === 0)) ecarts.push(`${nom} : fichiers`);
+    if (u.accord === 'aucun membre') continue;
+    // On, it is announced ; off, the page says nothing of it yet, and the cell says so.
+    const annoncee = u.annonces.length > 0 && u.annonces.every((a) => PAGE.includes(a));
+    if (u.etat === 'éteint' ? u.annonces.length > 0 : !annoncee) ecarts.push(`${nom} : annonce`);
+  }
+  for (const [colonne, cases] of dictionnaire(contrat)) {
+    const [, signe, garde, , , revele, fera] = cases;
+    const sansUsage = VIDES.includes(colonne) || GARDEES_SANS_LECTEUR.includes(colonne);
+    if (!revele || revele.split(' ').length < 2 || VAGUE.test(revele) || JUGEMENT.test(revele))
+      ecarts.push(`${colonne} : revele`);
+    if (sansUsage) {
+      if (!/^aucun : \S+ \S+/.test(fera ?? '')) ecarts.push(`${colonne} : sans usage`);
+      continue;
+    }
+    for (const nom of (fera ?? '').split(', ')) {
+      const u = usages.get(nom.replace(/^`(.+)`$/, '$1'));
+      if (!u) {
+        ecarts.push(`${colonne} : usage « ${nom} »`);
+        continue;
+      }
+      // What only his consent allows is never asked of a column kept without it, nor the other way round.
+      if (u.accord === 'exigé' && garde !== 'accord')
+        ecarts.push(`${colonne} : ${nom} sans accord`);
+      if ((u.accord === 'aucun membre') !== (garde === 'sans membre') && nom !== '`ouverture`')
+        ecarts.push(`${colonne} : ${nom} et ses membres`);
+      if (nom === '`mecanique`' && signe !== 'aucun') ecarts.push(`${colonne} : mecanique`);
+      if (u.fichiers.length > 0 && !u.fichiers.some((f) => lue(colonne, f)))
+        ecarts.push(`${colonne} : ${nom} ne la lit pas`);
+    }
+  }
+  return ecarts;
+}
+
+describe('contrat des donnees : ce que chaque colonne revele, et ce qu on en fait', () => {
+  /** The contract with one cell of a column replaced: a change simulated here, never written. */
+  const avec = (colonne: string, rang: 'revele' | 'fera', texte: string) =>
+    CONTRAT.replace(
+      new RegExp(`^\\|\\s*\`${colonne.replace('.', '\\.')}\`\\s*\\|.*$`, 'm'),
+      (ligne) => {
+        const cases = ligne.split('|');
+        cases[rang === 'revele' ? 7 : 8] = ` ${texte} `;
+        return cases.join('|');
+      },
+    );
+
+  it('chaque colonne dit un fait et un usage qui existe, qui est eteint ou qui est annonce', () => {
+    const usages = usagesDuContrat(CONTRAT);
+    expect(usages.size).toBeGreaterThan(10);
+    expect(ecartsDesUsages(CONTRAT)).toEqual([]);
+    // No use is written for nothing: each one is the use of a column.
+    const pris = new Set([...dictionnaire(CONTRAT).values()].flatMap((c) => c[6]!.split(', ')));
+    expect([...usages.keys()].filter((u) => !pris.has(`\`${u}\``))).toEqual([]);
+  });
+
+  it('une case vide, une phrase vague ou un jugement se voit', () => {
+    const colonne = 'learning_traces.payload';
+    for (const texte of ['', 'temps', 'amélioration du service', 'analyse', 'un membre distrait'])
+      expect(ecartsDesUsages(avec(colonne, 'revele', texte)), texte).toEqual([
+        `${colonne} : revele`,
+      ]);
+    for (const texte of [
+      '',
+      'amélioration du service',
+      'analyse',
+      'statistiques',
+      'le bilan',
+      '`profil`',
+    ])
+      expect(ecartsDesUsages(avec(colonne, 'fera', texte)), texte).toEqual([
+        `${colonne} : usage « ${texte} »`,
+      ]);
+    // One good name does not cover a bad one beside it.
+    expect(ecartsDesUsages(avec(colonne, 'fera', '`bilan`, analyse'))).toEqual([
+      `${colonne} : usage « analyse »`,
+    ]);
+  });
+
+  it('un usage que son accord seul permet, ou que rien ne lit, est refuse', () => {
+    expect(ecartsDesUsages(avec('formation_free_answers.answer_text', 'fera', '`cours`'))).toEqual([
+      'formation_free_answers.answer_text : `cours` sans accord',
+    ]);
+    expect(ecartsDesUsages(avec('learning_traces.appareil', 'fera', '`appel`'))).toEqual([
+      'learning_traces.appareil : `appel` ne la lit pas',
+    ]);
+    expect(
+      ecartsDesUsages(avec('formation_free_answers.answer_text', 'fera', '`mecanique`')),
+    ).toEqual(
+      ['formation_free_answers.answer_text : `mecanique`'].map((e) =>
+        e.replace('`mecanique`', 'mecanique'),
+      ),
+    );
+    // Writing is not reading: the file of the gains writes this column, and no screen takes it back.
+    expect(ecartsDesUsages(avec('formation_gains.version_regle', 'fera', '`maitrises`'))).toEqual([
+      'formation_gains.version_regle : `maitrises` ne la lit pas',
+    ]);
+    // The same name in another table is not this column: the file reads the hour of his texts and the content of his
+    // self-assessments, never the hour of a gain nor a trace.
+    for (const colonne of ['formation_gains.created_at', 'learning_traces.payload'])
+      expect(ecartsDesUsages(avec(colonne, 'fera', '`avant-apres`')), colonne).toEqual([
+        `${colonne} : \`avant-apres\` ne la lit pas`,
+      ]);
+    // « No use » is a choice pinned above, never a way out of the table.
+    expect(
+      ecartsDesUsages(
+        avec('formation_free_answers.answer_text', 'fera', 'aucun : plus rien ne la lit'),
+      ),
+    ).toEqual(['formation_free_answers.answer_text : usage « aucun : plus rien ne la lit »']);
+    expect(ecartsDesUsages(avec('formation_gains.preuve', 'fera', ''))).toEqual([
+      'formation_gains.preuve : sans usage',
+    ]);
+  });
+
+  it('un usage que la page n annonce pas, ou sans fichier, est refuse', () => {
+    const casse = (de: RegExp, vers: string) => ecartsDesUsages(CONTRAT.replace(de, vers));
+    const ligne = (nom: string) => new RegExp(`^(\\|\\s*\`${nom}\`.*)« .+ »`, 'm');
+    expect(casse(ligne('bilan'), '$1« vendre un profil de toi »')).toEqual(['bilan : annonce']);
+    expect(casse(ligne('revisions'), '$1rien')).toEqual(['revisions : annonce']);
+    // Two quotes, both on the page: each one counts, and one good quote does not cover a bad one beside it.
+    expect(casse(ligne('cours'), '$1« améliorer le cours » ; « choisir tes révisions »')).toEqual(
+      [],
+    );
+    expect(casse(ligne('cours'), '$1« améliorer le cours » ; « vendre un profil »')).toEqual([
+      'cours : annonce',
+    ]);
+    expect(casse(/^(\|\s*`bilan`\s*\|\s*)prévu/m, '$1existe')).toEqual(['bilan : fichiers']);
   });
 });
 
@@ -176,6 +420,8 @@ const ADRESSES: readonly (readonly [string, string])[] = [
   ['exercice/<exercise_ref>', '`exercise_ref`'],
   ['paquet/<packet_id>', '`packet_id`'],
   ['gain/<cle>', '`cle`'],
+  ['texte-ecrit/<free_answer_id>', '`free_answer_id`'],
+  ['marche/<paire>', '`paire`'],
 ];
 const EXTENSIONS = [
   'ext/learning_events/payload',
@@ -295,10 +541,11 @@ describe('contrat des donnees : les noms d echange, fixes avant l ouverture', ()
     expect(lus, JAMAIS).toEqual(VERBES_A_NOUS);
   });
 
-  it('chaque heure de la formation est sans fuseau en base, donc en UTC, sauf le jour du compteur', () => {
+  it('chaque heure de la formation est sans fuseau en base, donc en UTC, sauf les deux jours de Paris', () => {
     const heures = colonnesDecrites(SCHEMA).filter((c) => c.type === 'DateTime');
     expect(heures.length).toBeGreaterThan(15);
     expect(heures.filter((c) => c.natif !== null).map((c) => `${c.nom} ${c.natif}`)).toEqual([
+      'formation_refus.jour Date',
       'formation_erreurs_appareil.jour Date',
     ]);
     expect(CONTRAT).toContain('Toutes les heures de ces tables sont en UTC.');

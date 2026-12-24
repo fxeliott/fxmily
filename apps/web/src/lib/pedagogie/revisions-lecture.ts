@@ -11,6 +11,7 @@ import {
 } from '@/lib/pedagogie/banques';
 import { lireRappelsDuControle } from '@/lib/pedagogie/controle-lecture';
 import { graineMelange } from '@/lib/pedagogie/empreinte';
+import { retenuesDesRevisions } from '@/lib/pedagogie/epreuve/questions';
 import { cleCarte, tentativeDepuisLigne } from '@/lib/pedagogie/evenements';
 import { lireJournal, refusAdaptationDe } from '@/lib/pedagogie/faits';
 import {
@@ -83,16 +84,19 @@ function choixLu(brut: unknown): readonly string[] | null {
 /**
  * The questions due for this member now (`revisionsDues`): his attempts at the published modules, the two banks and the
  * reserve, the cards he crossed, his refusal (`adaptationRefused`), the server clock given by the caller.
+ * `derniereCarte`: only those of the last card he finished, by the same rule and within the same two a day.
  */
 export async function lireRevisionsDues(
   userId: string,
   maintenant: Date,
+  derniereCarte = false,
 ): Promise<readonly RevisionLue[]> {
   const modules = [...PUBLICATION];
   if (modules.length === 0) return [];
-  const [refus, questions, lignes] = await Promise.all([
+  const [refus, questions, retenues, toutes] = await Promise.all([
     refusAdaptationDe(userId),
     questionsDesRevisions(),
+    retenuesDesRevisions(userId, modules),
     db.learningQuizAttempt.findMany({
       where: { userId, OR: modules.map((m) => ({ notionId: { startsWith: `${m}.` } })) },
       select: {
@@ -111,6 +115,13 @@ export async function lireRevisionsDues(
     }),
   ]);
   const parId = new Map(questions.map((q) => [q.item.id, q] as const));
+  // An exam under way says nothing of his answers yet: neither cited nor counted here, and none of its questions is asked. One
+  // that comes back keeps the questions of its next passage: a review would hand them to him corrected.
+  const lignes = toutes.filter((l) => !retenues.series.has(l.seriesId));
+  const deLEpreuve = new Set([
+    ...retenues.questions,
+    ...toutes.flatMap((l) => (retenues.series.has(l.seriesId) ? [l.itemId] : [])),
+  ]);
   const siennes = lignes.map(
     (l): LigneRevision => ({
       ...tentativeDepuisLigne(l),
@@ -120,15 +131,19 @@ export async function lireRevisionsDues(
       piege: l.piege,
     }),
   );
-  const [controles, lues, images] = await Promise.all([
+  const [controles, { lues, derniere }, images] = await Promise.all([
     refus ? [] : rappelsLus(userId, modules, siennes),
-    refus ? new Map<string, Date>() : notionsLues(userId, modules),
+    refus ? AUCUNE_LUE : notionsLues(userId, modules),
     refus ? new Map<ModuleId, ImagesServies>() : imagesDesRevisions(modules, questions),
   ]);
   // A review never asks a question without its image, another one of the notion takes its place. Its notion keeps it all
   // the same: left out of the lists, its reserve would look empty and a question of the test would be given away.
   const posables = new Set<ItemBanque>(
-    questions.filter((q) => posable(q.item, images.get(q.module) ?? new Map())).map((q) => q.item),
+    questions
+      .filter(
+        (q) => !deLEpreuve.has(q.item.id) && posable(q.item, images.get(q.module) ?? new Map()),
+      )
+      .map((q) => q.item),
   );
   const dues = revisionsDues({
     refus,
@@ -139,6 +154,7 @@ export async function lireRevisionsDues(
     lignes: siennes,
     controles,
     lues,
+    ...(derniereCarte ? { seulement: derniere } : {}),
   });
   return dues.flatMap((d) => {
     const q = parId.get(d.itemId);
@@ -185,14 +201,18 @@ async function imagesDesRevisions(
   );
 }
 
+type NotionsLues = {
+  readonly lues: ReadonlyMap<string, Date>;
+  /** The notions of the last card he finished. */
+  readonly derniere: ReadonlySet<string>;
+};
+const AUCUNE_LUE: NotionsLues = { lues: new Map(), derniere: new Set() };
+
 /**
  * The notions of the served cards he crossed (the completion of a card, `cleCarte`), each with the server time
  * of the first one he crossed. A failed read is reported and the reviews go on without them.
  */
-async function notionsLues(
-  userId: string,
-  modules: readonly ModuleId[],
-): Promise<ReadonlyMap<string, Date>> {
+async function notionsLues(userId: string, modules: readonly ModuleId[]): Promise<NotionsLues> {
   const lues = new Map<string, Date>();
   try {
     const franchies = new Map<string, Date>();
@@ -205,18 +225,21 @@ async function notionsLues(
     const cartes = await Promise.all(
       commences.map(async (m) => (await cartesServies(m)).map((c) => ({ m, lecon: c.lecon }))),
     );
+    let derniere: { readonly le: Date; readonly notions: readonly string[] } | null = null;
     for (const { m, lecon } of cartes.flat()) {
       const le = franchies.get(cleCarte(m, lecon.carte));
       if (!le) continue;
+      if (!derniere || le.getTime() >= derniere.le.getTime())
+        derniere = { le, notions: lecon.notions };
       for (const notionId of lecon.notions) {
         const deja = lues.get(notionId);
         if (!deja || le.getTime() < deja.getTime()) lues.set(notionId, le);
       }
     }
-    return lues;
+    return { lues, derniere: new Set(derniere?.notions) };
   } catch (err) {
     rapporterErreur('formation.revisions.lues', err);
-    return new Map();
+    return AUCUNE_LUE;
   }
 }
 

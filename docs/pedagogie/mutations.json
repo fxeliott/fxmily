@@ -299,7 +299,7 @@
       "test": "route media-pedagogie > formation-fermee-membre"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "cible": "apps/web/src/components/pedagogie/aide-de-crise.tsx",
       "n": 1,
       "nom": "le 112 affiche un autre numero que celui que son geste compose",
       "avant": "  { numero: '112', lien: 'tel:112', mot: 'carte.aide.urgence.112' },",
@@ -308,7 +308,7 @@
       "test": "l'aide de crise > six rangees : les trois lignes d'ecoute puis le danger immediat, chacune affiche le numero que son geste compose"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "cible": "apps/web/src/components/pedagogie/aide-de-crise.tsx",
       "n": 2,
       "nom": "une etiquette remplace le contenu d'une ligne d'ecoute : un lecteur d'ecran n'entend plus son numero",
       "avant": "            <a className=\"fx-aide-appel\" href={`tel:${r.phone}`}>",
@@ -317,7 +317,7 @@
       "test": "l'aide de crise > un lecteur d'ecran entend le geste, le numero et les mots de chaque rangee (aucune etiquette ne les remplace)"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "cible": "apps/web/src/components/pedagogie/aide-de-crise.tsx",
       "n": 3,
       "nom": "le danger immediat perd le 114 par SMS",
       "avant": "  { numero: '114', lien: 'sms:114', mot: 'carte.aide.urgence.114' },",
@@ -410,8 +410,8 @@
       "cible": "apps/web/src/components/pedagogie/carte/schemas/juger-dessins.ts",
       "n": 3,
       "nom": "un id absent du registre n'est plus refuse",
-      "avant": "if (!Dessin) refus.push({ id, raison: 'id-absent' });",
-      "apres": "if (!Dessin) void id;",
+      "avant": "if (!Rendu) refus.push({ id, raison: 'id-absent' });",
+      "apres": "if (!Rendu) void id;",
       "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
       "test": "jugerCarte : chaque dessin est dessine avec son texte > un id que le registre ne connait pas : refuse, pour un schema comme pour une analogie"
     },
@@ -455,8 +455,8 @@
       "cible": "scripts/pedagogie/lib/dessins.mjs",
       "n": 2,
       "nom": "le chargeur garde les lignes vides et les retraits d'un bloc, que le composant ne recoit pas",
-      "avant": "lignes: bloc.lignes.map((x) => x.trim()).filter(Boolean),",
-      "apres": "lignes: bloc.lignes,",
+      "avant": ".map((x) => x.trim())",
+      "apres": ".map((x) => x)",
       "suite": "src/components/pedagogie/carte/schemas/juger-dessins.test.ts",
       "test": "blocsDeDessin : le chargeur lit les blocs de dessin comme l ecran > memes blocs, memes attributs, memes lignes : en-tete, commentaire, retrait, fin de ligne Windows"
     },
@@ -671,8 +671,8 @@
       "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
       "n": 13,
       "nom": "le plafond de gestes d'une carte laisse passer un geste de trop",
-      "avant": "if (deja >= LIGNES_PAR_JOUR) {",
-      "apres": "if (deja > LIGNES_PAR_JOUR) {",
+      "avant": "if (deja >= LIGNES_PAR_JOUR && !premier) {\n    signalerPlafondUneFois('formation.gestes', userId, unitKey",
+      "apres": "if (deja > LIGNES_PAR_JOUR && !premier) {\n    signalerPlafondUneFois('formation.gestes', userId, unitKey",
       "suite": "src/lib/pedagogie/formation-actions.test.ts",
       "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
     },
@@ -680,8 +680,8 @@
       "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
       "n": 14,
       "nom": "le plafond compte toute la vie du compte, sans fenetre d'un jour",
-      "avant": "recordedAt: { gte: depuisUnJour() },",
-      "apres": "",
+      "avant": "unitKey,\n        recordedAt: { gte: depuisUnJour() },",
+      "apres": "unitKey,",
       "suite": "src/lib/pedagogie/formation-actions.test.ts",
       "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
     },
@@ -689,7 +689,7 @@
       "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
       "n": 15,
       "nom": "le plafond atteint n'est signale a personne",
-      "avant": "signalerPlafondUneFois('formation.gestes', userId, e.unitKey, new PlafondDeGestesError());",
+      "avant": "signalerPlafondUneFois('formation.gestes', userId, unitKey, new PlafondDeGestesError());",
       "apres": "",
       "suite": "src/lib/pedagogie/formation-actions.test.ts",
       "test": "geste d un exercice > le plafond compte les gestes de la carte sur un jour, a l heure du serveur ; atteint, rien ne s ecrit et il est signale, sans le membre"
@@ -707,8 +707,8 @@
       "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
       "n": 17,
       "nom": "un geste est ecrit sans l'empreinte de la carte servie",
-      "avant": "db.learningEvent.createMany({ data: [ligne(userId, e, carte.hash)], skipDuplicates: true }),",
-      "apres": "db.learningEvent.createMany({ data: [ligne(userId, e)], skipDuplicates: true }),",
+      "avant": "data: lignes.map((e) => ligne(userId, e, hash)),",
+      "apres": "data: lignes.map((e) => ligne(userId, e)),",
       "suite": "src/lib/pedagogie/formation-actions.test.ts",
       "test": "geste d un exercice > vingt avenirs : une ligne du journal, sur la carte, avec ses valeurs et l empreinte de la carte servie"
     },
@@ -842,8 +842,8 @@
       "cible": "apps/web/src/lib/pedagogie/evenements.ts",
       "n": 6,
       "nom": "la charge d'un geste d'exercice n'est plus un contrat strict",
-      "avant": "payload: Exercice,",
-      "apres": "payload: z.unknown(),",
+      "avant": "payload: z.union([Exercice, PratiqueJouee, EpreuveJoueeSchema]),",
+      "apres": "payload: z.any(),",
       "suite": "src/lib/pedagogie/evenements.test.ts",
       "test": "evenements > un geste d exercice : sur une carte seulement, dans ses bornes, et rien d autre que ses champs"
     },
@@ -1262,15 +1262,6 @@
       "test": "le module 1 seul > la carte d un module non publie ne se lit pas par son adresse : 404 ; celle du module 1 se sert"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/parcours-vue.tsx",
-      "n": 1,
-      "nom": "un module ferme ne montre que son fond",
-      "avant": "illustration={fermee(s.etat) ? fondSeul(couvertures[s.id]) : couvertures[s.id]}",
-      "apres": "illustration={couvertures[s.id]}",
-      "suite": "src/components/pedagogie/parcours-vue.test.tsx",
-      "test": "les couvertures des stations : chaque module montre son objet, eteint tant qu il n est pas ouvert > le module 1 seul (l etat reel) : sa station porte sa couverture et son calque, les six autres leur seul fond"
-    },
-    {
       "cible": "apps/web/src/lib/pedagogie/etats.ts",
       "n": 6,
       "nom": "la production nomme PUBLIES : temoin de la lecture du code",
@@ -1544,7 +1535,7 @@
       "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
       "n": 1,
       "nom": "la pre-question d'une carte (le texte d'une option, pas ses mots) entre dans le fil de l'administrateur",
-      "avant": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } } },",
+      "avant": "    where: { moment: { notIn: ['pre', 'si-alors'] }, user: { status: { not: 'deleted' } } },",
       "apres": "    where: { user: { status: { not: 'deleted' } } },",
       "suite": "src/lib/admin/formation-answers-service.test.ts",
       "test": "listFormationAnswersForAdmin > leaves out the one-touch pre-question: the text of an option, not his words"
@@ -1580,8 +1571,8 @@
       "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
       "n": 2,
       "nom": "la trace d'audit emporte les mots d'un membre",
-      "avant": "    metadata: { count: page.items.length, ...(cursor ? { cursor } : {}) },",
-      "apres": "    metadata: { count: page.items.length, premier: page.items[0]?.answerText, ...(cursor ? { cursor } : {}) },",
+      "avant": "      count: page.items.length,",
+      "apres": "      count: page.items.length, premier: page.items[0]?.answerText,",
       "suite": "src/app/admin/formation/reponses/page.test.tsx",
       "test": "la trace > une ligne par affichage : qui, combien, le curseur ; jamais un mot d’un membre"
     },
@@ -1616,8 +1607,8 @@
       "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
       "n": 4,
       "nom": "les reponses d'un compte efface restent lisibles jusqu'a la purge",
-      "avant": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } } },",
-      "apres": "    where: { moment: { not: 'pre' } },",
+      "avant": "    where: { moment: { notIn: ['pre', 'si-alors'] }, user: { status: { not: 'deleted' } } },",
+      "apres": "    where: { moment: { notIn: ['pre', 'si-alors'] } },",
       "suite": "src/lib/admin/formation-answers-service.test.ts",
       "test": "listFormationAnswersForAdmin > leaves out the answers of a deleted account, as the other admin views do"
     },
@@ -1643,8 +1634,8 @@
       "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
       "n": 6,
       "nom": "l'adresse ecrite par un membre devient un lien a suivre",
-      "avant": "                    {reponse.answerText}",
-      "apres": "                    <a href={reponse.answerText}>{reponse.answerText}</a>",
+      "avant": "        {reponse.answerText}",
+      "apres": "        <a href={reponse.answerText}>{reponse.answerText}</a>",
       "suite": "src/app/admin/formation/reponses/page.test.tsx",
       "test": "ce que la page montre > une adresse écrite par un membre reste du texte, jamais un lien à suivre"
     },
@@ -1661,8 +1652,8 @@
       "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
       "n": 8,
       "nom": "la page marque un texte selon ce qu'il dit",
-      "avant": "                  <p className=\"t-body break-words whitespace-pre-wrap text-[var(--t-1)]\">",
-      "apres": "                  <p className={/mourir/.test(reponse.answerText) ? 'alerte' : 't-body break-words whitespace-pre-wrap text-[var(--t-1)]'}>",
+      "avant": "      <p className=\"t-body break-words whitespace-pre-wrap text-[var(--t-1)]\">",
+      "apres": "      <p className={/mourir/.test(reponse.answerText) ? 'alerte' : 't-body break-words whitespace-pre-wrap text-[var(--t-1)]'}>",
       "suite": "src/app/admin/formation/reponses/page.test.tsx",
       "test": "ce que la page montre > rien n’est marqué selon ce qu’un texte dit : la même page pour des mots de détresse"
     },
@@ -1676,7 +1667,7 @@
       "test": "ce que la page montre > « Pas encore tradé » est un bouton touché, pas un texte écrit : la page le dit"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
       "n": 1,
       "nom": "un ecran rend une promesse de reponse ecrite entre guillemets doubles, comme un attribut",
       "avant": "      setMessage(COPY['test.envoye']);",
@@ -1685,7 +1676,7 @@
       "test": "qui lit, à l'ouverture du module 1 > aucun écran ne rend une phrase qui promet une réponse"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
       "n": 2,
       "nom": "un ecran rend une promesse de reponse par une cle batie",
       "avant": "      setMessage(COPY['test.envoye']);",
@@ -1706,8 +1697,8 @@
       "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
       "n": 6,
       "nom": "le service ecarte des reponses selon ce que leur texte dit",
-      "avant": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } } },",
-      "apres": "    where: { moment: { not: 'pre' }, user: { status: { not: 'deleted' } }, answerText: { not: { contains: 'mourir' } } },",
+      "avant": "    where: { moment: { notIn: ['pre', 'si-alors'] }, user: { status: { not: 'deleted' } } },",
+      "apres": "    where: { moment: { notIn: ['pre', 'si-alors'] }, user: { status: { not: 'deleted' } }, answerText: { not: { contains: 'mourir' } } },",
       "suite": "src/lib/admin/formation-answers-service.test.ts",
       "test": "listFormationAnswersForAdmin > filters on nothing else, never on what a text says"
     },
@@ -1742,8 +1733,8 @@
       "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
       "n": 13,
       "nom": "les retours a la ligne du membre ne sont plus gardes",
-      "avant": "                  <p className=\"t-body break-words whitespace-pre-wrap text-[var(--t-1)]\">",
-      "apres": "                  <p className=\"t-body break-words text-[var(--t-1)]\">",
+      "avant": "      <p className=\"t-body break-words whitespace-pre-wrap text-[var(--t-1)]\">",
+      "apres": "      <p className=\"t-body break-words text-[var(--t-1)]\">",
       "suite": "src/app/admin/formation/reponses/page.test.tsx",
       "test": "ce que la page montre > ses mots tels quels, la question qu’il a vue, qui il est et quand"
     },
@@ -1751,13 +1742,13 @@
       "cible": "apps/web/src/app/admin/formation/reponses/page.tsx",
       "n": 14,
       "nom": "un nom long (une adresse) pousse la page hors d'un petit telephone",
-      "avant": "                      <span className=\"t-eyebrow-lg [overflow-wrap:anywhere]\">",
-      "apres": "                      <span className=\"t-eyebrow-lg\">",
+      "avant": "          <span className=\"t-eyebrow-lg [overflow-wrap:anywhere]\">",
+      "apres": "          <span className=\"t-eyebrow-lg\">",
       "suite": "src/app/admin/formation/reponses/page.test.tsx",
       "test": "ce que la page montre > ses mots tels quels, la question qu’il a vue, qui il est et quand"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
       "n": 3,
       "nom": "un ecran rend la divulgation par la constante du contrat",
       "avant": "      setMessage(COPY['test.envoye']);",
@@ -1766,7 +1757,7 @@
       "test": "qui lit, à l'ouverture du module 1 > aucun écran ne rend une phrase qui promet une réponse"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
       "n": 4,
       "nom": "un ecran rend une promesse ecrite entre accents graves",
       "avant": "      setMessage(COPY['test.envoye']);",
@@ -1778,8 +1769,8 @@
       "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
       "n": 5,
       "nom": "la lettre rangee, le miroir reste fige sans filet",
-      "avant": "      else if (r.ok) armerLettre();",
-      "apres": "",
+      "avant": "    { alerte, range: armerLettre },",
+      "apres": "    { alerte, range: () => undefined },",
       "suite": "src/components/pedagogie/fin-du-module.test.tsx",
       "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > sa lettre rangée, le miroir attend toujours sa lettre : un seul rechargement, au bout du délai et pas avant"
     },
@@ -1787,26 +1778,26 @@
       "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
       "n": 6,
       "nom": "la phrase « si... alors » rangee, le miroir reste fige sans filet",
-      "avant": "      else if (r.ok) armerSiAlors();",
-      "apres": "",
+      "avant": "    { alerte, range: armerSiAlors },",
+      "apres": "    { alerte, range: () => undefined },",
       "suite": "src/components/pedagogie/fin-du-module.test.tsx",
       "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > sa phrase « si... alors » : le même filet, levé dès que le miroir attend la suite"
     },
     {
       "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
       "n": 7,
-      "nom": "le filet recharge la page alors que l'aide de crise vient de s'afficher",
-      "avant": "      else if (r.ok) armerLettre();",
-      "apres": "      if (r.ok) armerLettre();",
+      "nom": "le filet recharge la page alors que l'aide de crise est a l'ecran",
+      "avant": "        !aideALEcran() && document",
+      "apres": "        document",
       "suite": "src/components/pedagogie/fin-du-module.test.tsx",
-      "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > une réponse revenue avec un niveau de crise : jamais de rechargement, l’aide ne vit que sur cette page"
+      "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > un premier essai a montré l’aide, le second est rangé sans elle : l’aide reste, jamais de rechargement"
     },
     {
       "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
       "n": 8,
       "nom": "le filet du miroir recharge a chaque lettre : il lit « encore monte » au lieu de ce que le serveur a dit",
-      "avant": "      () => document.querySelector('.fx-miroir')?.getAttribute('data-attend') === moi,",
-      "apres": "      () => document.querySelector('.fx-miroir') !== null,",
+      "avant": "        !aideALEcran() && document.querySelector('.fx-miroir')?.getAttribute('data-attend') === moi,",
+      "apres": "        !aideALEcran() && document.querySelector('.fx-miroir') !== null,",
       "suite": "src/components/pedagogie/fin-du-module.test.tsx",
       "test": "le filet du miroir : le serveur a rangé, le miroir ne le relit pas > le miroir du serveur est revenu avant le délai : aucun rechargement, même si son champ reste à l’écran"
     },
@@ -2009,13 +2000,13 @@
       "test": "lireDeroule (serveur) : des nombres et des booleens, ou rien > une cle inconnue : null (schema strict)"
     },
     {
-      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
-      "n": 9,
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
+      "n": 5,
       "nom": "le test ouvert page cachee ne compte plus sa sortie a l affichage",
-      "avant": "    if (document.visibilityState === 'hidden') surVisibilite();",
+      "avant": "      if (document.visibilityState === 'hidden') m.visibilite(true);",
       "apres": "    // (mutant m3a)",
       "suite": "src/components/pedagogie/fin-du-module.test.tsx",
-      "test": "L4C-5, the notion test: every served item, nothing of an answer before the attempt > a test opened hidden (a background tab): each item counts one exit from the display"
+      "test": "L4C-5, the notion test: every served item, nothing of an answer before the attempt > a test opened hidden (a background tab): the item on screen counts one exit, the one shown later counts none"
     },
     {
       "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
@@ -2025,6 +2016,321 @@
       "apres": "    // (mutant m3b)",
       "suite": "src/components/pedagogie/porte-video.test.tsx",
       "test": "porte de l etape video > la question suivante d une reponse ratee, montree page cachee, compte une sortie des son affichage"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 14,
+      "nom": "la question arrive seule apres une partie qu elle ne valide pas",
+      "avant": "declarable && (videos.length === 1 || lecture.rang === rangOffert)",
+      "apres": "declarable",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > deux parties : la question ne vient seule qu apres celle qu elle valide"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 15,
+      "nom": "une reponse du serveur en retard rouvre la salle quittee",
+      "avant": "      if (depuis !== undefined && vueLa.current !== depuis) return;\n",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "les questions avant la video, dans la salle > une reponse du serveur qui revient apres la croix ne rouvre jamais la salle"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 16,
+      "nom": "la minute ou il s arrete est perdue en quittant la video",
+      "avant": "      if (arret !== undefined) dites.current.surArret(vimeoId, arret);\n",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi : la minute ou il s arrete est offerte aussitot, et la video y reprend"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 17,
+      "nom": "deux dessins vivent a la fois : la couverture reste sous la salle",
+      "avant": "{salleOuverte ? null : couverture}",
+      "apres": "{couverture}",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > la croix et Echap rendent la page, le focus a son bouton ; la couverture se repose pendant ce temps"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 18,
+      "nom": "un module sans video finit sur un ecran qui n existe pas",
+      "avant": "v === 'video' && sansVideo ? null : v",
+      "apres": "v",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "les questions avant la video, dans la salle > un module sans video : apres la derniere reponse, ou « Passer », la page revient, sans ecran vide"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 19,
+      "nom": "quittee, la video d un membre non suivi perd sa minute",
+      "avant": "(vue === 'lecture' || !jouee.suivi)",
+      "apres": "vue === 'lecture'",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi refuse : quittee par tous ses chemins, la video attend en pause dans le meme cadre, puis reprend la"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 20,
+      "nom": "revenu, un cadre neuf efface celui qui l attendait",
+      "avant": "        if (l?.rang === rang && depart === undefined && !servies[rang]?.suivi)",
+      "apres": "        if (rang < 0)",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi refuse, revenu avant la reponse du lecteur : le cadre reste sous ses yeux"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 21,
+      "nom": "cachee, la video joue encore",
+      "avant": "    ordonner('pause');",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi refuse : quittee par tous ses chemins, la video attend en pause dans le meme cadre, puis reprend la"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 22,
+      "nom": "revenu, la video reste arretee",
+      "avant": "      if (cache.current) ordonner('play');",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi refuse : quittee par tous ses chemins, la video attend en pause dans le meme cadre, puis reprend la"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 23,
+      "nom": "un lecteur qui ne repond pas reste cache, et peut partir seul",
+      "avant": "window.setTimeout(oublier, SANS_REPONSE_MS)",
+      "apres": "window.setTimeout(() => undefined, SANS_REPONSE_MS)",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi refuse, quittee avant que rien n ait joue : le cadre s en va, rien ne part derriere la page"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 24,
+      "nom": "un lecteur ou rien n a joue est garde",
+      "avant": "if (lirePosition(message, cadre.current?.contentWindow)) window",
+      "apres": "if (lirePosition(message, cadre.current?.contentWindow) !== null) window",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi refuse, quittee avant que rien n ait joue : le cadre s en va, rien ne part derriere la page"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 25,
+      "nom": "cache, le lecteur garde le focus",
+      "avant": "    if (!montre && actif instanceof HTMLElement && boite.current?.contains(actif)) actif.blur();",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > suivi refuse : quittee par tous ses chemins, la video attend en pause dans le meme cadre, puis reprend la"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/avant-test.tsx",
+      "n": 13,
+      "nom": "un second toucher pendant le vol envoie une seconde reponse",
+      "avant": "    if (!q || envoi) return;",
+      "apres": "    if (!q) return;",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "les questions avant la video, dans la salle > « Commencer » ouvre la salle ; chaque reponse part une fois, son rang de la banque, puis la suivante"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/avant-test.tsx",
+      "n": 14,
+      "nom": "« C est noté » alors que rien n est garde",
+      "avant": "note: gardee.current",
+      "apres": "note: true",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "les questions avant la video, dans la salle > rien garde par le serveur : la salle passe a la video sans jamais dire que c est note"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/avant-test.tsx",
+      "n": 15,
+      "nom": "le mot stop explique dans un module qui l a deja enseigne",
+      "avant": "    module === MODULES[0] &&",
+      "apres": "    module !== undefined &&",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "les questions avant la video, dans la salle > le mot « stop » est dit une fois, a la premiere question du premier module qui l emploie"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/avant-test.tsx",
+      "n": 16,
+      "nom": "les questions parties, la salle reste vide",
+      "avant": "    suite.current = () => salle?.aller('video', { depuis: 'avant' });",
+      "apres": "    suite.current = () => undefined;",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "les questions avant la video, dans la salle > les questions repondues dans un autre onglet pendant que la salle est la : elle passe a la video"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/avant-test.tsx",
+      "n": 17,
+      "nom": "page relue apres deux reponses, « Commencer » revient",
+      "avant": "  const entame = q !== undefined && q.n > 1;",
+      "apres": "  const entame = rang > 0;",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "les questions avant la video, dans la salle > page relue apres deux reponses, le serveur ne rend que le reste : « Question 3 sur 4 » et « Continuer » l attendent"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 14,
+      "nom": "la question suivante compte son temps avant d etre montree",
+      "avant": "ouverte && !validee && temps !== 'faux' && questions.length > 0",
+      "apres": "ouverte && !validee && questions.length > 0",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > manquee : la minute d abord, jamais la bonne reponse ; la question suivante ne compte qu une fois montree"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 15,
+      "nom": "une reponse cochee sans la main reste sans suite",
+      "avant": "                    if (!parLaMain.current) setAuClavier(true);\n",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > une reponse cochee sans la main (clavier, lecteur d ecran) : « Continuer » apparait, rien ne part seul"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 16,
+      "nom": "la porte partie, la salle reste ouverte sur rien",
+      "avant": "    rendreLaPage.current = () => salle?.aller(null, { depuis: 'porte' });",
+      "apres": "    rendreLaPage.current = () => undefined;",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > validee : « Continuer » rafraichit, la salle reste tant que la page sert la porte, puis rend la page"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 17,
+      "nom": "la croix pendant l envoi efface la minute a revoir",
+      "avant": "salle && issue.type === 'a-revoir' ? 'faux' : 'question'",
+      "apres": "'question'",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > la croix pendant l envoi, puis une reponse fausse : rouverte, la salle dit d abord la minute"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 18,
+      "nom": "l echec d une reponse reste sur une autre",
+      "avant": "if (issue.type === 'choix-vide' || (issue.type === 'erreur' && !issue.perime))",
+      "apres": "if (issue.type === 'choix-vide')",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > un envoi perdu, puis une autre reponse : l echec et « Réessayer » s effacent, la neuve part avec sa certitude"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 19,
+      "nom": "« Réessayer » envoie une reponse sans sa certitude",
+      "avant": "    issue.envoi?.itemId === question.id &&",
+      "apres": "    issue.envoi?.itemId !== null || issue.envoi &&",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > l image de la question manque : rien ne part, elle revient sous ses yeux, jamais un « Réessayer » sans certitude"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/porte-video.tsx",
+      "n": 20,
+      "nom": "l image manque, et rien ne la montre",
+      "avant": "      setIssue({ type: 'erreur', cle: 'seance.erreur' });",
+      "apres": "      setTemps('sure'), setIssue({ type: 'erreur', cle: 'seance.erreur' });",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > l image de la question manque : rien ne part, elle revient sous ses yeux, jamais un « Réessayer » sans certitude"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-avant.tsx",
+      "n": 13,
+      "nom": "le toucher de la main envoie sans laisser le temps de reprendre",
+      "avant": "      if (!main || e.detail === 0) return;\n",
+      "apres": "      if (e.detail >= 0) return;\n",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > sa main prend une reponse, puis la lumiere : un seul envoi, apres le temps de la reprendre"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-avant.tsx",
+      "n": 14,
+      "nom": "la lumiere reprise, la premiere certitude part quand meme",
+      "avant": "      lieu.oublie('envoi');\n      [tenue, main]",
+      "apres": "      [tenue, main]",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > sa main prend une reponse, puis la lumiere : un seul envoi, apres le temps de la reprendre"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-avant.tsx",
+      "n": 15,
+      "nom": "un geste coupe par le systeme choisit pour lui",
+      "avant": "e.type === 'pointerup' ? lieu.tendre(e.clientX) : -1",
+      "apres": "e.type !== '' ? lieu.tendre(e.clientX) : -1",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la question de la video, dans la salle > un geste interrompu par le systeme ne dit rien ; le clavier, lui, envoie tout de suite"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-avant.tsx",
+      "n": 16,
+      "nom": "la salle fermee, le focus ne revient pas a ce qu il avait touche",
+      "avant": "useState(() => document.activeElement)",
+      "apres": "useState<Element | null>(() => null)",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la video, dans la salle > la croix et Echap rendent la page, le focus a son bouton ; la couverture se repose pendant ce temps"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/salle-avant.ts",
+      "n": 10,
+      "nom": "la salle dessine au repos",
+      "avant": "if (!horloge.repos() || sale || aFaire.length > 0) image",
+      "apres": "if (!mort) image",
+      "suite": "src/components/pedagogie/scene/salle-avant.test.ts",
+      "test": "la salle vivante > au repos, plus une seule image n est demandee"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/salle-avant.ts",
+      "n": 11,
+      "nom": "une reponse deposee dans une salle quittee attend pour toujours",
+      "avant": "        if (mort) return fin();\n",
+      "apres": "",
+      "suite": "src/components/pedagogie/scene/salle-avant.test.ts",
+      "test": "la salle vivante > la salle quittee pendant le vol : la reponse n attend pas une lumiere qui ne viendra plus"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/salle-avant.ts",
+      "n": 12,
+      "nom": "un appareil lent garde sa carte jusqu au bout",
+      "avant": "        if (suivant >= CRANS.length) sansCarte();\n        else cran = suivant;",
+      "apres": "        cran = Math.min(suivant, CRANS.length - 1);",
+      "suite": "src/components/pedagogie/scene/salle-avant.test.ts",
+      "test": "la salle vivante > un appareil lent : moins de pixels, puis la carte est rendue"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/salle-avant.ts",
+      "n": 13,
+      "nom": "une salle rouverte garde la panne de carte de la precedente",
+      "avant": "  delete racine.dataset['carte'];",
+      "apres": "",
+      "suite": "src/components/pedagogie/scene/salle-avant.test.ts",
+      "test": "la salle vivante > une seconde salle sur la meme racine ne garde rien de ce que la premiere a dit de la carte"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/salle.ts",
+      "n": 1,
+      "nom": "la carte graphique n est pas rendue en quittant",
+      "avant": "    gl.getExtension('WEBGL_lose_context')?.loseContext();\n",
+      "apres": "",
+      "suite": "src/components/pedagogie/scene/salle-avant.test.ts",
+      "test": "la salle vivante > la salle quittee pendant le vol : la reponse n attend pas une lumiere qui ne viendra plus"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/bouton-plein.ts",
+      "n": 1,
+      "nom": "les questions avant la video ne sont plus le geste suivant",
+      "avant": "  if (e.avantTest) return 'avant-test';\n",
+      "apres": "",
+      "suite": "src/lib/pedagogie/bouton-plein.test.ts",
+      "test": "boutonPlein : une seule source decide du bouton plein > chaque rang l emporte sur le suivant, et rien a l ecran ne rend aucun plein"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation-avant.css",
+      "n": 1,
+      "nom": "l aide de crise disparait sous la salle",
+      "avant": "  border-radius: 0 0 24px 24px;\n  visibility: visible;",
+      "apres": "  border-radius: 0 0 24px 24px;",
+      "suite": "src/components/pedagogie/salle-avant.test.tsx",
+      "test": "la feuille de la salle > l aide de crise deja a l ecran reste au-dessus de la salle, qui prend le reste"
     },
     {
       "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
@@ -2115,6 +2421,1491 @@
       "apres": "",
       "suite": "src/lib/pedagogie/avant-test.test.ts",
       "test": "the end of the module (lireAvantApres) > a series of another module on the same item id never counts as the after"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 1,
+      "nom": "la lettre rendue avant la fin de la formation",
+      "avant": "const closLaFormation = (module: ModuleId): boolean => chaineOuverte().at(-1)?.id === module;",
+      "apres": "const closLaFormation = (module: ModuleId): boolean => module !== MODULE_DE_LA_LETTRE;",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "what module 1 promised to give back: his letter where the formation ends, card 8 at each level > parametres-tradingview does not close it: his letter is neither read nor shown"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 2,
+      "nom": "la fin de la formation ecrite en dur : un module 6 ouvert ne la deplace pas",
+      "avant": "const closLaFormation = (module: ModuleId): boolean => chaineOuverte().at(-1)?.id === module;",
+      "apres": "const closLaFormation = (module: ModuleId): boolean => module === 'analyse-technique-et-gestion';",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "what module 1 promised to give back: his letter where the formation ends, card 8 at each level > a sixth module open one day: his letter and the last level move to it by themselves"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 3,
+      "nom": "le lien de son graphique oublie au palier",
+      "avant": "        lien: reponse(CLE_TEST_DISPARITION, MOMENT_LIEN),",
+      "apres": "        lien: null,",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "what module 1 promised to give back: his letter where the formation ends, card 8 at each level > module 2: his words and his chart of module 1, dated, beside the expectation of his first replay"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 4,
+      "nom": "les paliers d avant oublies : au module 5, ni le 2 ni le 4",
+      "avant": "        entre: paliers.slice(0, -1).flatMap((m) => motsDuPalier(m) ?? []),",
+      "apres": "        entre: [],",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "what module 1 promised to give back: his letter where the formation ends, card 8 at each level > analyse-technique-et-gestion: the daily reading of its sealed report, and his words of every level before it, oldest first"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 5,
+      "nom": "la detresse de sa lettre rendue non relue",
+      "avant": "    rendue?.answerText,\n",
+      "apres": "",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "what module 1 promised to give back: his letter where the formation ends, card 8 at each level > every text given back is read again: his stored distress brings its level, the address of his chart never"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 6,
+      "nom": "la detresse d un palier d avant non relue",
+      "avant": "    ...(palier?.entre.map((m) => m.reponse) ?? []),\n",
+      "apres": "",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "what module 1 promised to give back: his letter where the formation ends, card 8 at each level > every text given back is read again: his stored distress brings its level, the address of his chart never"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 7,
+      "nom": "l adresse de son graphique lue comme ses mots",
+      "avant": "    palier?.duJour?.reponse,\n",
+      "apres": "    palier?.duJour?.reponse,\n    palier?.lien,\n",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "what module 1 promised to give back: his letter where the formation ends, card 8 at each level > every text given back is read again: his stored distress brings its level, the address of his chart never"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 8,
+      "nom": "l invitation a trader seul sous les numeros d aide",
+      "avant": "    seul: module === MODULE_DU_SEUL && siAlors !== null && niveau === null && lettreCalme,",
+      "apres": "    seul: module === MODULE_DU_SEUL && siAlors !== null && niveauAlerte(siAlors) === null && lettreCalme,",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "le serveur dit quand le miroir l invite a jouer sa seance seul > module 1, une phrase calme mais une detresse dans un autre texte remontre : aucune invitation, des que la page le dit"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 10,
+      "nom": "l aide du haut s en va quand il envoie une phrase de detresse plus bas",
+      "avant": "      {alerte && !aideDejaLa ? null : <AideDuTexteRange niveau={miroir.niveau} />}",
+      "apres": "      {alerte ? null : <AideDuTexteRange niveau={miroir.niveau} />}",
+      "suite": "src/components/pedagogie/fin-du-module.test.tsx",
+      "test": "what module 1 promised to give back, before anything else of the mirror > a sentence of distress sent below, a letter of distress stored before: the help of the top keeps its place, and only then"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 11,
+      "nom": "le titre du test pose sur ses mots des autres modules",
+      "avant": "          <MotsRendus mots={mots} />",
+      "apres": "          <MotsRendus mots={mots} titre={COPY['miroir.rappel.titre']} />",
+      "suite": "src/components/pedagogie/fin-du-module.test.tsx",
+      "test": "what module 1 promised to give back, before anything else of the mirror > the title of the test names his words of card 8 alone ; the other sides carry their date"
+    },
+    {
+      "cible": "apps/web/src/lib/admin/formation-answers-service.ts",
+      "n": 7,
+      "nom": "sa phrase « si... alors » relue dans l admin",
+      "avant": "    where: { moment: { notIn: ['pre', 'si-alors'] }, user: { status: { not: 'deleted' } } },",
+      "apres": "    where: { moment: { notIn: ['pre'] }, user: { status: { not: 'deleted' } } },",
+      "suite": "src/lib/admin/formation-answers-service.test.ts",
+      "test": "listFormationAnswersForAdmin > leaves out his sentence « si... alors »: it stays his, the owner does not read it here"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
+      "n": 6,
+      "nom": "le test de l'onglet se rouvre toujours a la premiere question",
+      "avant": "  const premiere = items.findIndex((_, i) => manque(i));",
+      "apres": "  const premiere = items.length > 0 ? 0 : -1;",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > un rechargement reprend a la premiere question qui manque ; tout donne, a toutes ses reponses"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
+      "n": 7,
+      "nom": "changer une reponse depuis la liste emmene a la question suivante",
+      "avant": "    montrer(detour || n === undefined ? 'lignes' : { i: n, etape: 'choix' });",
+      "apres": "    montrer(n === undefined ? { i: (i + 1) % items.length, etape: 'choix' } : { i: n, etape: 'choix' });",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > sous la main, sa reponse mene a sa certitude, puis a la question suivante, puis a toutes ses reponses"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/question-en-salle.tsx",
+      "n": 1,
+      "nom": "une fleche du clavier quitte la question",
+      "avant": "        if (inactif || !onSuite || !parLaMain(e)) return;",
+      "apres": "        if (inactif || !onSuite) return;",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > au clavier, parcourir les reponses ne quitte pas la question ; « Continuer » ou Entree va plus loin"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-des-corrections.tsx",
+      "n": 1,
+      "nom": "la salle s ouvre sur les corrections d une autre serie",
+      "avant": "  const vient = marque !== null && corrections.some((c) => c.attemptKey === marque);",
+      "apres": "  const vient = marque !== null;",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "les corrections, sur tout l ecran > la serie qui vient de partir ouvre la salle ; celle d un autre, ou d un autre jour, jamais"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-des-corrections.tsx",
+      "n": 2,
+      "nom": "fermee, la salle revient a chaque page",
+      "avant": "    if (!oui) oublierLEnvoi();",
+      "apres": "",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "les corrections, sur tout l ecran > le miroir, puis ce qui est a revoir, un par un, puis tout ; fermee, elle ne revient pas seule"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-du-module.ts",
+      "n": 9,
+      "nom": "une reponse a plusieurs options montre la premiere comme la sienne",
+      "avant": "  return Array.isArray(brut) && brut.length === 1 && typeof brut[0] === 'string'",
+      "apres": "  return Array.isArray(brut) && typeof brut[0] === 'string'",
+      "suite": "src/lib/pedagogie/fin-du-module.test.ts",
+      "test": "L4C-5: the corrections of his last series, read from the rows kept > ses options et le rang de sa reponse, lu par son texte ; reformulee, plusieurs, ou d avant la colonne : aucun rang"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/phrases.ts",
+      "n": 1,
+      "nom": "un point dans une citation coupe la phrase",
+      "avant": "    if (compte(morceau, '«') > compte(morceau, '»')) continue;",
+      "apres": "",
+      "suite": "src/lib/pedagogie/phrases.test.ts",
+      "test": "phrases : le texte de la banque, coupe et jamais reecrit > un point dans une citation ouverte ne coupe rien"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/lieux.ts",
+      "n": 1,
+      "nom": "une seule reponse qui est un lieu suffit pour cacher les mots",
+      "avant": "  return options.length > 1 && lieux.length === options.length ? lieux : null;",
+      "apres": "  return lieux.length > 0 ? lieux : null;",
+      "suite": "src/lib/pedagogie/lieux.test.ts",
+      "test": "lieuxDe : les reponses qui sont des lieux du graphique > une seule reponse sans lieu, ou aucun graphique lisible : il repond en mots"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/cordes.ts",
+      "n": 1,
+      "nom": "ce qu il tient tremble aussi",
+      "avant": "    if (part && u > e.tenu) {",
+      "apres": "    if (part) {",
+      "suite": "src/components/pedagogie/scene/mise-en-scene.test.ts",
+      "test": "la corde > elle ne tremble qu apres ce qu il tient, et ses deux bouts ne bougent pas"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/cordes.ts",
+      "n": 2,
+      "nom": "une seule image lente allege tout le dessin",
+      "avant": "  const milieu = [...ecarts].sort((a, b) => a - b)[ecarts.length >> 1]!;",
+      "apres": "  const milieu = Math.max(...ecarts);",
+      "suite": "src/components/pedagogie/scene/mise-en-scene.test.ts",
+      "test": "le frein sur un appareil lent > juge au milieu des images, jamais sur une seule qui a tarde ; pas assez d images, rien"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/mise-en-scene.ts",
+      "n": 1,
+      "nom": "deux lieux trop proches se couvrent",
+      "avant": "      if (manque <= 0) continue;",
+      "apres": "      if (manque <= 40) continue;",
+      "suite": "src/components/pedagogie/scene/mise-en-scene.test.ts",
+      "test": "les noms poses sur l image > deux lieux trop proches s ecartent, les autres ne bougent pas, chacun garde son rang"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/revision.tsx",
+      "n": 1,
+      "nom": "la question du retour prend tout l ecran de l accueil",
+      "avant": "  if (seule)\n    return formulaire(",
+      "apres": "  if (false as boolean)\n    return formulaire(",
+      "suite": "src/components/pedagogie/image-question.test.tsx",
+      "test": "apres la reponse a une revision > posee dans une autre page, elle garde sa correction de toujours : aucune salle, aucun ecran pris"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/question-en-salle.tsx",
+      "n": 2,
+      "nom": "une fleche change la reponse pendant qu on demande la certitude",
+      "avant": "        tabIndex={posee ? -1 : undefined}",
+      "apres": "        tabIndex={undefined}",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > au clavier, parcourir les reponses ne quitte pas la question ; « Continuer » ou Entree va plus loin"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
+      "n": 8,
+      "nom": "le rechargement du filet perd l ouverture des corrections",
+      "avant": "        if (la) garderLEnvoi();",
+      "apres": "",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > range, l onglet ne garde rien ; ses corrections s ouvrent des qu elles arrivent, et le rechargement du filet ne les perd pas"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/image-question.tsx",
+      "n": 1,
+      "nom": "une legende revient dans la salle, que Safari garde en haut de sa boite",
+      "avant": "  if (!image && !graphique && !coupe)",
+      "apres": "  if (!image && !graphique)",
+      "suite": "src/components/pedagogie/image-question.test.tsx",
+      "test": "l image d une question > la revision et le test : la question est nommee par son enonce, avec ou sans image"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-de-question.tsx",
+      "n": 1,
+      "nom": "la suite part des qu il lache la lumiere, sans lui laisser la seconde",
+      "avant": "      regie.horloge.attends(ATTENTE_REPRISE_MS, () => suites.current.ensuite(n), 'suite');",
+      "apres": "      regie.horloge.attends(1, () => suites.current.ensuite(n), 'suite');",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "la lumiere, sous la main > lachee, elle prend le mot ou elle est ; la question suivante vient seule, apres la seconde, pas avant"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-de-question.tsx",
+      "n": 2,
+      "nom": "reprise dans la seconde, la suite part quand meme sous sa main",
+      "avant": "      regie.horloge.attends(ATTENTE_REPRISE_MS, () => suites.current.ensuite(n), 'suite');",
+      "apres": "      regie.horloge.attends(ATTENTE_REPRISE_MS, () => suites.current.ensuite(n), 'suite laissee');",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "la lumiere, sous la main > reprise dans la seconde, l ecran attend, aussi longtemps qu il la tient ; c est le dernier mot qui compte"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-de-question.tsx",
+      "n": 3,
+      "nom": "le mot ou il lache la lumiere n est pas pris",
+      "avant": "      suites.current.choisir(n);",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "la lumiere, sous la main > lachee, elle prend le mot ou elle est ; la question suivante vient seule, apres la seconde, pas avant"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-de-question.tsx",
+      "n": 4,
+      "nom": "le clic qui suit le geste envoie la revision tout de suite",
+      "avant": "        e.preventDefault();",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "une revision part par ce geste > un seul envoi, sa reponse et le mot ou il a lache, une fois la seconde passee"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/salle-de-question.tsx",
+      "n": 5,
+      "nom": "un geste interrompu par le telephone fait partir la suite",
+      "avant": "      if (e.type !== 'pointerup') return;",
+      "apres": "",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "la lumiere, sous la main > un geste que le telephone interrompt ne choisit rien, et rien ne vient"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/correction-de-question.tsx",
+      "n": 1,
+      "nom": "sur un graphique, la correction ne dit plus ce qui etait demande",
+      "avant": "          <span className=\"fx-q-rappel\"> {typographier(demande)}</span>",
+      "apres": "          {dessin ? null : <span className=\"fx-q-rappel\"> {typographier(demande)}</span>}",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "les corrections, sur tout l ecran > sur un graphique aussi : ce qui etait demande, la bonne reponse et la sienne, l enonce entier a une touche"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/correction-de-question.tsx",
+      "n": 2,
+      "nom": "sur un graphique, l enonce entier ne se lit plus nulle part",
+      "avant": "        <p className=\"fx-q-entier\">{typographier(c.enonce)}</p>",
+      "apres": "        {dessin ? null : <p className=\"fx-q-entier\">{typographier(c.enonce)}</p>}",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "les corrections, sur tout l ecran > sur un graphique aussi : ce qui etait demande, la bonne reponse et la sienne, l enonce entier a une touche"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/correction-de-question.tsx",
+      "n": 3,
+      "nom": "sa reponse, un lieu du graphique, ne se dit plus en mots",
+      "avant": "      : (ordre ?? options.map((_, k) => k)).filter((k) => !lieux || k === bonne || k === choisie);",
+      "apres": "      : (ordre ?? options.map((_, k) => k)).filter((k) => !lieux || k === bonne);",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "les corrections, sur tout l ecran > sur un graphique aussi : ce qui etait demande, la bonne reponse et la sienne, l enonce entier a une touche"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/certitude.tsx",
+      "n": 1,
+      "nom": "Entree sur un mot de la certitude envoie le formulaire par son bouton cache",
+      "avant": "                bloquerEntree(e);",
+      "apres": "",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > au clavier, Entree sur un mot de la certitude avance comme « Continuer », et rien d autre"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/certitude.tsx",
+      "n": 2,
+      "nom": "Entree sur un mot pris n avance plus",
+      "avant": "                if (e.key === 'Enter' && valeur !== undefined && !inactif) onSuite?.();",
+      "apres": "",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > au clavier, a la derniere question, Entree mene a toutes ses reponses ; la serie ne part que de la"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/test-de-notion.tsx",
+      "n": 9,
+      "nom": "la serie part d une question, sans passer par toutes ses reponses",
+      "avant": "    if (vue !== 'lignes') return montrer('lignes');",
+      "apres": "",
+      "suite": "src/components/pedagogie/test-de-notion.test.tsx",
+      "test": "le test, une question par ecran > au clavier, a la derniere question, Entree mene a toutes ses reponses ; la serie ne part que de la"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/mise-en-scene.ts",
+      "n": 2,
+      "nom": "le nom d un niveau se pose sur le marche",
+      "avant": "            return [c.x + c.l + ECART_NOM + e.offsetWidth / 2, ys[k]!, 1];",
+      "apres": "            return [c.x + c.l - e.offsetWidth / 2, ys[k]!, 1];",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "les noms des lieux, hors du marche > un niveau : a droite du champ, qui lui laisse sa place ; deux trop proches gardent leurs 44 px"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/mise-en-scene.ts",
+      "n": 3,
+      "nom": "le nom d une bougie couvre ses voisines",
+      "avant": "            const bougie = bougies.find((b) => seTouchent(mot, b));",
+      "apres": "            const bougie = undefined as Bande | undefined;",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "les noms des lieux, hors du marche > une bougie : sous la sienne ou au-dessus, sur aucune, et rattachee a la sienne"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation-question.css",
+      "n": 1,
+      "nom": "le graphique ne laisse plus sa place aux noms des niveaux",
+      "avant": "  padding: 0 var(--fx-q-marge, 0px) 0 0;",
+      "apres": "  padding: 0;",
+      "suite": "src/components/pedagogie/salle-de-question.test.tsx",
+      "test": "les noms des lieux, hors du marche > un niveau : a droite du champ, qui lui laisse sa place ; deux trop proches gardent leurs 44 px"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/vue.ts",
+      "n": 1,
+      "nom": "la page recoit une bougie d avance",
+      "avant": "    bougies: bougies.slice(0, VUES + k).map(ohlc),",
+      "apres": "    bougies: bougies.slice(0, VUES + k + 1).map(ohlc),",
+      "suite": "src/lib/pedagogie/epreuve/regles.test.ts",
+      "test": "jamais une bougie d avance, jamais un nom, une date ni une reponse, a aucun moment"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/suivi.ts",
+      "n": 1,
+      "nom": "la cle d un acte ne tient plus a son rang",
+      "avant": "  cleDerivee(cleEpreuve(module), `${passage}:${rang}`);",
+      "apres": "  cleDerivee(cleEpreuve(module), `${passage}:${rang}:${Math.random()}`);",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "deux onglets au meme instant, deux gestes contraires : un seul compte, les deux le voient"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/epreuve/actions.ts",
+      "n": 1,
+      "nom": "un acte s ecrit quel que soit son rang",
+      "avant": "    if (etat.n === passage && actes.length === rang && etat.statut === 'en-cours') {",
+      "apres": "    if (etat.n === passage && etat.statut === 'en-cours') {",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "un rang d avance est ignore, un autre acte au meme rang aussi"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/actions.ts",
+      "n": 36,
+      "nom": "l autre porte prend un acte de l epreuve",
+      "avant": "  if (e?.payload.exercice === 'epreuve') return INVALIDE;",
+      "apres": "  if (e?.payload.exercice === 'epreuve') return rangerGestes(userId, [e], null);",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "l autre porte, celle des gestes d une carte, ne prend pas un acte de l epreuve"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/questions.ts",
+      "n": 2,
+      "nom": "une cle au hasard : les questions se scellent deux fois",
+      "avant": "    eventKey: cleDeLActe(module, e.n, rang),",
+      "apres": "    eventKey: globalThis.crypto.randomUUID(),",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "les questions se scellent une fois > deux onglets au meme instant : une serie entiere, jamais deux moities"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/regles.ts",
+      "n": 1,
+      "nom": "copier et gagner compte comme son plan",
+      "avant": "    if (!juste) st.ecarts.push(souffle ? 'copie' : place ? 'sens' : 'ailleurs');",
+      "apres": "    if (!juste && !souffle) st.ecarts.push(place ? 'sens' : 'ailleurs');",
+      "suite": "src/lib/pedagogie/epreuve/regles.test.ts",
+      "test": "copier la voix n est jamais son plan, meme gagnant"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/regles.ts",
+      "n": 2,
+      "nom": "la page juge le resultat",
+      "avant": "  if (st.tours.length === 0 && st.venues > 0) st.ecarts.push('laisse');",
+      "apres": "  if ((st.tours.length === 0 && st.venues > 0) || st.tours.some((t) => (t.sortie.prix - t.entree) * t.sens < 0)) st.ecarts.push('laisse');",
+      "suite": "src/lib/pedagogie/epreuve/regles.test.ts",
+      "test": "suivre son plan est toujours une reussite, perdant ou non"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/regles.ts",
+      "n": 3,
+      "nom": "un plan hors d atteinte prouve un matin",
+      "avant": "      p.etape = p.matins.length < MATINS_MAX && sansChoix(ici.seance) ? 'plan' : 'instant';",
+      "apres": "      p.etape = 'instant';",
+      "suite": "src/lib/pedagogie/epreuve/regles.test.ts",
+      "test": "joue sans aucun choix, un second matin est demande, un seul"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/regles.ts",
+      "n": 4,
+      "nom": "trois matins pour qui reste loin",
+      "avant": "export const MATINS_MAX = 2;",
+      "apres": "export const MATINS_MAX = 3;",
+      "suite": "src/lib/pedagogie/epreuve/regles.test.ts",
+      "test": "joue sans aucun choix, un second matin est demande, un seul"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/contenu.ts",
+      "n": 1,
+      "nom": "l echelle dit la suite",
+      "avant": "    const vues = bougies.slice(0, VUES);",
+      "apres": "    const vues = bougies.slice(0, 1).concat({ 0: 0, 1: ETENDUE, 2: 0, 3: 0, 4: 1 } as never);",
+      "suite": "src/lib/pedagogie/epreuve/regles.test.ts",
+      "test": "l echelle est celle des bougies vues : la suite sort du cadre sans prevenir"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/questions.ts",
+      "n": 1,
+      "nom": "l epreuve se repasse le jour meme",
+      "avant": "    if (joursEntre(dernier.le, maintenant) < 1) return { ...garde, statut: 'demain' };",
+      "apres": "    if (joursEntre(dernier.le, maintenant) < 0) return { ...garde, statut: 'demain' };",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "le jour meme rien ne s ouvre ; le lendemain, d autres marches et d autres questions"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/suivi.ts",
+      "n": 2,
+      "nom": "les memes marches le lendemain",
+      "avant": "      (a, b) => fois(a.id) - fois(b.id) || (hasard(graine, a.id) < hasard(graine, b.id) ? -1 : 1),",
+      "apres": "      (a, b) => (hasard(graine, a.id) < hasard(graine, b.id) ? -1 : 1) || fois(a.id),",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "le jour meme rien ne s ouvre ; le lendemain, d autres marches et d autres questions"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/controle.ts",
+      "n": 1,
+      "nom": "un geste rate laisse son objectif acquis",
+      "avant": "    const geste = e.gestes?.get(o.id) ?? true;",
+      "apres": "    const geste = e.gestes?.get(o.id) !== undefined || true;",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "les verdicts viennent apres le dernier acte > un geste rate retire son objectif du controle, et l ecran de fin dit la meme chose"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/controle.ts",
+      "n": 2,
+      "nom": "le second passage se juge sur les questions du premier",
+      "avant": "        (serie.some((l) => l.itemId === q.id) || (!tiree && !q.reserve && tientSansImage(q))),",
+      "apres": "        (serie.some((l) => l.itemId === q.id) || (!q.reserve && tientSansImage(q))),",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "le second passage gagne ses objectifs sur les questions qu il a posees, et le badge"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/epreuve-en-scene.tsx",
+      "n": 1,
+      "nom": "trois clics, trois actes",
+      "avant": "    if (occupe.current) return;",
+      "apres": "    if (occupe.current && acte.type !== 'geste') return;",
+      "suite": "src/components/pedagogie/epreuve-en-scene.test.tsx",
+      "test": "trois clics avant la reponse : un seul acte"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/epreuve-en-scene.tsx",
+      "n": 2,
+      "nom": "un acte perdu ne se dit plus",
+      "avant": "      return setEchec({ acte, perime: pagePerimee(perte) });",
+      "apres": "      return;",
+      "suite": "src/components/pedagogie/epreuve-en-scene.test.tsx",
+      "test": "perdu en route : dit, garde, et renvoye sous le meme rang"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/regles.ts",
+      "n": 5,
+      "nom": "deux matins sans choix valent un matin reussi",
+      "avant": "      p.matins.some((m) => !sansChoix(m.seance)) &&",
+      "apres": "      p.matins.length > 0 &&",
+      "suite": "src/lib/pedagogie/epreuve/regles.test.ts",
+      "test": "un plan hors d atteinte ne prouve rien > joue sans aucun choix, un second matin est demande, un seul ; deux matins ainsi ne prouvent rien"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/suivi.ts",
+      "n": 3,
+      "nom": "la serie d une epreuve en cours n est plus retenue",
+      "avant": "  return p && p.passage.etape !== 'fini' && p.passage.serie !== null",
+      "apres": "  return p && p.passage.etape === 'fini' && p.passage.serie === ''",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "aucune autre porte ne dit un verdict avant le dernier acte > le controle, les maitrises, les corrections : sa serie n y est qu apres"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/revisions-lecture.ts",
+      "n": 1,
+      "nom": "les revisions citent une reponse de l epreuve en cours",
+      "avant": "  const lignes = toutes.filter((l) => !retenues.series.has(l.seriesId));",
+      "apres": "  const lignes = toutes;",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "aucune autre porte ne dit un verdict avant le dernier acte > les revisions : jamais une reponse de l epreuve en cours, jamais une de ses questions"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/revisions-lecture.ts",
+      "n": 2,
+      "nom": "une revision pose une question du prochain passage",
+      "avant": "    ...retenues.questions,",
+      "apres": "",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "une revision entre deux passages > ne pose jamais une question deja tiree pour le suivant"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/questions.ts",
+      "n": 3,
+      "nom": "la fin du module se ferme a qui avait envoye ses questions avant",
+      "avant": "  return e?.statut === 'en-cours' && e.garde !== null && e.garde.passage.serie !== null;",
+      "apres": "  return e?.statut === 'en-cours';",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "le lendemain, un autre passage > un module fini avant l epreuve : ses objectifs restent acquis tant qu il n y touche pas"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/epreuve/actions.ts",
+      "n": 2,
+      "nom": "l etape se dit faite des le premier acte",
+      "avant": "      const derniere = joue.etape === 'fini' && joue.serie !== null;",
+      "apres": "      const derniere = joue.serie === null;",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "l etape est faite au dernier acte, jamais avant > ses questions scellees n ouvrent rien ; reussie ou non, le dernier acte la dit faite, une fois"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/epreuve/[module]/page.tsx",
+      "n": 1,
+      "nom": "le lendemain, sa fin d hier a disparu",
+      "avant": "    const montre = etat.precedent ?? (garde?.passage.etape === 'fini' ? garde : null);",
+      "apres": "    const montre = garde?.passage.etape === 'fini' ? garde : null;",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "la page, sur la meme base > le lendemain d une epreuve pas encore gagnee : sa fin d hier, « Repasser », et les questions neuves"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/reserve.ts",
+      "n": 1,
+      "nom": "un module sans epreuve lit la reserve",
+      "avant": "  return (await lireEpreuve(module)) ? lireReserve(module) : [];",
+      "apres": "  return lireReserve(module);",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "la reserve reste aux modules qui ont une epreuve, et aux passages suivants > sans epreuve, le controle et la fin du module ne connaissent aucun cas"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/epreuve-en-scene.tsx",
+      "n": 3,
+      "nom": "repasser garde la fin d hier a l ecran",
+      "avant": "                  setFin(null);",
+      "apres": "",
+      "suite": "src/components/pedagogie/epreuve-en-scene.test.tsx",
+      "test": "le lendemain, et les matins sans rien a decider > sa fin d hier d abord, puis « Repasser » : les questions neuves, son matin, et plus rien d hier"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/fin.ts",
+      "n": 1,
+      "nom": "un quatrieme appelant de la reserve, non nomme",
+      "avant": "const REPRISES_MAX = 2;",
+      "apres": "const REPRISES_MAX = 2; // casDeLEpreuve",
+      "suite": "src/lib/pedagogie/banques.test.ts",
+      "test": "la réserve de cas : les révisions, puis les passages suivants d une épreuve > les chemins vers la réserve sont comptés : les révisions, et les trois appelants de l épreuve"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/arche.ts",
+      "n": 1,
+      "nom": "stones wider than their share leave a hole in the ring",
+      "avant": "Math.min(1, i / k)",
+      "apres": "Math.min(1, i / (k + 1))",
+      "suite": "src/components/pedagogie/scene/acteurs/arche.test.ts",
+      "test": "the ring cut in as many stones as the module has objectives > from two to nine, the stones have the same width and fill the ring, none over"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/arche.ts",
+      "n": 2,
+      "nom": "a tenth objective goes past what the shader holds",
+      "avant": "Math.min(MAX_PIERRES, Math.round(n))",
+      "apres": "Math.round(n)",
+      "suite": "src/components/pedagogie/scene/acteurs/arche.test.ts",
+      "test": "the ring cut in as many stones as the module has objectives > more objectives than the shader holds never break the ring"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/arche-en-scene.ts",
+      "n": 1,
+      "nom": "the light of the rail stands under the opposite word",
+      "avant": "e > MI ? 1 + serre((e - MI) / (LOIN - MI), 0, 1) : e / MI;",
+      "apres": "e > MI ? 1 - serre((e - MI) / (LOIN - MI), 0, 1) : 2 - e / MI;",
+      "suite": "src/components/pedagogie/scene/acteurs/arche.test.ts",
+      "test": "what the hand says, and what the rail shows of it > the light of the rail stands under the very word the stone says"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/arche-en-scene.ts",
+      "n": 2,
+      "nom": "a stone half way says he can do it",
+      "avant": "e < MI * 0.55 ?",
+      "apres": "e < MI * 1.55 ?",
+      "suite": "src/components/pedagogie/scene/acteurs/arche.test.ts",
+      "test": "what the hand says, and what the rail shows of it > a stone pushed to its place says « Je sais le faire », half way « Pas encore », left out « Je ne sais pas »"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 1,
+      "nom": "the room opens over his words of distress",
+      "avant": "      {aide ? null : (",
+      "apres": "      {secours ? null : (",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the room of the end > never opens over a text of distress he had stored: his help and the page, nothing else"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 2,
+      "nom": "after a send that says he is not well, the room goes on celebrating",
+      "avant": "if (aide || !e) fermer();",
+      "apres": "if (!e) fermer();",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the room of the end > a send that says he is not well: the numbers show, nothing is celebrated, and going on closes the room"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 3,
+      "nom": "a crisis reads « Ensemble, elles tiennent »",
+      "avant": "setEtape(issue === 'gardee' ? 'tient' : issue);",
+      "apres": "setEtape(issue === 'deja' ? issue : 'tient');",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the room of the end > a send that says he is not well: the numbers show, nothing is celebrated, and going on closes the room"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 4,
+      "nom": "a reload throws him back to the start",
+      "avant": "    garderBrouillon(cle, e);",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the room of the end > a reload brings him back to the screen where he was"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 5,
+      "nom": "his « alors » is said twice",
+      "avant": "|alors)\\s+/iu",
+      "apres": "|donc)\\s+/iu",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "his words, cleaned of what the sentence already says > alors je laisse..."
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/auto-evaluation.tsx",
+      "n": 1,
+      "nom": "Enter leaves an objective he has not placed",
+      "avant": "if (choix[o.id]) avancer(i);",
+      "apres": "avancer(i);",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "his self-assessment in the room > one objective a screen ; Enter goes on and sends nothing ; all placed, the one send carries them all"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/auto-evaluation.tsx",
+      "n": 2,
+      "nom": "left in the middle, he starts again from the first objective",
+      "avant": "setRang(manque < 0 ? objectifs.length : manque);",
+      "apres": "setRang(0);",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "his self-assessment in the room > left in the middle, his choices wait: he comes back to the first one still to place"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/auto-evaluation.tsx",
+      "n": 3,
+      "nom": "what he chose before the page came alive is cleared",
+      "avant": "if (dites.length > 0) setChoix",
+      "apres": "if (dites.length > 99) setChoix",
+      "suite": "src/components/pedagogie/formulaires-avant-hydratation.test.tsx",
+      "test": "une fois hydrate, le formulaire sert de nouveau > un choix coche avant l hydratation reste coche une fois hydrate"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/auto-evaluation.tsx",
+      "n": 4,
+      "nom": "two full buttons on the page of the module",
+      "avant": "rangerPlein && (ouverte || !vivante || !enSalle)",
+      "apres": "rangerPlein",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "un ecran garde son issue apres son propre envoi, malgre la revalidation > a chaque etat de l entree du module, un seul bouton plein pour tout l ecran, celui de la regle 1"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/fin-en-arche.ts",
+      "n": 1,
+      "nom": "the arch opens only where he said too much, never where he said too little",
+      "avant": "Math.abs(DIT[e] - PROUVE[v.etat])",
+      "apres": "DIT[e] - PROUVE[v.etat]",
+      "suite": "src/lib/pedagogie/maitrises-scene.test.ts",
+      "test": "the arch of the check > opens on the objective where he and his answers are the furthest apart, whichever way"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/maitrises-scene.ts",
+      "n": 1,
+      "nom": "his road follows the order of the rows",
+      "avant": "[...connus].sort((a, b) => a.ms - b.ms)",
+      "apres": "connus",
+      "suite": "src/lib/pedagogie/maitrises-scene.test.ts",
+      "test": "the road of his gains, from their own dates > one stop a day, in the order of time whatever the order of the rows, with the level of that day"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/maitrises-scene.ts",
+      "n": 2,
+      "nom": "a gain dated tomorrow leaves the line",
+      "avant": "Math.max(0, Math.min(1, (ms - debut) / (fin - debut)))",
+      "apres": "(ms - debut) / (fin - debut)",
+      "suite": "src/lib/pedagogie/maitrises-scene.test.ts",
+      "test": "the road of his gains, from their own dates > a gain dated after now never leaves the line, and a key this version does not know draws nothing"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/maitrises-scene.ts",
+      "n": 3,
+      "nom": "he is asked to acquire what only his captures can win",
+      "avant": "attendSesCaptures(id) && !le.has(clePalier(id, 1));",
+      "apres": "attendSesCaptures(id) && le.has(clePalier(id, 1));",
+      "suite": "src/lib/pedagogie/maitrises-scene.test.ts",
+      "test": "the road of his gains, from their own dates > a family only his captures can win is never one he still has to acquire"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/fils.ts",
+      "n": 1,
+      "nom": "a tier waits longer than its own time before it holds",
+      "avant": "quand + 0.06",
+      "apres": "quand + 0.6",
+      "suite": "src/components/pedagogie/maitrises-en-scene.test.tsx",
+      "test": "Tes maîtrises, in scene > a thread holds from the day of its tier, never before, and always today"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/maitrises-en-scene.tsx",
+      "n": 1,
+      "nom": "Escape leaves the family under an open sheet",
+      "avant": "      else if (retour) setIci({ quoi: 'niveau' });",
+      "apres": "      if (retour) setIci({ quoi: 'niveau' });",
+      "suite": "src/components/pedagogie/maitrises-en-scene.test.tsx",
+      "test": "Tes maîtrises, in scene > a family, its tiers one touch each, its objectives in a sheet that Escape closes before the view"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 6,
+      "nom": "the field never receives the sentence he built",
+      "avant": "    garderBrouillon(cleDuChamp, phraseEntiere(vu, alors));",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the room of the end > his sentence: what he sees, then what he does ; the field holds it whole, and it leaves as he reads it"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation-fin.css",
+      "n": 1,
+      "nom": "a :has() inside a :has(): the browser drops the rule in silence",
+      "avant": "[data-formation] .fx-fin-salle[data-prise] .fx-porte-option:has(input:focus-visible) {",
+      "apres": "[data-formation] .fx-fin-salle[data-prise] .fx-porte-option:has(.x:has(.y), input:focus-visible) {",
+      "suite": "src/app/(pedagogie)/formation-fin.test.ts",
+      "test": "the sheets of the end and of the masteries > no :has() inside a :has(): « Changer » stood on the button that sends, its rule dropped without a word"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation-fin.css",
+      "n": 2,
+      "nom": "a field under 16 px: the phone zooms",
+      "avant": "  font-size: max(16px, calc(17 * var(--fx-scene-l)));",
+      "apres": "  font-size: calc(17 * var(--fx-scene-l));",
+      "suite": "src/app/(pedagogie)/formation-fin.test.ts",
+      "test": "the sheets of the end and of the masteries > his fields never go under 16 px: below, a phone zooms on them and the arch is lost"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 7,
+      "nom": "back on the page by a link, the room opens over him",
+      "avant": "  useEffect(() => () => garderBrouillon(cle, ''), [cle]);",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the room of the end > he leaves by a link and comes back: the room does not open by itself"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 8,
+      "nom": "his stored sentence reads as a crisis: the room closes on its own over the numbers",
+      "avant": "  const ouverte = vivante && !criseAvantLui && !aideGardee && ecran !== null;",
+      "apres": "  const ouverte = vivante && !crise && !aideGardee && ecran !== null;",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > his stored sentence comes back read as a crisis before its answer: the room stays on the numbers, and going on leads to them"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 9,
+      "nom": "the room opens over the help the tab kept",
+      "avant": "  const aideGardee = useAideGardee();",
+      "apres": "  const aideGardee = useAideGardee() && false;",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > the help kept by the tab is on the page: a screen still kept opens no room over it"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 10,
+      "nom": "after his words of distress the tab still keeps his screen",
+      "avant": "suivant, secours: secourir }}>",
+      "apres": "suivant, secours: () => setSecours(true) }}>",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > his letter says he is not well, then the page is loaded again: the help stands, the room stays closed"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 11,
+      "nom": "gone on while his letter was leaving, the numbers stay behind him",
+      "avant": "    if (dedans.current) setDit(e);",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > gone on while his letter leaves, it comes back read as a crisis: the screen of the numbers comes back"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 12,
+      "nom": "the room closes and leaves him far from the numbers",
+      "avant": "      if (!la) return bouton.current?.focus();",
+      "apres": "      if (la !== null) return bouton.current?.focus();",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > his stored sentence comes back read as a crisis before its answer: the room stays on the numbers, and going on leads to them"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 13,
+      "nom": "the numbers drawn after the answer: in the room, the keyboard stays nowhere",
+      "avant": "    veille.observe(p, { childList: true, subtree: true });",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > his stored sentence comes back read as a crisis before its answer: the room stays on the numbers, and going on leads to them"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 14,
+      "nom": "a text of distress stored elsewhere, and the feast goes on",
+      "avant": "  const aide = crise || criseAvantLui || secours || aideGardee;",
+      "apres": "  const aide = criseAvantLui || secours || aideGardee;",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > a text of distress stored elsewhere comes while he reads: he goes on to the numbers, never to the feast"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 15,
+      "nom": "a beginning wipes the letter he wrote",
+      "avant": "      issue || vole || deLui ? null : (",
+      "apres": "      issue || vole ? null : (",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > a letter begun with his own words: no beginning can take their place, emptied they come back"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 16,
+      "nom": "a beginning takes the place of the letter while it leaves",
+      "avant": "      issue || vole || deLui ? null : (",
+      "apres": "      issue || deLui ? null : (",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > while it leaves, neither his letter nor his sentence can be changed for another"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 17,
+      "nom": "« Changer » still answers while his sentence leaves",
+      "avant": "          ferme: vole,",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > while it leaves, neither his letter nor his sentence can be changed for another"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 18,
+      "nom": "the two halves he typed die with a reload",
+      "avant": "    garderBrouillon(cle, t);",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > the two halves he types live in the tab at every key, and leave it with his sentence"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 19,
+      "nom": "his halves stay in the tab after his sentence left",
+      "avant": "    for (const m of MOITIES) garderBrouillon(cleDe(m), '');",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > the two halves he types live in the tab at every key, and leave it with his sentence"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 20,
+      "nom": "his own letter, loaded again, is taken for an empty field",
+      "avant": "  return [dite ?? garde, dire];",
+      "apres": "  return [dite ?? '', dire];",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > his own letter, the page loaded again: his text is there, and no beginning over it"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 21,
+      "nom": "a letter that was not kept is said kept",
+      "avant": "        {issue === 'gardee' ? (",
+      "apres": "        {issue ? (",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "two tabs > his letter too, and nothing says the new one is kept"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-du-module.tsx",
+      "n": 12,
+      "nom": "already stored by another tab, his sentence has no way on",
+      "avant": "        else if (r.error === 'already_answered') salle.gardee('deja');",
+      "apres": "",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "two tabs > his sentence was already stored: it is said, nothing holds for the new one, and he goes on"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/auto-evaluation.tsx",
+      "n": 5,
+      "nom": "the room of his self-assessment opens over the help the tab kept",
+      "avant": "  const enSalle = !useAideGardee();",
+      "apres": "  const enSalle = !useAideGardee() || true;",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "the numbers stay with him > nor over the self-assessment: the help on the page, its objectives are asked on the page"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 22,
+      "nom": "an offered second half wipes the one he wrote",
+      "avant": "            {suites.length > 0 && !deLui ? (",
+      "apres": "            {suites.length > 0 ? (",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > the second half in his own words: nothing offered takes its place, and a word changed in the first one keeps it"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/fin-en-scene.tsx",
+      "n": 23,
+      "nom": "a word changed in the first half empties the second",
+      "avant": "    if (propre(t) !== propre(vu) && !deLui) setAlors('');",
+      "apres": "    if (propre(t) !== propre(vu)) setAlors('');",
+      "suite": "src/components/pedagogie/fin-en-scene.test.tsx",
+      "test": "what he wrote is never taken from him > the second half in his own words: nothing offered takes its place, and a word changed in the first one keeps it"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/fin/[module]/page.tsx",
+      "n": 2,
+      "nom": "la fin du module ne renvoie plus a son epreuve",
+      "avant": "  if (await attendSonEpreuve(userId, id)) redirect(adresseEpreuve(id));",
+      "apres": "  if ((await attendSonEpreuve(userId, id)) && id === 'prop-firms') redirect(adresseEpreuve(id));",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "d un bout a l autre, ses etapes lues dans son vrai journal > les cartes, son auto-evaluation, l epreuve, la fin du module, les maitrises : une porte a la fois"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/fin/[module]/page.tsx",
+      "n": 3,
+      "nom": "l etat de son epreuve illisible ouvre ses corrections",
+      "avant": "    return await epreuveAttend(userId, module);",
+      "apres": "    return await epreuveAttend(userId, module).catch(() => false);",
+      "suite": "src/app/(pedagogie)/formation/fin/[module]/page.test.tsx",
+      "test": "la fin du module, sa route, donnees fictives > l etat de son epreuve illisible : la page tombe, jamais ses corrections par defaut"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/questions.ts",
+      "n": 4,
+      "nom": "le lendemain, sa fin de module se referme",
+      "avant": "  if (e?.statut === 'questions') return e.n === 0;",
+      "apres": "  if (e?.statut === 'questions') return true;",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "d un bout a l autre, ses etapes lues dans son vrai journal > pas encore gagnee : sa fin s ouvre le jour meme ; le lendemain il repasse, et son badge arrive"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/fils.ts",
+      "n": 2,
+      "nom": "the large medal comes down on the small one under it",
+      "avant": "    const R = Math.min(l * 0.36, h * 0.335, (h * 0.98 - 2 * r - pied - 14) / 2);",
+      "apres": "    const R = Math.min(l * 0.36, h * 0.335);",
+      "suite": "src/components/pedagogie/maitrises-en-scene.test.tsx",
+      "test": "Tes maîtrises, in scene > whichever he looks at, no medal stands on another, from a small phone to a wide desk"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/acteurs/fils.ts",
+      "n": 3,
+      "nom": "the row under it holds two medals, the third stands on the second",
+      "avant": "  const rang = (b > f ? b - 1 : b) - (n - 2) / 2;",
+      "apres": "  const rang = (b > f ? b - 1 : b) > 0 ? n / 4 : -n / 4;",
+      "suite": "src/components/pedagogie/maitrises-en-scene.test.tsx",
+      "test": "Tes maîtrises, in scene > whichever he looks at, no medal stands on another, from a small phone to a wide desk"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/controle-lecture.ts",
+      "n": 1,
+      "nom": "la fin du module ne dit plus ce que l epreuve vient de gagner",
+      "avant": "  if (!epreuve?.finie) return serie;",
+      "apres": "  if (!epreuve?.finie || !epreuve.finie.sansQuestions) return serie;",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "d un bout a l autre, ses etapes lues dans son vrai journal > les cartes, son auto-evaluation, l epreuve, la fin du module, les maitrises : une porte a la fois"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ligne-du-parcours.ts",
+      "n": 10,
+      "nom": "une carte fermee se laisse ouvrir depuis la ligne",
+      "avant": "lien: faite ? {",
+      "apres": "lien: i !== rang ? {",
+      "suite": "src/lib/pedagogie/ligne-du-parcours.test.ts",
+      "test": "les arrets de la ligne > au cours ecrit : ses cartes entre les etapes, la sienne seule ouverte, les faites seules a relire"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/affiche-video.tsx",
+      "n": 26,
+      "nom": "la minute de la video reste dite une fois la video vue",
+      "avant": "const rang = videoVue ? -1 : videos.findIndex",
+      "apres": "const rang = videos.findIndex",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "ecran du module en cours (visuel p8) > la minute ou il a laisse la video : dans les mots du module, jamais une fois la video vue"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ligne-du-parcours.ts",
+      "n": 11,
+      "nom": "un nom de fichier se montre a la place d un titre absent",
+      "avant": "titreDeCarte(c) ?? e.libelle",
+      "apres": "titreDeCarte(c) ?? c",
+      "suite": "src/lib/pedagogie/ligne-du-parcours.test.ts",
+      "test": "les arrets de la ligne > un titre absent de la liste ne montre jamais un nom de fichier"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ligne-du-parcours.ts",
+      "n": 12,
+      "nom": "aucune etape ouverte : la ligne le pose sur la derniere",
+      "avant": "return ferme >= 0 ? ferme : arrets.length - 1;",
+      "apres": "return arrets.length - 1;",
+      "suite": "src/lib/pedagogie/ligne-du-parcours.test.ts",
+      "test": "les arrets de la ligne > le sien : l etape ouverte ; aucune ouverte, la premiere fermee"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/ligne-du-parcours.ts",
+      "n": 13,
+      "nom": "sur un grand ecran les noms des etapes se touchent",
+      "avant": "large ? finCartes + 0.13 : 0.79",
+      "apres": "large ? 0.79 : 0.79",
+      "suite": "src/lib/pedagogie/ligne-du-parcours.test.ts",
+      "test": "leurs places sur la ligne > sur un grand ecran, les etapes qui suivent les cartes gardent la place de leur nom (140 px a 1 184 de large)"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/lieu-de-la-ligne.ts",
+      "n": 15,
+      "nom": "la ligne dessine sans fin",
+      "avant": "if (!horloge.repos() || eveille()) lance();",
+      "apres": "if (!mort) lance();",
+      "suite": "src/components/pedagogie/scene/lieu-de-la-ligne.test.ts",
+      "test": "la vie de la ligne > elle vit quatre secondes apres un geste, puis plus une image n est demandee"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/lieu-de-la-ligne.ts",
+      "n": 16,
+      "nom": "deux dessins vivent a la fois sous une salle ouverte",
+      "avant": "if (couverte()) {",
+      "apres": "if (mort) {",
+      "suite": "src/components/pedagogie/scene/lieu-de-la-ligne.test.ts",
+      "test": "la vie de la ligne > une salle ouverte par-dessus : la ligne finit sans etre vue, un seul dessin vit a la fois"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/lieu-de-la-ligne.ts",
+      "n": 17,
+      "nom": "la foule est redessinee a chaque image, meme immobile",
+      "avant": "    if (cle !== peinte) {",
+      "apres": "    if (cle !== null) {",
+      "suite": "src/components/pedagogie/scene/lieu-de-la-ligne.test.ts",
+      "test": "la vie de la ligne > la foule des lignes n est redessinee que si la ligne respire : sous mouvement reduit, le doigt ne bouge que son anneau"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/lieu-de-la-ligne.ts",
+      "n": 18,
+      "nom": "une seule image lente freine le dessin",
+      "avant": "const milieu = [...notes].sort((a, b) => a - b)[FENETRE >> 1] ?? 0;",
+      "apres": "const milieu = Math.max(...notes);",
+      "suite": "src/components/pedagogie/scene/lieu-de-la-ligne.test.ts",
+      "test": "le frein d un appareil lent > une seule image lente (un onglet qui revient) ne freine rien"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/lieu-de-la-ligne.ts",
+      "n": 19,
+      "nom": "le reveil de la page freine un bon appareil",
+      "avant": "maintenant - nee > REVEIL_MS && frein.note(cout)",
+      "apres": "frein.note(cout)",
+      "suite": "src/components/pedagogie/scene/lieu-de-la-ligne.test.ts",
+      "test": "le frein d un appareil lent > la page qui se reveille n est pas jugee : une demi-seconde lourde au depart garde toute la lumiere"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ligne-en-scene.tsx",
+      "n": 11,
+      "nom": "une page rendue sous une adresse ne dit plus quelle vue est ouverte",
+      "avant": "data-ouverte={ouverte ?? undefined}",
+      "apres": "data-ouverte={undefined}",
+      "suite": "src/components/pedagogie/ligne-en-scene.test.tsx",
+      "test": "les vues, par leur adresse > l adresse change la vue, le focus suit ; le retour rend la main au titre"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/lieu-de-la-ligne.ts",
+      "n": 20,
+      "nom": "la page quittee garde la memoire de ses toiles",
+      "avant": "        c.width = c.height = 0;",
+      "apres": "        c.width = Math.max(1, c.width);",
+      "suite": "src/components/pedagogie/scene/lieu-de-la-ligne.test.ts",
+      "test": "ou elle va > quittee, elle rend la memoire de ses toiles et ne redemande rien"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/lieu-de-la-ligne.ts",
+      "n": 21,
+      "nom": "la ligne renait a chaque page",
+      "avant": "const recu = legs && !calme()",
+      "apres": "const recu = legs && calme()",
+      "suite": "src/components/pedagogie/scene/lieu-de-la-ligne.test.ts",
+      "test": "ou elle va > d une page a l autre, la ligne repart d ou elle etait ; longtemps apres, elle renait"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ligne-en-scene.tsx",
+      "n": 12,
+      "nom": "une etape faite reste dite fermee apres son envoi",
+      "avant": "choix?.pour === cle ? choix.i : sien",
+      "apres": "choix ? choix.i : sien",
+      "suite": "src/components/pedagogie/ligne-en-scene.test.tsx",
+      "test": "son doigt sur la ligne > le serveur dit d autres arrets : ce qu il tenait est oublie, une etape faite n est plus dite fermee"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ligne-en-scene.tsx",
+      "n": 13,
+      "nom": "le lien d une carte faite disparait quand la souris y va",
+      "avant": "if (!tient.current && !garde.current) choisir(sien);",
+      "apres": "if (!tient.current) choisir(sien);",
+      "suite": "src/components/pedagogie/ligne-en-scene.test.tsx",
+      "test": "son doigt sur la ligne > la souris qui passe montre, puis rend sa place ; celle qui presse garde, et le lien reste a portee"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ligne-en-scene.tsx",
+      "n": 14,
+      "nom": "un doigt qui fait defiler la page choisit un arret",
+      "avant": "e.pointerType === 'mouse' && !garde.current",
+      "apres": "!garde.current",
+      "suite": "src/components/pedagogie/ligne-en-scene.test.tsx",
+      "test": "son doigt sur la ligne > un doigt qui effleure sans presser ne choisit rien"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ligne-en-scene.tsx",
+      "n": 15,
+      "nom": "une vue s ouvre sans que le focus la suive",
+      "avant": "but.focus({ preventScroll: true });",
+      "apres": "void but;",
+      "suite": "src/components/pedagogie/ligne-en-scene.test.tsx",
+      "test": "les vues, par leur adresse > l adresse change la vue, le focus suit ; le retour rend la main au titre"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/parcours-vue.tsx",
+      "n": 1,
+      "nom": "un module ferme ne dit plus ce qui l ouvre",
+      "avant": "{s.etat === 'plus-tard' ? <p>{FERME}</p> : null}",
+      "apres": "{null}",
+      "suite": "src/components/pedagogie/parcours-vue.test.tsx",
+      "test": "« Ton parcours » le long de la ligne > le sien est ouvert et dit ou il en est ; un ferme dit pourquoi ; un a venir le dit une seule fois"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/page.tsx",
+      "n": 8,
+      "nom": "la phrase du risque quitte le parcours",
+      "avant": "          <RisqueEnVue />\n        </div>\n      </div>\n    </section>\n  );\n}\n\n/** « Aller plus loin » of the path",
+      "apres": "        </div>\n      </div>\n    </section>\n  );\n}\n\n/** « Aller plus loin » of the path",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "Tes choix, A revoir et le suivi, donnees fictives > Tes choix dans sa feuille, une fois, a une touche du module en cours et de l ecran tout fait ; le risque dans la sienne"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/page.tsx",
+      "n": 9,
+      "nom": "le dessin du module se lit pendant qu il se juge",
+      "avant": "{seJuge ? null : <SchemaModule",
+      "apres": "{seJuge && !moduleId ? null : <SchemaModule",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "schemas des modules (visuel p8 etape C) > pendant la video, l auto-evaluation, la question libre et le test, le dessin du module quitte l ecran ; aux autres etapes il reste"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/page.tsx",
+      "n": 10,
+      "nom": "deux boutons pleins au retour",
+      "avant": "etape={reprend ? null : geste}",
+      "apres": "etape={geste}",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "le retour apres une absence, reglage eteint puis allume > allume, une question due : sa carte, UNE question, puis « Reprends ici », avant le reste de la page"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/avant-de-commencer/page.tsx",
+      "n": 1,
+      "nom": "il choisit avant d avoir lu qui le lit",
+      "avant": "                <a href=\"#avant-suivi\" className=\"fx-ligne-principal\">",
+      "apres": "                <ChoixDuSuivi choix=\"accepter\" />\n                <a href=\"#avant-suivi\" className=\"fx-ligne-principal\">",
+      "suite": "src/app/(pedagogie)/formation/avant-de-commencer/page.test.tsx",
+      "test": "Avant de commencer : ce que l ecran porte > les deux boutons ne sont que dans la seconde vue : il a croise chaque mot avant de choisir"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ligne-en-scene.tsx",
+      "n": 16,
+      "nom": "un nom pose sur l image de l accord, hors de la version des mots",
+      "avant": "{arrets.length > 0 ? <Noms arrets={arrets} choisi={choisi} /> : null}",
+      "apres": "<Noms arrets={arrets} choisi={choisi} />",
+      "suite": "src/app/(pedagogie)/formation/avant-de-commencer/page.test.tsx",
+      "test": "Avant de commencer : ce que l ecran porte > chaque mot de l ecran, image comprise, est sous la version des mots de l accord et dans l ordre de chaque vue, hors le chemin et le risque"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/ligne-en-scene.tsx",
+      "n": 17,
+      "nom": "la question rendue, son point reste allume sur la ligne",
+      "avant": "const due = rendue ? null : dueServie;",
+      "apres": "const due = dueServie;",
+      "suite": "src/components/pedagogie/retour-absence.test.tsx",
+      "test": "le retour apres une absence > repondue puis fermee : la rangee ne l attend plus, « Revoir » rouvre la correction, son point s eteint sur la ligne"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/revision.tsx",
+      "n": 2,
+      "nom": "la question du retour se mesure feuille fermee",
+      "avant": "const posee = ouverte && etape !== 'pourquoi';",
+      "apres": "const posee = etape !== 'pourquoi';",
+      "suite": "src/components/pedagogie/retour-absence.test.tsx",
+      "test": "le retour apres une absence > feuille fermee : aucune heure signee ni demandee, aucune mesure ; ouverte : les deux commencent, et partent avec la reponse"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/revision.tsx",
+      "n": 3,
+      "nom": "son heure est demandee avant l ouverture",
+      "avant": "if (!posee || demandee.current) return;",
+      "apres": "if (demandee.current) return;",
+      "suite": "src/components/pedagogie/retour-absence.test.tsx",
+      "test": "le retour apres une absence > feuille fermee : aucune heure signee ni demandee, aucune mesure ; ouverte : les deux commencent, et partent avec la reponse"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/revision-en-feuille.tsx",
+      "n": 1,
+      "nom": "la rangee attend encore une question rendue",
+      "avant": "{COPY[rendue ? 'revoir.rendue' : 'revoir.attend']}",
+      "apres": "{COPY['revoir.attend']}",
+      "suite": "src/components/pedagogie/retour-absence.test.tsx",
+      "test": "le retour apres une absence > repondue puis fermee : la rangee ne l attend plus, « Revoir » rouvre la correction, son point s eteint sur la ligne"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/parcours-vue.tsx",
+      "n": 2,
+      "nom": "un lien de la feuille mene a la page sous elle et parait mort",
+      "avant": "{e.href && !e.href.startsWith('#') ? (",
+      "apres": "{e.href ? (",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "ecrans des etapes 3 et 4, donnees fictives > aucun controle mort, feuille ouverte : a chaque etape de chaque module, aucun lien d une feuille ne vise la page sous elle"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 6,
+      "nom": "« Pas encore trade » ne se montre plus a cote de « J ai repondu »",
+      "avant": "          {acote}",
+      "apres": "          {null}",
+      "suite": "src/components/pedagogie/retour-de-seance.test.tsx",
+      "test": "le retour sur sa phrase, premier ecran du module 2 > ses deux reponses sont dans la meme rangee, sous le champ : « J ai repondu », puis « Pas encore trade »"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/jeton-question.ts",
+      "n": 1,
+      "nom": "l heure de la question du retour porte le nom de la porte de la video",
+      "avant": "return jetonDe('revision', input);",
+      "apres": "return jetonDe('visionnage', input);",
+      "suite": "src/app/(pedagogie)/formation/jeton-question.test.ts",
+      "test": "jeton de la question apres la video, signe a son affichage > la question de son retour, ouverte par « Revoir » : son heure est celle de l ouverture, et ne date qu une revision"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/epreuve.ts",
+      "n": 1,
+      "nom": "un nom sur deux lignes colle au suivant",
+      "avant": "      const voulu = Math.max(LIGNE_DE_NOM * e, (haut.h + bas.h) / 2 + AIR_DES_NOMS * e);",
+      "apres": "      const voulu = LIGNE_DE_NOM * e;",
+      "suite": "src/components/pedagogie/epreuve-en-scene.test.tsx",
+      "test": "les noms poses sur l image > trop proches, ils s ecartent de leur vraie hauteur, un nom sur deux lignes compris ; loin, ils ne bougent pas"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/questions.ts",
+      "n": 5,
+      "nom": "l accueil rappelle l epreuve le jour meme",
+      "avant": "} else if (joursEntre(p.le, maintenant) >= 1 && !(await badgeGagne(userId, m, p)))",
+      "apres": "} else if (joursEntre(p.le, maintenant) >= 0 && !(await badgeGagne(userId, m, p)))",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "ce que l accueil rappelle > rien avant, ni pendant le premier passage, ni le jour meme ; le lendemain, elle l attend ; commencee, elle le garde"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/questions.ts",
+      "n": 6,
+      "nom": "l accueil rappelle une epreuve gagnee",
+      "avant": "} else if (joursEntre(p.le, maintenant) >= 1 && !(await badgeGagne(userId, m, p)))",
+      "apres": "} else if (joursEntre(p.le, maintenant) >= 1)",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "ce que l accueil rappelle > rien avant, ni pendant le premier passage, ni le jour meme ; le lendemain, elle l attend ; commencee, elle le garde"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/epreuve/questions.ts",
+      "n": 7,
+      "nom": "le premier passage est rappele en plus de son etape",
+      "avant": "      if (p.n > 0) return { module: m, commencee: true };",
+      "apres": "      return { module: m, commencee: true };",
+      "suite": "src/lib/pedagogie/epreuve/attaques.test.ts",
+      "test": "ce que l accueil rappelle > rien avant, ni pendant le premier passage, ni le jour meme ; le lendemain, elle l attend ; commencee, elle le garde"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/page.tsx",
+      "n": 12,
+      "nom": "entre deux modules, plus aucune revision",
+      "avant": "                  {aRevoir ? <BlocARevoir userId={userId} /> : null}",
+      "apres": "",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "Tes choix, A revoir et le suivi, donnees fictives > A revoir sous le module en cours et une fois tout fait, jamais a l entree ; un seul calcul des revisions, celui du bloc"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/page.tsx",
+      "n": 13,
+      "nom": "le rappel se glisse a cote de sa ligne due",
+      "avant": "  const rappel = seance ? null : <RappelDeLEpreuve attend={epreuve} />;",
+      "apres": "  const rappel = <RappelDeLEpreuve attend={epreuve} />;",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "l epreuve qui revient le lendemain > sa ligne sur sa phrase est due : elle est seule, ni epreuve ni revision a cote, dans les deux ecrans"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/bloc-a-revoir.tsx",
+      "n": 1,
+      "nom": "l epreuve cachee quand aucune revision n est due",
+      "avant": "  if (!due) return sinon;",
+      "apres": "  if (!due) return null;",
+      "suite": "src/components/pedagogie/bloc-a-revoir.test.tsx",
+      "test": "BlocARevoir : le bloc calme « A revoir » > ce qui prend sa ligne sans question due, ou quand la lecture echoue ; jamais les deux"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/scene.ts",
+      "n": 1,
+      "nom": "une carte commencee ailleurs saute un moment a lire",
+      "avant": "const n = Math.min(dernier + 1, jusque);",
+      "apres": "const n = jusque;",
+      "suite": "src/lib/pedagogie/scene-par-la-main.test.ts",
+      "test": "une carte commencee sur un autre appareil > un moment qui se lit n est jamais saute"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/scene.ts",
+      "n": 2,
+      "nom": "un nombre deja compare se redemande",
+      "avant": "[VU(v.id), 1]",
+      "apres": "[VU(v.id), 0]",
+      "suite": "src/lib/pedagogie/scene-par-la-main.test.ts",
+      "test": "une carte commencee sur un autre appareil > un nombre deja compare le reste"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/scene.ts",
+      "n": 3,
+      "nom": "deja faite, elle se rouvre au milieu",
+      "avant": "  if (franchie) return { n: 0, reponses: lues };",
+      "apres": "",
+      "suite": "src/lib/pedagogie/scene-par-la-main.test.ts",
+      "test": "une carte commencee sur un autre appareil > deja faite : sa premiere image, ses reponses dessus"
+    },
+    {
+      "cible": "apps/web/src/lib/pedagogie/scene.ts",
+      "n": 4,
+      "nom": "la fiche ou il arrive s ouvre vide",
+      "avant": "reponses: enArrivant(vueDe(la, k), r, ailleurs) };",
+      "apres": "reponses: r };",
+      "suite": "src/lib/pedagogie/scene-par-la-main.test.ts",
+      "test": "une carte commencee sur un autre appareil > une fiche s ouvre avec ce qu il a deja dit"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/scene-lecon.tsx",
+      "n": 1,
+      "nom": "la page relue le deplace",
+      "avant": "const [ailleursIci] = useState(() =>",
+      "apres": "const ailleursIci = ((f: () => EtatDeScene) => f())(() =>",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "une carte commencee ailleurs > tout est donne, le serveur n a rien conclu : la fin le redemande une fois, et la page relue ne le deplace pas"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/scene-lecon.tsx",
+      "n": 2,
+      "nom": "la place de l onglet perd contre celle du serveur",
+      "avant": "garde === null ? ailleursIci",
+      "apres": "garde === null || gestes ? ailleursIci",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "une carte commencee ailleurs > dans le meme onglet, la place de l onglet gagne"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/scene-lecon.tsx",
+      "n": 3,
+      "nom": "sa phrase est reclamee sans le reseau",
+      "avant": "{la && bout && franchie && enAttente &&",
+      "apres": "{la && bout && enAttente &&",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "sa phrase n est pas partie > la carte finie le dit, un toucher la rend dans son champ ; changee, elle part une fois, et plus rien ne la rappelle"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/brouillon-onglet.ts",
+      "n": 1,
+      "nom": "le rappel survit a l envoi",
+      "avant": "      oublierLAttente(cle);",
+      "apres": "",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "sa phrase n est pas partie > la carte finie le dit, un toucher la rend dans son champ ; changee, elle part une fois, et plus rien ne la rappelle"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/brouillon-onglet.ts",
+      "n": 2,
+      "nom": "une adresse fabriquee devient un lien",
+      "avant": "if (RE_CARTE.test(adresse)) return adresse;",
+      "apres": "return adresse;",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "sa phrase n est pas partie > effacee par lui, elle n attend plus ; une adresse fabriquee n est jamais un lien"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/brouillon-onglet.ts",
+      "n": 3,
+      "nom": "la phrase d un autre membre est annoncee",
+      "avant": "!cle.startsWith(`fx-carte-brouillon:${nom}:`)",
+      "apres": "!cle.startsWith('fx-carte-brouillon:')",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "sa phrase n est pas partie > sur une autre page, un lien ramene a la carte ; un autre membre du meme onglet ne voit rien"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 7,
+      "nom": "gardee par un autre appareil, elle reste reclamee",
+      "avant": "if (!reprendre) oublierLAttente(cle);",
+      "apres": "if (false as boolean) oublierLAttente(cle);",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "sa phrase n est pas partie > gardee depuis un autre appareil : plus rien ne la reclame"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/carte/bloc-question-libre.tsx",
+      "n": 8,
+      "nom": "un refus qui ne changera pas le rappelle",
+      "avant": "if (ajout && !(err instanceof ReponseNonEnregistree && REFUS_FERMES.has(err.raison)))",
+      "apres": "if (ajout)",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "sa phrase n est pas partie > un refus qui ne changera pas"
+    },
+    {
+      "cible": "apps/web/src/app/(pedagogie)/formation/page.tsx",
+      "n": 11,
+      "nom": "l accueil ne dit plus que sa phrase attend",
+      "avant": "        <PhraseEnAttente />",
+      "apres": "",
+      "suite": "src/app/(pedagogie)/formation/page.test.tsx",
+      "test": "sa phrase restee dans l onglet > l accueil la dit, au-dessus de son geste, et ramene a la carte"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/revision.tsx",
+      "n": 4,
+      "nom": "sur la page des revisions, son heure est demandee avant la touche",
+      "avant": "if (!posee || demandee.current) return;",
+      "apres": "if (!ouverte || demandee.current) return;",
+      "suite": "src/components/pedagogie/revision.test.tsx",
+      "test": "Revision : une question a la fois, comme la porte de la video > tant qu il lit pourquoi elle revient, ni heure ni mesure ; sa touche la montre, les deux commencent, et partent avec sa reponse"
+    },
+    {
+      "cible": "apps/web/src/components/pedagogie/scene/scene-lecon.tsx",
+      "n": 4,
+      "nom": "une carte relue plus courte casse l ecran",
+      "avant": "const n = Math.min(voulu, dernier);",
+      "apres": "const n = voulu;",
+      "suite": "src/components/pedagogie/scene/scene-par-la-main.test.tsx",
+      "test": "la carte reecrite pendant qu il la lit > relue plus courte, elle le garde sur son dernier moment"
     }
   ]
 }

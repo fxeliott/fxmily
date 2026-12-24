@@ -23,7 +23,10 @@
 #      trusted any more: it proves the transport, never the origin;
 #   4. the verdict's COURS_COMMIT is the course commit the SQL writes as
 #      `kb_version` (chargeur.mjs `passe()`: the two INSERT ... SELECT lines,
-#      `'<commit>', now() FROM lot_c` and `... FROM lot_n`);
+#      `'<commit>', now() FROM lot_c` and `... FROM lot_n`). That commit is the
+#      parentless copy of the course the real browser played: it is not in the
+#      course repository. The journal of the pass names the commit of the
+#      repository it copied (`cours_commit=`, exactly one line);
 #   5. the file is one transaction: first line `BEGIN;`, last line `COMMIT;`,
 #      each exactly once (a file of the `--annule` / `--comparer` modes ends in
 #      ROLLBACK and is refused);
@@ -34,6 +37,21 @@
 #      family|content_key|hash, retired_at IS NULL, sorted in the C collation so
 #      two bases with different collations compare). The same query run on the
 #      shadow base must give the same EMPREINTE_CONTENU.
+#
+# Every load leaves one line in the journal of the loads (FXMILY_CHARGEMENTS),
+# as soon as psql has succeeded: UTC hour, commit of the course repository
+# (`cours_commit` of the journal of the pass), scope (`tous` or the module),
+# sha256 of the SQL file, container/base, `kb_version` (what the rows of the base
+# carry), separated by tabs. A card or a
+# question replaced by a load has its former text nowhere else than in the course
+# repository at the commit of the load that carried it: this journal says which
+# one served when, and `chargeur.mjs --chargements <copy>` reads it to refuse a
+# retired question name that comes back for another question. Append only, never
+# rewritten ; a journal that cannot be written refuses the load before anything is
+# played. In production it never starts by itself: the first load
+# predates it, so an absent or empty journal is one whose loads are lost, and it
+# refuses too. A load on any other base (a rehearsal) writes beside it,
+# `chargements-cours.essai.tsv`, never in the journal of what members were served.
 #
 # Limit, said once: a forger who also writes a journal with the right
 # SQL_SHA256 passes; what stops him is that the journal is taken from the
@@ -62,11 +80,19 @@
 #   FXMILY_PG_CT    postgres container (default fxmily-postgres)
 #   FXMILY_PG_USER  database user      (default fxmily)
 #   FXMILY_PG_DB    database           (default fxmily)
+#   FXMILY_CHARGEMENTS  journal of the loads
+#                   (default ${FXMILY_DIR:-/opt/fxmily}/chargements-cours.tsv,
+#                   chargements-cours.essai.tsv on another base)
 set -euo pipefail
 
 readonly PG_CT="${FXMILY_PG_CT:-fxmily-postgres}"
 readonly PG_USER="${FXMILY_PG_USER:-fxmily}"
 readonly PG_DB="${FXMILY_PG_DB:-fxmily}"
+readonly BASE="$PG_CT/$PG_DB"
+readonly PRODUCTION="fxmily-postgres/fxmily" # chargeur.mjs reads the same (BASE_PRODUCTION)
+essai=""
+[[ "$BASE" == "$PRODUCTION" ]] || essai=".essai"
+readonly CHARGEMENTS="${FXMILY_CHARGEMENTS:-${FXMILY_DIR:-/opt/fxmily}/chargements-cours${essai}.tsv}"
 readonly EMPREINTE_SQL='SELECT family, content_key, hash FROM formation_contenus WHERE retired_at IS NULL ORDER BY family COLLATE "C", content_key COLLATE "C"'
 
 refuse() {
@@ -157,6 +183,10 @@ sqls="$(grep -E '^SQL_SHA256=' -- "$JCOPIE" || true)"
 [[ "$sqls" =~ ^SQL_SHA256=([0-9a-f]{64})$ ]] || refuse "journal : SQL_SHA256=<64 hexa> attendu"
 joue="${BASH_REMATCH[1]}"
 [[ "$lue" == "$joue" ]] || refuse "empreinte du fichier $lue, le vrai navigateur a joue $joue"
+sources="$(grep -E '^cours_commit=' -- "$JCOPIE" || true)"
+[[ "$sources" =~ ^cours_commit=([0-9a-f]{40})$ ]] ||
+  refuse "journal : une et une seule ligne cours_commit=<40 hexa> attendue (le commit du depot du cours)"
+readonly SOURCE="${BASH_REMATCH[1]}"
 
 # --- 4. the course commit -------------------------------------------------------
 kbs="$(sed -nE "s/^  SELECT gen_random_uuid\(\)::text, .*, hash, '([^']*)', now\(\) FROM lot_[cn]$/\1/p" -- "$COPIE")"
@@ -173,6 +203,12 @@ done <<<"$kbs"
 
 # --- 6. play it -----------------------------------------------------------------
 conteneur_pret
+# The scope as chargeur.mjs `passe()` writes it: one module, or the closed list of families.
+portee="$(sed -nE "s/^WITH a AS \(UPDATE formation_contenus t SET .* AND \(module_id = '([a-z0-9-]+)'\) AND NOT EXISTS .*$/\1/p" -- "$COPIE")"
+[[ "$BASE" != "$PRODUCTION" ]] || [[ -s "$CHARGEMENTS" ]] ||
+  aveugle "journal des chargements absent ou vide : $CHARGEMENTS ; y poser d'abord les chargements deja joues ; rien n'est joue"
+{ : >>"$CHARGEMENTS"; } 2>/dev/null ||
+  aveugle "journal des chargements impossible a ecrire : $CHARGEMENTS (FXMILY_CHARGEMENTS) ; rien n'est joue"
 
 echo "Cours $COURS_COMMIT, fichier $(basename -- "$SQL") ($lue)"
 if ! sortie="$(docker exec -i "$PG_CT" psql -X -q -At -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$PG_DB" <"$COPIE" 2>"$TMPD/err")"; then
@@ -180,6 +216,12 @@ if ! sortie="$(docker exec -i "$PG_CT" psql -X -q -At -v ON_ERROR_STOP=1 -U "$PG
   echo "[ECHEC] psql a echoue : transaction annulee, rien n'est charge" >&2
   exit 3
 fi
+# The transaction is committed: its line first, whatever the checks below say.
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SOURCE" "${portee:-tous}" "$lue" \
+  "$BASE" "$COURS_COMMIT" >>"$CHARGEMENTS" || {
+  echo "[ECHEC] journal des chargements : la ligne de $COURS_COMMIT n'est pas ecrite$DEJA_CHARGE" >&2
+  exit 4
+}
 comptes="$(printf '%s\n' "$sortie" | grep -E '^(ECRIT|ARCHIVE)-(CONTENU|NOTION)=[0-9]+$' || true)"
 if [[ "$(printf '%s\n' "$comptes" | grep -c .)" -ne 4 ]]; then
   echo "[ECHEC] psql n'a pas imprime les quatre comptes du fichier$DEJA_CHARGE" >&2

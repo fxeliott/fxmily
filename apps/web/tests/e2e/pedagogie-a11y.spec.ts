@@ -102,6 +102,8 @@ const DEPS: OuvertureDeps = {
       select: { id: true, role: true, status: true, deletedAt: true },
     }),
   now: () => new Date(),
+  // A base of this pass alone, no member reads its privacy page: the opening is not held here.
+  relectureAnnoncee: () => true,
   log: (line) => console.log(`[a11y] ${line}`),
 };
 
@@ -237,8 +239,9 @@ async function scanner(
   }
 }
 
-/** The step of the cards is done: its link leads to the first card, to read again (L4B). */
+/** The step of the cards is done: its link, in the sheet of the module, leads to the first card, to read again (L4B). */
 async function premiereCarte(page: Page): Promise<string> {
+  await page.locator('[popovertarget="feuille-module"]').first().click();
   const lien = page.locator(`a.fx-etape-lien[href^="/formation/${MODULE}/"]`).first();
   await expect(lien).toBeVisible();
   const carte = (await lien.getAttribute('href')) ?? '';

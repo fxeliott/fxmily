@@ -47,6 +47,17 @@ export const COPY_PRATIQUE = {
   'pratique.suite.titre': 'Le même pari',
   'pratique.suite.consigne': 'Une question pour réfléchir, sans note.',
   'pratique.suite.voir': "Voir ce qu'il a fait",
+  'pratique.liste.titre': 'La pratique',
+  'pratique.liste.intro':
+    'Des moments réels du marché, à lire comme en direct. Du plus simple au plus exigeant.',
+  'pratique.liste.fermee': "La pratique s'ouvre quand tu as fini le module {n}.",
+  'pratique.liste.vide': "Aucun exercice pour l'instant.",
+  'pratique.liste.notions': 'Notions {notions}',
+  'pratique.liste.fait': 'Fait',
+  'pratique.liste.a-faire': 'À faire',
+  'pratique.liste.commencer': 'Commencer',
+  'pratique.fin.suivant': 'Exercice suivant',
+  'pratique.fin.liste': 'Retour à la pratique',
 } as const satisfies Readonly<Record<string, string>>;
 
 export type ClePratique = keyof typeof COPY_PRATIQUE;

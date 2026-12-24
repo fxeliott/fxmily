@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sous-titres.schema.json",
+  "title": "Sous-titres d'une video servie",
+  "$comment": "Fichier sous-titres/<video>.json, cle <video>, ecrit par sous-titres.mjs depuis les paroles minutees, charge par chargeur.mjs, lu par apps/web/src/lib/pedagogie/sous-titres.ts. Ce que les mots-cles de lib/schema.mjs ne savent pas dire (deux lignes de 42 signes, une a sept secondes, aucun chevauchement, aucun passage retire, aucune donnee personnelle, aucune parole de membre : `membres`, exige pour un replay) est juge par lib/sous-titres.mjs, chacun avec son motif.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["videoId", "produitPar", "retires", "lignes"],
+  "properties": {
+    "videoId": { "type": "string", "pattern": "^[0-9]+$" },
+    "produitPar": { "type": "string", "minLength": 1 },
+    "retires": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["debutMs", "finMs"],
+        "properties": {
+          "debutMs": { "type": "integer", "minimum": 0 },
+          "finMs": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "membres": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["debutMs", "finMs", "dit"],
+        "properties": {
+          "debutMs": { "type": "integer", "minimum": 0 },
+          "finMs": { "type": "integer", "minimum": 0 },
+          "dit": { "type": "string", "enum": ["question", "parole", "doute"] }
+        }
+      }
+    },
+    "lignes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["debutMs", "finMs", "texte"],
+        "properties": {
+          "debutMs": { "type": "integer", "minimum": 0 },
+          "finMs": { "type": "integer", "minimum": 0 },
+          "texte": { "type": "string", "minLength": 1, "maxLength": 85 },
+          "membre": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

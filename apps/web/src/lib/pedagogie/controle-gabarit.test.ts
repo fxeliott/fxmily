@@ -20,8 +20,7 @@ import type { LigneRevision } from './revisions';
  * The template of modules 2 to 5: rules R1 and R2 of the check, and the content check on data faithful to the
  * course (each card and its objective, each test question with its id, its notion and its number of options, read on the
  * course branches). The course is not in this repository: its texts are left out, and each card carries one
- * free question (each real card has one outside « avant »). Q1, Q2 and Q4 are the questions the proposal asks for module
- * 5, not written in its bank yet.
+ * free question (each real card has one outside « avant »).
  */
 const M1 = 'independance-education' as const;
 const M2 = 'parametres-tradingview' as const;
@@ -37,8 +36,7 @@ type Donnees = {
 const DONNEES: Readonly<Record<string, Donnees>> = {
   [M1]: {
     cartes: [
-      ['fxmily-passee-a-la-grille', 'juger-un-discours'],
-      ['l-independance', 'rediger-sa-reunion-du-matin'],
+      ['l-independance', 'decider-seul'],
       ['la-regularite-bat-l-intensite', 'juger-sur-le-plan'],
       ['le-copy-trading-les-signaux', 'juger-sur-le-plan'],
       ['le-revenu-passif-existe', 'juger-sur-le-plan'],
@@ -53,7 +51,7 @@ const DONNEES: Readonly<Record<string, Donnees>> = {
       ['ie-test-gagnant-sans-plan-decrit', 'respect-du-plan', 3],
       ['ie-test-question-du-matin', 'reunion-du-matin', 3],
       ['ie-test-signal-copie-classe', 'investissement-confie-au-temps', 3],
-      ['ie-test-discours-parrainage', 'rien-a-vendre', 3],
+      ['ie-test-quatre-semaines-seul', 'test-de-la-disparition', 3],
       ['ie-test-argent-sur-les-marches', 'investissement-confie-au-temps', 3],
       ['ie-test-ennui-stop-eloigne', 'respect-du-plan', 3],
       ['ie-test-trade-ouvert', 'reunion-du-matin', 3],
@@ -180,8 +178,8 @@ const DONNEES: Readonly<Record<string, Donnees>> = {
       ['tout-noter-puis-trier', 'placer-ses-zones'],
     ],
     test: [
-      ['atg-test-rr-jusqu-a-la-sortie', 'zones-d-attention', 3],
-      ['atg-test-partielle-sur-un-retournement', 'placement-du-tp', 3],
+      ['atg-test-risque-et-valeur-du-pip', 'ton-risque-avant-d-entrer', 3],
+      ['atg-test-ce-que-dit-ton-scenario', 'strategie-suite-de-confirmation', 3],
       ['atg-test-stop-et-session-asiatique', 'placement-du-sl', 3],
       ['atg-test-fondamental-se-degrade', 'clotures-partielles', 3],
       ['atg-test-niveaux-contre-ta-vente', 'zones-contre-scenario', 3],
@@ -193,14 +191,11 @@ const DONNEES: Readonly<Record<string, Donnees>> = {
   },
 };
 
-/**
- * Q1, Q2 and Q4 of the proposal (OBJECTIFS-2-5-v2 §3), the minimum the code asks of module 5 ; Q2 on
- * analyse-multi-time-frame, as the course bank (atg-test-daily-puis-h4).
- */
-const PROPOSEES_M5: readonly (readonly [string, string, number])[] = [
-  ['q1-biais-propose', 'biais-directeur', 3],
-  ['q2-zones-propose', 'analyse-multi-time-frame', 3],
-  ['q4-correction-propose', 'se-faire-corriger', 3],
+/** Q1, Q2 and Q4 of OBJECTIFS-2-5-v2 §3, kept apart: without them three objectives of module 5 have no question. */
+const SEULES_M5: readonly (readonly [string, string, number])[] = [
+  ['atg-test-biais-avant-le-graphique', 'biais-directeur', 3],
+  ['atg-test-daily-puis-h4', 'analyse-multi-time-frame', 3],
+  ['atg-test-stop-touche-sans-annonce', 'se-faire-corriger', 3],
 ];
 
 /**
@@ -225,7 +220,7 @@ const PORTEURS: Readonly<Record<string, Readonly<Record<string, readonly string[
       'ie-test-signal-copie-classe',
       'ie-test-argent-sur-les-marches',
     ],
-    'juger-un-discours': ['ie-test-discours-parrainage', 'ie-test-copie-qui-s-arrete'],
+    'decider-seul': ['ie-test-quatre-semaines-seul', 'ie-test-copie-qui-s-arrete'],
   },
   [M2]: {
     'verifier-ses-reglages': ['pt-test-reglage-no-gaps-candle', 'pt-test-reglage-du-rsi'],
@@ -264,22 +259,24 @@ const PORTEURS: Readonly<Record<string, Readonly<Record<string, readonly string[
     ],
   },
   [M5]: {
-    'justifier-son-biais': ['q1-biais-propose'],
-    'placer-ses-zones': ['q2-zones-propose'],
-    'construire-scenario-et-invalidation': ['atg-test-niveaux-contre-ta-vente'],
+    'justifier-son-biais': ['atg-test-biais-avant-le-graphique'],
+    'placer-ses-zones': ['atg-test-daily-puis-h4'],
+    'construire-scenario-et-invalidation': [
+      'atg-test-ce-que-dit-ton-scenario',
+      'atg-test-niveaux-contre-ta-vente',
+    ],
     'calculer-le-rr': [
-      'atg-test-rr-jusqu-a-la-sortie',
+      'atg-test-risque-et-valeur-du-pip',
       'atg-test-rr-poussee-reportee',
       'atg-test-stop-et-session-asiatique',
     ],
     'classer-les-gestes-de-gestion': [
       'atg-test-fondamental-se-degrade',
-      'atg-test-partielle-sur-un-retournement',
       'atg-test-avant-le-week-end',
       'atg-test-taille-atteinte',
       'atg-test-la-lecture-se-retourne',
     ],
-    'corriger-sa-lecture': ['q4-correction-propose'],
+    'corriger-sa-lecture': ['atg-test-stop-touche-sans-annonce'],
   },
 };
 
@@ -308,7 +305,7 @@ const questions = (
     options: Array.from({ length: n }, (_, i) => `option ${i}`),
   }));
 const testDe = (m: ModuleId) => questions(m, DONNEES[m]!.test);
-const TEST_M5 = [...testDe(M5), ...questions(M5, PROPOSEES_M5)];
+const TEST_M5 = [...testDe(M5), ...questions(M5, SEULES_M5)];
 
 /** One finished series of the test, every question right without « Je devine ». */
 const serieJuste = (qs: readonly QuestionDuTest[]): LigneRevision[] =>
@@ -484,7 +481,7 @@ describe('regle R2 : un verbe de compte rendu demande ses ecrits', () => {
  * order of objectifs.ts, and the promise of module 3. A text changed without this fingerprint turns it red: the new
  * fingerprint is set in the same change as the approved words.
  */
-const EMPREINTE_DES_MOTS = 'd8f4722838c72ad3948e0a2163a200af98f2a4aa20789157a0aa3c470c857b14';
+const EMPREINTE_DES_MOTS = '025c9b81aaf030294636b2013377a0e6c987fefe0b99d80d2e3f32e03f3d55b3';
 function motsDuMembre(): string {
   return JSON.stringify([
     ...OBJECTIFS.filter((o) => o.texte !== undefined).map((o) => [o.id, o.texte]),

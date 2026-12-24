@@ -1,0 +1,164 @@
+/*
+ * The four role blocks of a card (components/pedagogie/carte/bloc-role.tsx), in style A: the black floor, one blue
+ * light, few words ; no grey card, no rounded border on the left. Imported right after formation.css (layout.tsx),
+ * never written into it. Its own tokens, dark and light, increased contrast and forced colours. No motion of its own:
+ * the answer of a short exercise opens with the native disclosure of formation.css, reduced motion included.
+ */
+
+/* JETONS-BLOCS-SOMBRE debut */
+[data-formation] {
+  --fx-bloc-nom-fort: var(--fx-bleu-texte);
+  --fx-bloc-nom: var(--fx-t1);
+  --fx-bloc-nom-calme: var(--fx-t3);
+  --fx-bloc-texte-calme: var(--fx-t2);
+  --fx-bloc-point: var(--fx-t3);
+  --fx-bloc-trait: rgba(255, 255, 255, 0.16);
+  --fx-bloc-nom-taille: 14px;
+  --fx-bloc-texte-taille: 17px;
+  --fx-bloc-calme-taille: 15px;
+  --fx-bloc-pas: 12px;
+  --fx-bloc-option: 12px;
+  --fx-bloc-retrait: 1.25em;
+}
+/* JETONS-BLOCS-SOMBRE fin */
+
+/* JETONS-BLOCS-CLAIR debut */
+.light [data-formation] {
+  --fx-bloc-nom-fort: var(--fx-bleu-texte);
+  --fx-bloc-nom: var(--fx-t1);
+  --fx-bloc-nom-calme: var(--fx-t2);
+  --fx-bloc-texte-calme: var(--fx-t2);
+  --fx-bloc-point: var(--fx-t3);
+  --fx-bloc-trait: rgba(0, 0, 0, 0.14);
+}
+/* JETONS-BLOCS-CLAIR fin */
+
+/* Increased contrast: the trait takes the filet of formation.css, which grows there. */
+@media (prefers-contrast: more) {
+  [data-formation],
+  .light [data-formation] {
+    --fx-bloc-trait: var(--fx-filet);
+    --fx-bloc-nom-calme: var(--fx-t2);
+  }
+}
+
+/* The name of a block: a few small words above its own, never a title. */
+[data-formation] .fx-bloc-nom {
+  margin: 0 0 var(--fx-bloc-pas);
+  color: var(--fx-bloc-nom);
+  font-size: var(--fx-bloc-nom-taille);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+[data-formation] .fx-bloc p:not(.fx-bloc-nom),
+[data-formation] .fx-bloc li {
+  max-width: 36em;
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-bloc-texte-taille);
+  line-height: 1.5;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+[data-formation] .fx-bloc p:not(.fx-bloc-nom) + p {
+  margin-top: var(--fx-bloc-pas);
+}
+
+/* Every list keeps its markers, numbers included: an answer cites them (« 1 simulé ; 2 et 3 réels »), and a list
+   without markers loses its role for VoiceOver in Safari. The reset of the page takes them off. */
+[data-formation] :is(ul.fx-bloc-liste, ul.fx-bloc-options) {
+  list-style: disc outside;
+}
+[data-formation] :is(ol.fx-bloc-liste, ol.fx-bloc-options) {
+  list-style: decimal outside;
+}
+[data-formation] .fx-bloc :is(.fx-bloc-liste, .fx-bloc-options) > li,
+[data-formation] :is(.fx-bloc-liste, .fx-bloc-options) > li {
+  display: list-item;
+}
+
+/* Short exercise: the only blue of the block is its name, the light that says « to you » ; the question in weight,
+   the options as rows split by a hairline, the way a choice reads on a phone. Nothing to press: he answers in his
+   head, then opens the answer below. */
+[data-formation] .fx-bloc-exercice .fx-bloc-nom {
+  color: var(--fx-bloc-nom-fort);
+}
+[data-formation] .fx-bloc-exercice > p:not(.fx-bloc-nom) {
+  font-weight: 600;
+}
+[data-formation] .fx-bloc-options {
+  margin: var(--fx-bloc-pas) 0 0;
+  padding: 0 0 0 var(--fx-bloc-retrait);
+}
+[data-formation] .fx-bloc-options > li {
+  padding: var(--fx-bloc-option) 0;
+  border-bottom: 1px solid var(--fx-bloc-trait);
+}
+[data-formation] .fx-bloc-options > li:first-child {
+  border-top: 1px solid var(--fx-bloc-trait);
+}
+[data-formation] .fx-bloc-options > li::marker {
+  color: var(--fx-bloc-point);
+}
+[data-formation] .fx-bloc-options + p {
+  margin-top: var(--fx-bloc-pas);
+}
+
+/* Trap: a hairline across the column, then its name, then the mistake and what to do instead. No red: the hairline
+   and the name say it at a glance. */
+[data-formation] .fx-bloc-piege {
+  padding-top: 16px;
+  border-top: 1px solid var(--fx-bloc-trait);
+}
+
+/* List: a real list, its markers quiet. */
+[data-formation] .fx-bloc-liste {
+  padding: 0 0 0 var(--fx-bloc-retrait);
+}
+[data-formation] .fx-bloc-liste > li + li {
+  margin-top: 10px;
+}
+[data-formation] .fx-bloc-liste > li::marker {
+  color: var(--fx-bloc-point);
+}
+
+/* The corrected answer, under his own: the hairline that parts his words from ours, the answer, then what to check in
+   his. The name is the one blue of the block, as on the exercise he did himself. */
+[data-formation] .fx-bloc-corrige {
+  padding-top: 16px;
+  border-top: 1px solid var(--fx-bloc-trait);
+}
+[data-formation] .fx-bloc-corrige .fx-bloc-nom {
+  color: var(--fx-bloc-nom-fort);
+}
+[data-formation] .fx-bloc-corrige p + .fx-bloc-nom {
+  margin-top: 20px;
+}
+
+/* Aside: one quiet line, smaller and softer than the text of the card. */
+[data-formation] .fx-bloc-hors .fx-bloc-nom {
+  margin-bottom: 4px;
+  color: var(--fx-bloc-nom-calme);
+}
+[data-formation] .fx-bloc-hors p:not(.fx-bloc-nom) {
+  color: var(--fx-bloc-texte-calme);
+  font-size: var(--fx-bloc-calme-taille);
+}
+
+/* The credit of a chart, under its legend: quiet, never under 13 px (the terms of TradingView). */
+[data-formation] .fx-capture-credit {
+  margin: 6px 0 0;
+  color: var(--fx-t2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (forced-colors: active) {
+  [data-formation] :is(.fx-bloc-piege, .fx-bloc-options > li) {
+    border-color: CanvasText;
+  }
+  [data-formation] .fx-bloc-nom {
+    color: CanvasText;
+  }
+}

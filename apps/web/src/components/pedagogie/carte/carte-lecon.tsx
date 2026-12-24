@@ -1,18 +1,23 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
-import { type ReactNode, type RefObject, useState } from 'react';
+import { type ReactNode, type RefObject, useMemo, useState } from 'react';
 
 import { MomentFort } from '@/components/pedagogie/moment-fort';
+import { SceneLecon } from '@/components/pedagogie/scene/scene-lecon';
 import type { CapturesServies } from '@/lib/pedagogie/captures';
-import { COPY, type CleCopy } from '@/lib/pedagogie/copy';
+import { COPY, typographier, type CleCopy } from '@/lib/pedagogie/copy';
 import type { MomentDeLaCarte } from '@/lib/pedagogie/illustrations';
 import type { Noeud } from '@/lib/pedagogie/lecon/schema';
+import { lireScene, type Scene } from '@/lib/pedagogie/scene';
+import type { ModuleDeLaCarte } from '@/lib/pedagogie/vue-parcours';
 
 import { BlocAnalogie } from './bloc-analogie';
 import { BlocCapture } from './bloc-capture';
 import { BlocCitation } from './bloc-citation';
+import { BlocGraphique } from './bloc-graphique';
 import { BlocQuestionLibre, type EnvoyerReponse, type EtatQuestion } from './bloc-question-libre';
+import { BLOCS_DE_ROLE, BlocExerciceCourt } from './bloc-role';
 import { BlocTexte, formaterTemps, marqueursDe, type Revoir } from './bloc-texte';
 import { REGISTRE, idDuDessin, type RegistreSchemas } from './schemas';
 import {
@@ -63,6 +68,15 @@ export interface CarteLeconProps {
   captures?: CapturesServies | undefined;
   /** The address of each passage to see again, by the rank of its block, as the page built it (`liensReplay`). */
   replays?: Readonly<Record<number, string>> | undefined;
+  /** A card in scene: where the video says each of its moments, by its rank (`liensMoments`). */
+  revoirs?: Readonly<Record<number, { readonly href: string; readonly temps: string }>> | undefined;
+  /** `<module>.carte.<card>`: names what the tab keeps of a card in scene. */
+  cleUnite?: string | undefined;
+  /** A card in scene: the list of its module. */
+  leModule?: ModuleDeLaCarte | undefined;
+  /** A card in scene: his taps of another day, and those of other cards by `<card>/<moment>`. */
+  gestes?: Readonly<Record<string, unknown>> | undefined;
+  ailleurs?: Readonly<Record<string, unknown>> | undefined;
   /** The card's strong moment (card 8), drawn whole above its number ; absent on the other cards. */
   moment?: MomentDeLaCarte | null | undefined;
   suivante?: CarteSuivante | null | undefined;
@@ -76,17 +90,32 @@ export interface CarteLeconProps {
    */
   production: { readonly indice: number; readonly cle: string; readonly lien?: boolean };
   envoyer: EnvoyerReponse;
+  /** The card is done, whatever became of its question: a card crossed by the hand may hold no text. */
+  faite?: boolean | undefined;
+  /** The server has just said it done, after one of his gestures: what it served before is read again. */
+  onFaite?: (() => void) | undefined;
   etatQuestion?: EtatQuestion | undefined;
   texteQuestion?: string | undefined;
   /** The body of the card, handed to the screen that measures its reading (`suivi-lecture.ts`). */
   corpsRef?: RefObject<HTMLDivElement | null> | undefined;
+  /** After the correction, before the next card: what the owner answered him, or the gesture that asks him. */
+  eliott?: ReactNode;
 }
 
+const estCorrige = (n: NoeudCarte | undefined): boolean =>
+  n?.nature === 'bloc' && n.bloc.type === 'corrige';
 const estExemple = (n: NoeudCarte | undefined): boolean =>
   n?.nature === 'bloc' && n.bloc.attributs['etayage'] === 'exemple-travaille';
 
 /** What goes further: folded, so it stands between no two things of the trunk. */
 const estPli = (n: NoeudCarte): boolean => n.nature === 'bloc' && n.bloc.type === 'approfondir';
+/**
+ * It quotes pages by their address: its button says so, never « Lire l'explication » over a list of sources. A fold
+ * that opens on its source (the line « Adresse : » right under the first one) is such a list, whatever the ending of the
+ * address ; one that explains first and gives its study after stays an explanation.
+ */
+const citeDesPages = (texte: string): boolean =>
+  /\b[\w-]+\.(?:com|be|fr)\/|^[^\n]+\nAdresse\s:/.test(texte);
 
 /**
  * The answer of a worked example after the first one of its card (the paragraph « Réponse : » right under it, folds
@@ -130,6 +159,55 @@ function replayDeLaLecture(noeuds: readonly NoeudCarte[], i: number, production:
   return k > production && estReplay(noeuds[k]) ? k : -1;
 }
 
+/** The line that answers, at the foot of a card, the question a short exercise asked at its head. */
+const RE_REPONSE_DU_DEBUT = /^Réponse à la question du début\s?:/mu;
+
+/** The short exercise whose answer waits at the foot of the card, and the text that holds this answer ; null without both. */
+function questionDuDebut(
+  noeuds: readonly NoeudCarte[],
+): { readonly question: number; readonly reponse: number } | null {
+  const question = noeuds.findIndex((n) => n.nature === 'bloc' && n.bloc.type === 'exercice-court');
+  const reponse = noeuds.findIndex(
+    (n, i) => i > question && n.nature === 'texte' && RE_REPONSE_DU_DEBUT.test(n.texte),
+  );
+  return question >= 0 && reponse >= 0 ? { question, reponse } : null;
+}
+
+/** One sentence: up to a mark followed by a capital. No lookbehind: an older Safari would refuse the whole file. */
+const RE_PHRASE = /\S.*?[.?!](?=\s+[A-ZÀ-ÝŒ«]|$)|\S.*$/gu;
+/** What he does without the tool the instruction asks for: always the end of it, in the words of the card. */
+const RE_CAS =
+  /^(?:Pas encore de|Pas de|Sans) (?:compte|replay|graphique|challenge|trade|position)\b/u;
+const RE_MONTANT = /^Sans montant/u;
+// A statement that already says what to do without a trade is his only instruction: the app adds none under it. Read on
+// the whole statement: that sentence is folded apart from the instruction the field shows.
+const RE_DIT_SANS_TRADE = /pas encore de trade/iu;
+
+/**
+ * The instruction of the production as the screen sets it out: its first sentence apart (71 words in one block were a
+ * wall at the very moment he must act), and the way without an account, a replay or a chart taken out, to fold under the
+ * question. The words are the card's, all of them, in their order. An instruction written in lines keeps its lines.
+ */
+export function consigneLue(texte: string): {
+  readonly consigne: string;
+  readonly cas: { readonly titre: string; readonly texte: string } | null;
+} {
+  if (texte.includes('\n')) return { consigne: texte, cas: null };
+  const phrases = texte.match(RE_PHRASE) ?? [texte];
+  const k = phrases.findIndex((p, i) => i > 0 && RE_CAS.test(p));
+  const enCas = (p: string, i: number) => k > 0 && i >= k && !RE_MONTANT.test(p);
+  const [premiere = '', ...suite] = phrases.filter((p, i) => !enCas(p, i));
+  const consigne = suite.length > 0 ? `${premiere}\n${suite.join(' ')}` : premiere;
+  const [tete = '', ...reste] = phrases.filter(enCas);
+  // « Pas de replay ? Fais ... » is its own title ; « Sans replay, un graphique ... » is cut at its first comma.
+  const coupe = tete.endsWith('?') ? null : /^([^,]+), (\S)(.*)$/u.exec(tete);
+  const titre = coupe?.[1] ?? tete;
+  const corps = [...(coupe ? [`${coupe[2]!.toUpperCase()}${coupe[3]}`] : []), ...reste].join(' ');
+  if (corps) return { consigne, cas: { titre, texte: corps } };
+  // A title with nothing under it is no fold: the instruction stays whole.
+  return { consigne: tete ? texte : consigne, cas: null };
+}
+
 /** The title of a card from its key, written in copy.ts (no card carries a title of its own). */
 export function titreDeCarte(cle: string): string {
   const k = `carte.titre.${cle}`;
@@ -155,17 +233,32 @@ export function CarteLecon({
   registre = REGISTRE,
   captures = {},
   replays = {},
+  revoirs,
+  cleUnite = titre,
+  gestes,
+  ailleurs,
+  leModule,
   moment = null,
   suivante,
   onRevoir,
   onGeste,
   production,
   envoyer,
+  faite = false,
+  onFaite,
   etatQuestion,
   texteQuestion,
   corpsRef,
+  eliott,
 }: CarteLeconProps) {
-  const [franchie, setFranchie] = useState(etatQuestion === 'envoyee' || etatQuestion === 'aide');
+  const ecrite = etatQuestion === 'envoyee' || etatQuestion === 'aide';
+  const [franchie, setFranchie] = useState(faite || ecrite);
+  const [ajoutee, setAjoutee] = useState(ecrite);
+  // His choice on the question the card opens on, kept in the page until its answer ; never sent, never judged.
+  const [choix, choisir] = useState<string | null>(null);
+  const duDebut = questionDuDebut(noeuds);
+  // A card that carries moments is a scene ; every other one stays the page below.
+  const scene = useMemo(() => lireScene(noeuds).scene, [noeuds]);
   // A segment is lit when its own card is done, never by its rank ; this card's own follows his answer live.
   const faiteA = (i: number): boolean => (i === numero - 1 ? franchie : faites[i] === true);
 
@@ -201,10 +294,29 @@ export function CarteLecon({
   };
   const premiereCapture = noeuds.findIndex((n) => captureDe(n) !== undefined);
 
+  // The answer to the question the card opens on, wherever it is drawn (in its place, or with the reading of a replay):
+  // his own choice is said just above it. One element with or without a choice: the mark of its block stays on it.
+  const reponseDuDebut = (i: number, lu: string): ReactNode => {
+    const ou = lu.search(RE_REPONSE_DU_DEBUT);
+    const [avant, reponse] = [lu.slice(0, ou), lu.slice(ou)];
+    return (
+      <div key={i} className="fx-carte-texte">
+        {avant.trim() ? <BlocTexte texte={avant} videoId={videoId} onRevoir={onRevoir} /> : null}
+        {choix ? (
+          <p className="fx-carte-ton-choix">
+            {COPY['carte.exercice.ton-choix'].replace('{choix}', () => typographier(choix))}
+          </p>
+        ) : null}
+        <BlocTexte texte={reponse} videoId={videoId} onRevoir={onRevoir} />
+      </div>
+    );
+  };
+
   const rendre = (n: NoeudCarte, i: number): ReactNode => {
     if (n.nature === 'texte') {
       // Drawn with its passage, below: it waits for his own answer.
       if (replayDeLaLecture(noeuds, i, production.indice) >= 0) return null;
+      if (duDebut?.reponse === i) return reponseDuDebut(i, n.texte);
       const texte = <BlocTexte key={i} texte={n.texte} videoId={videoId} onRevoir={onRevoir} />;
       const exercice = reponseDExercice(noeuds, i);
       // A native disclosure: without JavaScript the answer opens all the same.
@@ -246,6 +358,15 @@ export function CarteLecon({
         (Object.hasOwn(registre, id) ? registre[id] : undefined) ?? SchemaEnConstruction;
       return <Dessin key={i} {...propsSchema(id, texte, attributs)} />;
     }
+    if (type === 'graphique')
+      return (
+        <BlocGraphique
+          key={i}
+          {...propsSchema(idDuDessin(type, attributs), texte, attributs)}
+          // After the production, the chart is its answer, like a capture: it waits for his own.
+          enAttente={i > production.indice && !franchie}
+        />
+      );
     if (type === 'capture')
       return (
         <BlocCapture
@@ -257,6 +378,7 @@ export function CarteLecon({
           premiere={i === premiereCapture}
           // After the production, the image is its answer: drawn once he has sent his own.
           enAttente={i > production.indice && !franchie}
+          sansGraphique={attributs['source'] === 'video'}
         />
       );
     if (type === 'question-libre') {
@@ -265,29 +387,65 @@ export function CarteLecon({
       // the video is seen it predicts nothing) ; `avant` and `apres` to the mirror of the module
       // (`deposerQuestionLibreAction` takes only them).
       if (i !== production.indice) return null;
-      return (
+      const { consigne, cas } = consigneLue(texte);
+      const question = (
         <BlocQuestionLibre
           key={i}
           id={production.cle}
-          consigne={texte}
+          consigne={consigne}
           videoId={videoId}
           onRevoir={onRevoir}
           envoyer={envoyer}
-          exemple={noeuds.slice(0, i).some(estExemple)}
+          exemple={noeuds.slice(0, i).some(estExemple) && !RE_DIT_SANS_TRADE.test(texte)}
           lien={production.lien === true}
-          onFranchie={() => setFranchie(true)}
+          ajout={scene?.parLaMain === true}
+          onFranchie={() => {
+            setAjoutee(true);
+            // Crossed by the hand, a sentence closes nothing: the gestures do, and the server says so.
+            if (!scene?.parLaMain) setFranchie(true);
+          }}
           etatInitial={etatQuestion}
           texteInitial={texteQuestion}
         />
       );
+      if (!cas) return question;
+      const titreDuCas = typographier(cas.titre);
+      // One element for the two: the ranks of the blocks under it stay what they were.
+      return (
+        <div key={i} className="fx-question-et-cas">
+          {question}
+          <RepliSchema className="fx-question-cas" ouvrir={titreDuCas} fermer={titreDuCas}>
+            <BlocTexte texte={cas.texte} videoId={videoId} onRevoir={onRevoir} />
+          </RepliSchema>
+        </div>
+      );
     }
+    // A block with a role of its own (short exercise, trap, list, aside): drawn for it, never as a bare paragraph.
+    const Role = Object.hasOwn(BLOCS_DE_ROLE, type)
+      ? BLOCS_DE_ROLE[type as keyof typeof BLOCS_DE_ROLE]
+      : undefined;
+    if (type === 'exercice-court' && duDebut?.question === i)
+      return (
+        <BlocExerciceCourt
+          key={i}
+          texte={texte}
+          videoId={videoId}
+          onRevoir={onRevoir}
+          debut={{ choix, choisir }}
+        />
+      );
+    if (Role) return <Role key={i} texte={texte} videoId={videoId} onRevoir={onRevoir} />;
     const lu = <BlocTexte key={i} texte={texte} videoId={videoId} onRevoir={onRevoir} />;
     if (type === 'lien-replay') {
       const href = replays[i];
       const temps = formaterTemps(attributs['debut'] ?? '');
       const suite: ReactNode[] = noeuds.map((x, k) =>
         x.nature === 'texte' && replayDeLaLecture(noeuds, k, production.indice) === i ? (
-          <BlocTexte key={k} texte={x.texte} videoId={videoId} onRevoir={onRevoir} />
+          duDebut?.reponse === k ? (
+            reponseDuDebut(k, x.texte)
+          ) : (
+            <BlocTexte key={k} texte={x.texte} videoId={videoId} onRevoir={onRevoir} />
+          )
         ) : null,
       );
       if (href)
@@ -318,8 +476,65 @@ export function CarteLecon({
       );
     }
     // A native disclosure, closed for every member: the words stay in the page, one gesture away, script or not.
-    return type === 'approfondir' ? <RepliSchema key={i}>{lu}</RepliSchema> : lu;
+    if (type !== 'approfondir') return lu;
+    const pages = citeDesPages(texte);
+    return (
+      <RepliSchema
+        key={i}
+        ouvrir={pages ? COPY['carte.repli.pages'] : undefined}
+        fermer={pages ? COPY['carte.repli.pages-fermer'] : undefined}
+      >
+        {lu}
+      </RepliSchema>
+    );
   };
+
+  /** The answer that holds, in a card crossed by the hand: served once the card is done. */
+  const corrigeDe = (s: Scene): ReactNode => {
+    const rangs = s.moments.flatMap((m) =>
+      m.phrase ? m.cours.filter((i) => estCorrige(noeuds[i])) : [],
+    );
+    return rangs.length > 0 ? rangs.map((i) => rendre(noeuds[i]!, i)) : null;
+  };
+  if (scene)
+    return (
+      <SceneLecon
+        scene={scene}
+        noeuds={noeuds}
+        numero={numero}
+        cle={cleUnite}
+        cours={scene.moments.map((m) => {
+          const ecrit = m.geste?.type === 'ecrire';
+          const rangs = m.phrase ? m.cours.filter((i) => !estCorrige(noeuds[i])) : m.cours;
+          return rangs.length > 0 || (ecrit && eliott) ? (
+            <>
+              {rangs.map((i) => rendre(noeuds[i]!, i))}
+              {ecrit ? eliott : null}
+            </>
+          ) : null;
+        })}
+        question={
+          <>
+            {rendre(noeuds[production.indice]!, production.indice)}
+            {scene.parLaMain ? eliott : null}
+          </>
+        }
+        corrige={corrigeDe(scene)}
+        phraseGardee={ajoutee}
+        franchie={franchie}
+        onFaite={() => {
+          setFranchie(true);
+          onFaite?.();
+        }}
+        suivante={suivante}
+        revoirs={revoirs}
+        gestes={gestes}
+        ailleurs={ailleurs}
+        leModule={leModule}
+        corpsRef={corpsRef}
+        marquer={marquerBlocs}
+      />
+    );
 
   const numeroTexte = COPY['carte.numero']
     .replace('{n}', String(numero))
@@ -377,6 +592,8 @@ export function CarteLecon({
       >
         {noeuds.map(rendre)}
       </div>
+
+      {eliott}
 
       {/* The next card is offered once this one is crossed ; before, the page sends back here (no empty foot). */}
       {suivante && franchie ? (

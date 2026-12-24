@@ -4,7 +4,7 @@ import { dimensionsWebp } from './captures';
 import { moduleParcours } from './parcours';
 
 /**
- * What the loader accepts of the image of a question. In memory, as the loader's own bench builds a deposit:
+ * What the loader accepts of the image of a question, and of its chart. In memory, as the loader's own bench builds a deposit:
  * fictive cards, items and file names, no base, no spawn.
  */
 type Chargeur = {
@@ -18,6 +18,15 @@ type Chargeur = {
     portee: null,
   ) => { refus: string[] };
   estWebp: (b: Buffer) => boolean;
+  questionsDe: (src: {
+    commit: string;
+    noms: string[];
+    lire: (nom: string) => string;
+  }) => Map<string, string>;
+  nomsRepris: (
+    questions: Map<string, string>,
+    chargements: { commit: string; portee: string | null; questions: Map<string, string> }[],
+  ) => string[];
 };
 const M = 'prop-firms';
 const AUTRE = 'comprehension-de-marche';
@@ -243,5 +252,107 @@ describe('le chargeur et l image d une question', () => {
     ]);
     expect(await refus(d(q(1, { image: ID }), q(2)))).toEqual([]);
     expect(await refus(d(q(1, { image: ID, imageFacultative: true })))).toEqual([]);
+  });
+});
+
+describe('le chargeur et le graphique d une question', () => {
+  const BOUGIES =
+    '@bougies 100,130,90,120 120,160,110,150 150,190,145,180 180,220,170,210 210,260,200,250 ' +
+    '250,255,205,215 215,220,175,180 180,190,140,150 150,155,110,120 120,125,95,100';
+  const graphique = (...lignes: string[]) => ({
+    attributs: { paire: 'EURUSD', unite: 'H4', prix: 'video' },
+    lignes: [BOUGIES, ...lignes],
+  });
+  const avec = (plus: Record<string, unknown>) => ({
+    [`cours/${M}/carte-fictive.md`]: 'Texte fictif.\n',
+    [`banques/questions/${M}.json`]: { items: [item(1), item(2, plus)] },
+  });
+
+  it('un graphique qui se lit : accepte dans les trois banques, un test tout en graphiques compris', async () => {
+    const g = { graphique: graphique('@bougie 9-10 la fin') };
+    expect(
+      await refus({
+        ...avec(g),
+        [`banques/tests/${M}.json`]: {
+          items: Array.from({ length: 8 }, (_, k) => item(10 + k, g)),
+        },
+        [`banques/cas/${M}.json`]: {
+          items: [item(30, { ...g, difficulte: 1, pieges: [null, 'idee-a', 'idee-b'] })],
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('un graphique qui ne se lit pas est refuse, sa question et sa faute nommees', async () => {
+    expect(await refus(avec({ graphique: graphique('@cercle 4') }))).toEqual(
+      non('graphique-illisible b-2 : repere inconnu : cercle'),
+    );
+    const coupe = { ...graphique(), lignes: ['@bougies 1,2,0,1 1,3,0,2'] };
+    expect(await refus(avec({ graphique: coupe }))).toEqual(
+      non('graphique-illisible b-2 : bougies : 8 a 90'),
+    );
+  });
+
+  it('une forme qui n est pas celle d un bloc est hors schema', async () => {
+    for (const g of ['un-marche', null, { ...graphique(), jusqua: 9 }, { lignes: [BOUGIES] }, []])
+      expect(await refus(avec({ graphique: g })), JSON.stringify(g)).toEqual([
+        `banque-questions banques/questions/${M}.json hors-schema`,
+      ]);
+  });
+
+  it('la bonne reponse ecrite sur le dessin ou dans sa legende est refusee', async () => {
+    const q = (g: unknown, options: string[]) => avec({ graphique: g, options });
+    const dit = non('graphique-donne-la-reponse b-2');
+    expect(
+      await refus(q(graphique('@bougie 9-10 la correction'), ['La correction', 'b', 'c'])),
+    ).toEqual(dit);
+    expect(
+      await refus(q(graphique('Ici, la correction.'), ['La correction', 'La poussée', 'c'])),
+    ).toEqual(dit);
+    expect(
+      await refus(q(graphique('@bougie 9-10 la correction'), ['La poussée', 'La correction', 'c'])),
+    ).toEqual([]);
+  });
+
+  it('chaque choix porte son nom sur le dessin : aucun n est montre du doigt', async () => {
+    const trois = graphique('@bougie 2 zone 1', '@bougie 5 zone 2', '@bougie 9 zone 3');
+    const options = ['Zone 1', 'Zone 2', 'Zone 3'];
+    expect(await refus(avec({ graphique: trois, options }))).toEqual([]);
+    expect(
+      await refus(avec({ graphique: trois, options: ['Zone 1', 'Zone 2', 'Zone 4'] })),
+    ).toEqual(non('graphique-donne-la-reponse b-2'));
+  });
+
+  it('les premieres questions d un module ne montrent pas de graphique : refuse, jamais retire en silence', async () => {
+    const d = (g: Record<string, unknown>) => ({
+      ...avec({}),
+      [`banques/tests/${M}.json`]: {
+        items: Array.from({ length: 8 }, (_, k) => item(10 + k, k === 0 ? g : {})),
+      },
+      [`avant-tests/${M}.json`]: { items: ['b-10', 'b-11'] },
+    });
+    expect(await refus(d({}))).toEqual([]);
+    expect(await refus(d({ graphique: graphique() }))).toEqual([`avant-test ${M} id-hors-test`]);
+  });
+
+  it('un nom retire ne revient pas pour la meme question posee sur un autre graphique', async () => {
+    const { questionsDe, nomsRepris } = await charger();
+    const lues = (g?: unknown) => {
+      const d: Record<string, unknown> = avec(g ? { graphique: g } : {});
+      return questionsDe({
+        commit: 'c',
+        noms: Object.keys(d),
+        lire: (n) => (typeof d[n] === 'string' ? (d[n] as string) : JSON.stringify(d[n])),
+      });
+    };
+    const [avant, apres] = [lues(graphique()), lues(graphique('@bougie 9-10 la fin'))];
+    const passe = [
+      { commit: 'a'.repeat(40), portee: null, questions: avant },
+      { commit: 'b'.repeat(40), portee: null, questions: new Map() },
+    ];
+    expect(nomsRepris(avant, passe)).toEqual([]);
+    expect(nomsRepris(apres, passe)).toEqual([
+      `nom-de-question-repris ${M}.b-2 (deja charge au ${'a'.repeat(12)})`,
+    ]);
   });
 });

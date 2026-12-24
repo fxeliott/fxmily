@@ -9,12 +9,17 @@ import {
 } from '@/app/(pedagogie)/formation/actions';
 import { accesFormation } from '@/lib/pedagogie/acces-formation';
 import { CLE_ENTREE } from '@/lib/pedagogie/evenements';
+import { versionDesMots } from '@/lib/pedagogie/mots-du-suivi';
 
-/** What each button of the screen is bound to at render: its choice and the two keys the server minted. */
+/**
+ * What each button of the screen is bound to at render: its choice, the two keys the server minted and the version of
+ * the words it shows (absent on a screen rendered before it was sent).
+ */
 const Liaison = z.strictObject({
   choix: z.enum(['accepter', 'refuser']),
   cleChoix: z.uuid(),
   cleEntree: z.uuid(),
+  mots: z.string().optional(),
 });
 
 /**
@@ -28,11 +33,15 @@ const Liaison = z.strictObject({
  * of order. Already chosen (a page left open, a second tab, the back button): a refusal is written all the same, since
  * withdrawing consent must be as easy as giving it (GDPR, article 7(3)) ; a stale acceptance is not ; the entry is not
  * replayed. A failed write says its name only, and he does not enter.
+ * A screen rendered before its words changed still reaches this action after an update: an acceptance from it would be
+ * kept under words he never read, so it writes nothing and shows him the screen again ; a refusal passes.
  */
 export async function choisirSuiviAction(liaison: unknown): Promise<void> {
   await accesFormation();
   const p = Liaison.safeParse(liaison);
   if (!p.success) throw new Error('formation.avant-de-commencer');
+  if (p.data.choix === 'accepter' && p.data.mots !== versionDesMots(true))
+    redirect('/formation/avant-de-commencer');
   const occurredAt = new Date().toISOString();
   const choisi = await refuserAdaptationAction({
     evenement: {

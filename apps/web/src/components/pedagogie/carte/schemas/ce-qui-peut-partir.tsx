@@ -309,7 +309,7 @@ export function Schema(props: SchemaProps) {
     <SurfaceSchema
       id={props.id}
       titre={titre}
-      consigne={T['schema.tenue.consigne']}
+      consigne={T['schema.tenue.consigne-point']}
       onRejouer={permis ? () => setTour((t) => t + 1) : undefined}
     >
       <div className="fx-partir">

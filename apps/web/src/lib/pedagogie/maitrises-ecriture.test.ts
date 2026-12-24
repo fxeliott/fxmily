@@ -24,7 +24,14 @@ vi.mock('@/lib/db', () => ({
     formationGain: { createMany: m.gains, findMany: async () => [] },
   },
 }));
-vi.mock('./banques', () => ({ lireBanque: m.banque, servable: () => true }));
+vi.mock('./banques', () => ({
+  lireBanque: m.banque,
+  servable: () => true,
+}));
+vi.mock('./epreuve/suivi', () => ({
+  lireEpreuve: async () => null,
+  lireEpreuves: async () => new Map(),
+}));
 vi.mock('./lecons', () => ({ cartesServies: m.cartes }));
 vi.mock('./rapport-erreur', () => ({ rapporterErreur: m.rapport }));
 vi.mock('./controle', async (orig) => ({
@@ -33,6 +40,7 @@ vi.mock('./controle', async (orig) => ({
 }));
 
 const { lireDonneesMaitrises, rangerGains } = await import('./maitrises-ecriture');
+const { lireControleDuModule } = await import('./controle-lecture');
 
 const USER = 'membre-fictif';
 const D1 = new Date('2026-01-10T10:00:00.000Z');
@@ -109,6 +117,52 @@ describe('lireDonneesMaitrises', () => {
     ]);
     const d = await lireDonneesMaitrises(USER);
     expect([...d.ecrits]).toEqual([['q|apres', D1]]);
+  });
+});
+
+describe('une carte franchie par la main prouve aux maitrises ce qu elle prouve au controle', () => {
+  const M = 'independance-education';
+  const CARTE = `${M}.carte.fictive`;
+  const TEXTE = `${M}.q-fictive|carte`;
+  const D2 = new Date('2026-01-12T10:00:00.000Z');
+  const TARD = new Date('2026-02-01T00:00:00.000Z');
+  beforeEach(() =>
+    m.objectifs.mockReturnValue(
+      CADRE.map((o, i) =>
+        i > 0 ? o : { ...o, ecrit: true, questionsEcrites: [TEXTE], parLaMain: { [TEXTE]: CARTE } },
+      ),
+    ),
+  );
+  /** A journal that answers only the kind it is asked for. */
+  const faite = (le: Date) =>
+    m.events.mockImplementation(async ({ where }: { where: { kind: string } }) =>
+      where.kind === 'unite_completee' ? [{ unitKey: CARTE, recordedAt: le }] : [],
+    );
+  const auControle = async () => [
+    ...new Set((await lireControleDuModule(USER, M, [])).map((v) => v.etat)),
+  ];
+
+  it('le controle dit tout acquis : le premier palier est gagne, a l heure ou la carte a ete faite', async () => {
+    faite(D2);
+    expect(await auControle()).toEqual(['acquis']);
+    expect(await rangerGains(USER, TARD)).toBe(1);
+    expect(m.gains.mock.calls[0]![0].data[0]).toMatchObject({
+      cle: 'palier:le-cadre:1',
+      gagneLe: D2,
+    });
+  });
+
+  it('ni la carte, ni un texte : ni l un ni l autre', async () => {
+    expect(await auControle()).toContain('pas-encore');
+    expect(await rangerGains(USER, TARD)).toBe(0);
+  });
+
+  it('un texte laisse avant suffit toujours, aux deux', async () => {
+    m.answers.mockResolvedValue([
+      { questionKey: `${M}.q-fictive`, moment: 'carte', createdAt: D1 },
+    ]);
+    expect(await auControle()).toEqual(['acquis']);
+    expect(await rangerGains(USER, TARD)).toBe(1);
   });
 });
 

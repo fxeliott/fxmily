@@ -1,0 +1,167 @@
+/*
+ * « Pose ta zone » (components/pedagogie/carte/schemas/pose-ta-zone.tsx, module 5): two edges to lay on a market made on
+ * the spot. His zone is a blue band ; the answer is two lines and two rounds on the closes, in ink, so it never depends on
+ * a colour ; the origins are the arrows he draws on his own charts. Imported after formation.css (layout.tsx), never
+ * written into it ; its tokens only. The two rulers are the one of every held drawing (.fx-tenue-regle).
+ */
+[data-formation] .fx-pose-question {
+  margin: 0 0 14px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort, 17px);
+  font-weight: 600;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+[data-formation] .fx-bougies.fx-pose-champ {
+  position: relative;
+  height: 260px;
+}
+[data-formation] .fx-pose-zone {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-block: 2px solid var(--fx-bleu);
+  background: color-mix(in srgb, var(--fx-bleu) 20%, transparent);
+}
+/* An arrow on the wick of each origin: down from a top, up from a bottom. */
+[data-formation] .fx-pose-fleche {
+  position: absolute;
+  width: 12px;
+  height: 10px;
+  background: var(--fx-baisse);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform: translate(-50%, -14px);
+}
+[data-formation] [data-sens='achat'] .fx-pose-fleche {
+  background: var(--fx-hausse);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: translate(-50%, 4px);
+}
+[data-formation] .fx-pose-juste {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-block: 2px dashed var(--fx-t1);
+}
+[data-formation] .fx-pose-cloture {
+  position: absolute;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid var(--fx-t1);
+  border-radius: 50%;
+  background: var(--fx-matiere);
+  transform: translate(-50%, -50%);
+}
+[data-formation] .fx-pose-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+[data-formation] .fx-pose-legende span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+[data-formation] .fx-pose-legende span::before {
+  content: '';
+  box-sizing: border-box;
+  width: 12px;
+  height: 10px;
+}
+[data-formation] .fx-pose-legende [data-nom='origine']::before {
+  background: var(--fx-t2);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+[data-formation] .fx-pose-legende[data-sens='achat'] [data-nom='origine']::before {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+[data-formation] .fx-pose-legende [data-nom='juste']:not([data-la]) {
+  visibility: hidden;
+}
+[data-formation] .fx-pose-legende [data-nom='zone']::before {
+  width: 16px;
+  border-block: 2px solid var(--fx-bleu);
+  background: color-mix(in srgb, var(--fx-bleu) 20%, transparent);
+}
+[data-formation] .fx-pose-legende [data-nom='juste']::before {
+  height: 12px;
+  border: 2.5px solid var(--fx-t1);
+  border-radius: 50%;
+}
+[data-formation] .fx-pose-regles {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+}
+[data-formation] .fx-pose-regle {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  color: var(--fx-t1);
+  font-size: 16px;
+  font-weight: 600;
+}
+[data-formation] .fx-pose-regle .fx-tenue-regle:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+/* The button stands first, the answer under it, always the same room. */
+[data-formation] .fx-pose-reponse {
+  min-height: 150px;
+  margin-top: 14px;
+}
+[data-formation] .fx-pose-verdict {
+  margin: 16px 0 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort, 17px);
+  line-height: 1.47;
+  text-wrap: pretty;
+}
+[data-formation] .fx-pose-verdict[data-juste] {
+  color: var(--fx-bleu-texte);
+  font-weight: 600;
+}
+[data-formation] :is(.fx-pose-question, .fx-pose-verdict):focus:not(:focus-visible) {
+  outline: none;
+}
+[data-formation] .fx-pose-ecrite {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--fx-carte-bord);
+  list-style: none;
+}
+@container fx-surface (min-width: 640px) {
+  [data-formation] .fx-bougies.fx-pose-champ {
+    height: 340px;
+  }
+  [data-formation] .fx-pose-reponse {
+    min-height: 128px;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-pose-fleche,
+  [data-formation] .fx-pose-legende [data-nom='origine']::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  [data-formation] .fx-pose-zone,
+  [data-formation] .fx-pose-legende [data-nom='zone']::before {
+    border-color: Highlight;
+  }
+}
+@media print {
+  [data-formation] :is(.fx-pose-regles, .fx-pose-reponse) {
+    display: none;
+  }
+}

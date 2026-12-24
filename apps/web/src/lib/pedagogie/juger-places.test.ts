@@ -228,6 +228,12 @@ describe('ce qui n est pas une place passe', () => {
   });
 });
 
+/**
+ * The questions of `questions` are asked right after the video, in bank order, BEFORE any card is open
+ * (`questionsDeVisionnage`): a text that leans on « la carte » names what the member has not read. « ta carte » is his own.
+ */
+const AVANT_LES_CARTES = /(?<!\p{L})(?:la|cette|une|les) cartes?(?!\p{L})/iu;
+
 /** Every question of the banks of a tree: how many were read, and each place said, by its file and its question. */
 function jugerLesBanques(racine: string): { lues: number; refus: string[]; aLire: string[] } {
   const refus: string[] = [];
@@ -245,6 +251,11 @@ function jugerLesBanques(racine: string): { lues: number; refus: string[]; aLire
         const dites = placesDites(item);
         refus.push(...dites.refus.map((p) => `${famille}/${nom} ${item.id}, ${p}`));
         aLire.push(...dites.aLire.map((p) => `${famille}/${nom} ${item.id}, ${p}`));
+        const carte = AVANT_LES_CARTES.exec(
+          [item.enonce, ...item.options, item.explication].join(' '),
+        )?.[0];
+        if (famille === 'questions' && carte)
+          refus.push(`${famille}/${nom} ${item.id}, avant les cartes : ${carte}`);
       }
     }
   }
@@ -265,6 +276,8 @@ describe('les banques d un cours', () => {
       poser('questions', [
         { id: 'q-saine', ...question({}) },
         { id: 'q-enonce', ...question({ enonce: 'Que dit la première réponse ?' }) },
+        { id: 'q-carte', ...question({ explication: 'La carte le dit : un fait.' }) },
+        { id: 'q-sa-carte', ...question({ enonce: 'Ta carte de transport expire. Et alors ?' }) },
       ]);
       poser('tests', [
         { id: 't-option', ...question({ options: ['Un fait.', 'Comme l’option A.'] }) },
@@ -272,16 +285,20 @@ describe('les banques d un cours', () => {
       poser('cas', [
         {
           id: 'c-explication',
-          ...question({ enonce: 'Trois réglages. Lequel ?', explication: 'Le troisième réglage.' }),
+          ...question({
+            enonce: 'Trois réglages. Lequel ?',
+            explication: 'La carte le dit : le troisième réglage.',
+          }),
         },
       ]);
       expect(jugerLesBanques(racine)).toEqual({
-        lues: 4,
+        lues: 6,
         refus: [
           'questions/module-fictif.json q-enonce, enonce : la première réponse',
+          'questions/module-fictif.json q-carte, avant les cartes : La carte',
           'tests/module-fictif.json t-option, option : option A',
         ],
-        aLire: ['cas/module-fictif.json c-explication, explication : Le troisième réglage'],
+        aLire: ['cas/module-fictif.json c-explication, explication : le troisième réglage'],
       });
     } finally {
       rmSync(racine, { recursive: true, force: true });

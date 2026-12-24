@@ -39,6 +39,7 @@ const ecran = (
 ) =>
   render(
     <CarteEcran
+      membre="nom-fictif"
       numero={1}
       total={9}
       cle="carte-fictive"
@@ -104,7 +105,7 @@ describe('la capture d une carte', () => {
     expect(figure.parentElement!.className).toBe('fx-carte-corps');
     expect(figure.hasAttribute('data-large')).toBe(true);
     expect(figure.lastElementChild!.tagName).toBe('FIGCAPTION');
-    expect(figure.lastElementChild!.textContent).toBe(LEGENDE);
+    expect(figure.lastElementChild!.firstElementChild!.textContent).toBe(LEGENDE);
   });
 
   it('la premiere image en priorite haute, les suivantes en differe, la premiere capture manquante comprise', () => {
@@ -152,7 +153,8 @@ describe('la capture d une carte', () => {
     fireEvent.error(images(c)[0]!);
     expect(images(c).map((i) => i.getAttribute('src'))).toEqual([capture(2).src]);
     const corps = c.querySelector('.fx-carte-corps')!;
-    expect(corps.textContent).toBe(`${LEGENDE}${LEGENDE}`);
+    // The second image is still a chart on screen: its credit stays ; the first one lost its own with its image.
+    expect(corps.textContent).toBe(`${LEGENDE}${LEGENDE}${COPY['carte.capture.credit']}`);
     expect(c.querySelectorAll('.fx-capture-cadre')).toHaveLength(1);
     // Its reading is still measured: the block keeps its mark, and takes the width of a text again.
     expect(
@@ -202,7 +204,7 @@ describe('la capture d une carte', () => {
     const { cadre, mesurer } = cadreSuivi();
     const nom = () => [cadre.getAttribute('role'), cadre.getAttribute('aria-labelledby')];
     mesurer(640);
-    const legende = cadre.closest('figure')!.querySelector('figcaption')!;
+    const legende = cadre.closest('figure')!.querySelector('figcaption > [id]')!;
     expect(legende.id).not.toBe('');
     expect(nom()).toEqual(['group', legende.id]);
     expect(document.getElementById(legende.id)!.textContent).toBe(LEGENDE);
@@ -292,8 +294,35 @@ describe('la capture d une carte', () => {
     for (const attribut of [`src="${capture(1).src}"`, 'width="1600"', 'height="526"'])
       expect(img).toContain(attribut);
     expect(html).toMatch(
-      /<div class="fx-capture-cadre" tabindex="0" role="group" aria-labelledby="([^"]+)">.*<figcaption id="\1">/i,
+      /<div class="fx-capture-cadre" tabindex="0" role="group" aria-labelledby="([^"]+)">.*<figcaption><div id="\1">/i,
     );
     expect(html).not.toMatch(/style=|hidden|opacity/);
+  });
+});
+
+describe('the credit of a chart', () => {
+  const CREDIT = 'Graphique\u00a0: TradingView';
+  const credits = (c: HTMLElement) =>
+    [...c.querySelectorAll('.fx-capture-credit')].map((e) => e.textContent);
+
+  it('a chart shown says TradingView under it, as its terms ask ; a still of a video that shows none does not', () => {
+    expect(
+      credits(ecran([bloc('id=un source=tradingview'), PRODUCTION], { un: capture(1) })),
+    ).toEqual([CREDIT]);
+    cleanup();
+    expect(credits(ecran([bloc('id=un source=video'), PRODUCTION], { un: capture(1) }))).toEqual(
+      [],
+    );
+  });
+
+  it('no image, no credit: the legend alone', () => {
+    expect(credits(ecran([bloc('id=un source=tradingview'), PRODUCTION]))).toEqual([]);
+  });
+
+  it('the image of a question carries it too: its source is not known there, and it is a chart', () => {
+    const { container } = render(
+      <BlocCapture texte="Une image." videoId={null} capture={capture(1)} premiere requise />,
+    );
+    expect(credits(container)).toEqual([CREDIT]);
   });
 });

@@ -12,6 +12,7 @@ import {
   type Lecon,
   type Noeud,
 } from './lecon/schema';
+import { contenuGarde } from './contenu-garde';
 import { injectionDe } from './detection';
 import { moduleParcours, type ModuleId } from './parcours';
 import { cleQuestionLibre, defautQuestion, enonceStockable, optionsPre } from './question-libre';
@@ -180,7 +181,8 @@ export function lireLecon(ligne: LigneCarte): { readonly lecon: Lecon; readonly 
  * chapter in that video's chapters document, then by the chapter (the cut comes from the video).
  * A card without video is allowed in every module (card 9 of module 1):
  * its rank is the number of videos the module serves plus one, so it comes AFTER the cards cut from a
- * video, and among the cards without video `chapitre` is the rank, 1..n without a gap. A module that
+ * video, and among the cards without video `chapitre` is the rank, 1..n without a gap. One of them may open the
+ * module: marked `premiereDuModule`, it comes before every video (what the first video takes for known). A module that
  * serves no video (module 3, product decision) thus orders its cards by `chapitre` alone. A
  * card cut from a satellite keeps the rank of its video in the route. Refused: a video outside the
  * module's route or archived, a chapter absent from that video's document, two cards on one chapter,
@@ -194,7 +196,7 @@ export function ordonner(
   const places = cartes.map(({ lecon, chapitre }) => {
     const id = `${lecon.module}/${lecon.carte}`;
     const servies = moduleParcours(lecon.module).videos.filter((v) => v.role !== 'archivee');
-    let rang = servies.length + 1;
+    let rang = lecon.premiereDuModule ? 0 : servies.length + 1;
     let debutMs = 0;
     if (lecon.videoId !== null) {
       rang = servies.findIndex((v) => v.vimeoId === lecon.videoId) + 1;
@@ -304,9 +306,14 @@ export type CarteServie = {
 
 /**
  * The served cards of one module with their hash (step 6: the `contentHash` of the completion of a card is the hash of
- * the card served), in the order of the video cut ; throws on any refused card.
+ * the card served), in the order of the video cut ; throws on any refused card. Kept in memory for the version of the
+ * published content (`contenu-garde.ts`), a refusal never kept.
  */
 export async function cartesServies(module: ModuleId): Promise<readonly CarteServie[]> {
+  return contenuGarde(`cartes:${module}`, () => lireCartesServies(module));
+}
+
+async function lireCartesServies(module: ModuleId): Promise<readonly CarteServie[]> {
   const lignes = await db.formationContenu.findMany({
     where: { moduleId: module, family: { in: ['carte', 'chapitres'] }, retiredAt: null },
     select: { family: true, contentKey: true, moduleId: true, body: true, hash: true },

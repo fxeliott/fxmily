@@ -131,7 +131,7 @@ describe('« Avant de commencer » et le suivi jamais accepte', () => {
     ['avant-de-commencer.suivi.titre', 'Le suivi de ta lecture'],
     [
       'avant-de-commencer.suivi.texte',
-      "Tu veux que l'app note aussi comment tu lis les cartes, regardes les vidéos et réponds (où tu hésites, ce que tu effaces)\u202f? Eliott verra où tu vas vite, où tu reviens et où tu bloques, pour t'aider là où il faut. Et ta vidéo reprendra là où tu l'as laissée.",
+      "Tu veux que l'app note aussi comment tu lis les cartes, regardes les vidéos et réponds (où tu hésites, combien de fois tu effaces, quand tu t'arrêtes)\u202f? Eliott verra où tu vas vite, où tu reviens et où tu bloques, pour t'aider là où il faut. Et ta vidéo reprendra là où tu l'as laissée.",
     ],
     ['avant-de-commencer.accepter', 'Accepter et commencer'],
     ['avant-de-commencer.refuser', 'Refuser et commencer'],
@@ -332,7 +332,7 @@ describe('les mots approuves des ecrans de la formation', () => {
 describe('the card of the tracking and the refusal name the way he answers', () => {
   it('the card of the tracking asks for the cards, the videos and the way he answers', () => {
     expect(COPY['avant-de-commencer.suivi.texte']).toContain(
-      'note aussi comment tu lis les cartes, regardes les vidéos et réponds (où tu hésites, ce que tu effaces)',
+      "note aussi comment tu lis les cartes, regardes les vidéos et réponds (où tu hésites, combien de fois tu effaces, quand tu t'arrêtes)",
     );
   });
 

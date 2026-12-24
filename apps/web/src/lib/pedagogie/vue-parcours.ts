@@ -12,6 +12,7 @@ import {
   type Publication,
   type TypeEtape,
 } from './parcours';
+import { lireScene } from './scene';
 import {
   ARRONDI_DUREE_SEC,
   LECTURE_MOTS_PAR_MINUTE,
@@ -84,9 +85,89 @@ export function adresseCarte(module: ModuleId, carte: string): string {
   return `/formation/${module}/${carte}`;
 }
 
+/** One line of the list a card in scene opens beside its image. */
+export type LigneDuModule = {
+  readonly cle: string;
+  readonly type: 'video' | 'carte' | 'epreuve';
+  readonly titre: string;
+  readonly etat: 'faite' | 'ici' | 'a-venir';
+  /** Where it leads ; null for the card on screen and for what is not open yet: no dead link. */
+  readonly href: string | null;
+};
+export type ModuleDeLaCarte = {
+  /** « Module 1 sur 7 ». */
+  readonly position: string;
+  readonly nom: string;
+  readonly etapes: readonly LigneDuModule[];
+};
+
+/**
+ * The module as a card in scene shows it: its number, its name, its video, its cards in their order, its test. A card is
+ * open when it is done, and the first one that is not (the page sends any other back to it) ; the test, when its step is.
+ */
+export function moduleDeLaCarte(
+  id: ModuleId,
+  cartes: readonly { readonly cle: string; readonly faite: boolean }[],
+  ici: string,
+  epreuve: { readonly ouverte: boolean; readonly faite: boolean },
+  p: Publication = PUBLICATION,
+): ModuleDeLaCarte {
+  const m = moduleParcours(id);
+  const video = principales(m)[0];
+  const premiere = cartes.findIndex((c) => !c.faite);
+  const titreDe = (cle: string) => COPY[`carte.titre.${cle}` as CleCopy] ?? cle;
+  return {
+    position: COPY['module.position']
+      .replace('{n}', String(numeroAffiche(id)))
+      .replace('{t}', String(ORDRE.length)),
+    nom: COPY[`module.${id}.nom` as CleCopy],
+    etapes: [
+      // His cards open once the video is seen: on any of them, it is behind him.
+      ...(video
+        ? [
+            {
+              cle: 'video',
+              type: 'video' as const,
+              titre: COPY['etape.type.video'],
+              etat: 'faite' as const,
+              href: lienVideo(id, { videoId: video.vimeoId, debutMs: 0 }, p),
+            },
+          ]
+        : []),
+      ...cartes.map((c, i): LigneDuModule => {
+        const la = c.cle === ici;
+        const ouverte = c.faite || i === premiere;
+        return {
+          cle: c.cle,
+          type: 'carte',
+          titre: titreDe(c.cle),
+          etat: la ? 'ici' : c.faite ? 'faite' : 'a-venir',
+          href: !la && ouverte ? adresseCarte(id, c.cle) : null,
+        };
+      }),
+      ...(m.etapes.some((e) => e.type === 'test-de-notion')
+        ? [
+            {
+              cle: 'epreuve',
+              type: 'epreuve' as const,
+              titre: COPY['scene.module.epreuve'],
+              etat: epreuve.faite ? ('faite' as const) : ('a-venir' as const),
+              href: epreuve.ouverte ? adresseEpreuve(id) : null,
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
 /** L4C-5 and L4C-6: the end of a module, its notion test then its mirror (a static segment, before `[module]`). */
 export function adresseFin(module: ModuleId): string {
   return `/formation/fin/${module}`;
+}
+
+/** The exam of a module: its test, then a real morning. A module without one is sent back to `adresseFin` by the page. */
+export function adresseEpreuve(module: ModuleId): string {
+  return `/formation/epreuve/${module}`;
 }
 
 /** A principal video of the module by its Vimeo id: its length, and the number of its key. */
@@ -170,6 +251,35 @@ export function liensReplay(
     const a = debut.split(':').reduce((total, part) => total * 60 + Number(part), 0);
     if (a <= v.dureeSec)
       liens[i] = `/formation/video/${id}?v=${encodeURIComponent(v.vimeoId)}&a=${a}`;
+  }
+  return liens;
+}
+
+/**
+ * Where the video says each moment of a card in scene, by the rank of the moment: the first minute its written course
+ * cites in the card's own video. Absent: a moment whose course cites none, or a minute the module does not play.
+ */
+export function liensMoments(
+  id: ModuleId,
+  noeuds: readonly Noeud[],
+  videoId: string | null,
+  p: Publication = PUBLICATION,
+): Readonly<Record<number, { readonly href: string; readonly temps: string }>> {
+  const liens: Record<number, { href: string; temps: string }> = {};
+  if (videoId === null) return liens;
+  for (const [i, m] of (lireScene(noeuds).scene?.moments ?? []).entries()) {
+    const minutes = m.cours.flatMap((k) => {
+      const n = noeuds[k]!;
+      const texte = n.nature === 'texte' ? n.texte : n.bloc.texte;
+      return [...texte.matchAll(/\[(\d{6,12}) ((?:\d{1,2}:)?\d{1,2}:\d{2})\]/g)]
+        .filter((x) => x[1] === videoId)
+        .map((x) => x[2]!.split(':').reduce((total, part) => total * 60 + Number(part), 0));
+    });
+    if (minutes.length === 0) continue;
+    const a = Math.min(...minutes);
+    const href = lienVideo(id, { videoId, debutMs: a * 1000 }, p);
+    if (href)
+      liens[i] = { href, temps: `${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}` };
   }
   return liens;
 }

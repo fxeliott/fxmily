@@ -6,7 +6,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SCRIPT_RETOUR } from '@/components/pedagogie/carte/retour-de-vue';
 
@@ -200,6 +200,46 @@ describe('mouvement : le film de carte en carte', () => {
     expect(SANS_COMMENTAIRES).toMatch(/@view-transition \{\s*navigation: auto;\s*\}/);
   });
 
+  it('une page qui passe a deja sa barre de defilement : la creer pendant le passage tue WebKit', () => {
+    // A page that starts to scroll while its passage plays (its second half comes from the network, a screen comes
+    // alive) makes WebKit build the bar of the page under the captured root, and the page dies: 6 in 6 on two bare
+    // pages, 0 in 6 with the bar there from the first frame. So every sheet that opens the passages between documents
+    // keeps the bar, whatever the motion asked (a reduced passage still fades), and nothing on the root takes it back.
+    const feuilles = readdirSync(path.join(SRC, 'app'), { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.css'))
+      .map((f) => f.replaceAll(path.sep, '/'))
+      .map((f) => ({ f, texte: lire('app', f).replace(/\/\*[\s\S]*?\*\//g, '') }));
+    const ouvrent = feuilles.filter(({ texte }) => /@view-transition\s*\{/.test(texte));
+    expect(ouvrent.map(({ f }) => f)).toEqual(['(pedagogie)/formation.css']);
+    for (const { f, texte } of ouvrent)
+      expect([
+        f,
+        /(?:^|\n)@supports \(hanging-punctuation: first\) \{\s*html:active-view-transition \{\s*overflow-y: scroll;\s*\}\s*\}/.test(
+          texte,
+        ),
+      ]).toEqual([f, true]);
+    // What else writes the scrolling, or the scroll bar, of the page itself: only the scene that takes the whole screen,
+    // and it stays hidden after the passage (taken back at its end, the bar would be made while it is torn down).
+    const racine =
+      /^(?:html|body|:root)(?![\w-])(?::(?!:)[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?|[.#[][^\s>+~:.#[]*)*(?:::-webkit-scrollbar)?$/;
+    const autres = feuilles.flatMap(({ f, texte }) =>
+      [...texte.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap(([, prelude, regle]) =>
+        (/(?:^|[;\s])(?:overflow(?:-[a-z]+)?|scrollbar-[a-z]+)\s*:/.test(regle!) ||
+          prelude!.includes('::-webkit-scrollbar')) &&
+        prelude!
+          .trim()
+          .split(/,(?![^()]*\))/)
+          .some((s) => racine.test(s.trim()))
+          ? [`${f} ${prelude!.trim()} { ${regle!.trim().replace(/\s+/g, ' ')} }`]
+          : [],
+      ),
+    );
+    expect(autres).toEqual([
+      '(pedagogie)/formation-scene.css html:has([data-formation] .fx-scene[data-prise]) { overflow: hidden; }',
+      '(pedagogie)/formation.css html:active-view-transition { overflow-y: scroll; }',
+    ]);
+  });
+
   it('chaque carte porte un nom a elle, jamais apparie, et la classe fx-carte que la feuille anime', () => {
     // A name shared by the two cards made their group travel from the old card's place, scrolled far up after « Carte
     // suivante » at the bottom, to the new one at the top: hundreds of pixels in 400 ms instead of the 24 px step
@@ -385,7 +425,7 @@ describe('mouvement : le film de carte en carte', () => {
     expect(lire('components', 'pedagogie', 'question-apres.tsx')).toMatch(
       /id="etape-question-libre"\s+className="fx-etape-ecran"/,
     );
-    expect(lire('components', 'pedagogie', 'fin-du-module.tsx')).toContain(
+    expect(lire('components', 'pedagogie', 'test-de-notion.tsx')).toContain(
       '<section id="etape-test-de-notion" className="fx-etape-ecran"',
     );
   });
@@ -420,6 +460,32 @@ describe('mouvement : le film de carte en carte', () => {
     expect(typesApres({ navigationType: 'traverse', sansNavigation: true })).toEqual([]);
     expect(() => typesApres({ navigationType: 'traverse', sansVue: true })).not.toThrow();
     expect(() => typesApres({ navigationType: 'traverse', sansTypes: true })).not.toThrow();
+  });
+
+  it('un passage que le navigateur abandonne n est pas une erreur de la page, tout autre refus le reste', () => {
+    let ecouteur: ((e: unknown) => void) | undefined;
+    new Function('addEventListener', 'navigation', SCRIPT_RETOUR)(
+      (nom: string, f: (e: unknown) => void) => {
+        if (nom === 'unhandledrejection') ecouteur = f;
+      },
+      undefined,
+    );
+    const arrete = (reason: unknown) => {
+      const e = { reason, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() };
+      ecouteur!(e);
+      return [e.preventDefault, e.stopImmediatePropagation].map((f) => f.mock.calls.length);
+    };
+    expect(arrete(new Error('Transition was skipped'))).toEqual([1, 1]);
+    expect(arrete(new Error('Old view transition aborted by new view transition.'))).toEqual([
+      1, 1,
+    ]);
+    for (const reason of [
+      new Error('Failed to fetch'),
+      new Error('The transition failed'),
+      undefined,
+      'x',
+    ])
+      expect(arrete(reason)).toEqual([0, 0]);
   });
 
   it('le script du retour est lu avant la page, en tete du gabarit de la formation, une seule fois', () => {

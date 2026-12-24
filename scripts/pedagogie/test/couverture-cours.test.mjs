@@ -250,7 +250,7 @@ t('recouvrement : des 12-grammes exactement (12 mots = 1 gramme, 11 mots = Aveug
 
 t('types de blocs : listes exactes, et chaque type interactif compte seul', () => {
   eq(INTERACTIFS, ['exercice-court', 'question-libre', 'auto-eval', 'checklist', 'exercice']);
-  eq(IMMERSIFS, ['schema', 'capture']);
+  eq(IMMERSIFS, ['schema', 'capture', 'graphique']);
   for (const type of INTERACTIFS) eq(mesurerModule([`::: ${type}\n`]).interactifs, 1, type);
   for (const type of IMMERSIFS) eq(mesurerModule([`::: ${type}\n`]).immersifs, 1, type);
   eq(
@@ -805,7 +805,7 @@ const carteFiltre = [
   'videoId: null',
   'premiereDuModule: false',
   'notions: [fictif.rien-a-vendre]',
-  'objectif: independance-education.juger-un-discours',
+  'objectif: independance-education.decider-seul',
   'chapitre: 1',
   '---',
   'Ici tu dois relire ta feuille.',

@@ -32,8 +32,11 @@ export function armerFilet(estLa: () => boolean, ms: number): () => void {
 /** The wait of « Commencer » (ATTENTE_ECRAN_MS, entree-commencer.tsx), written here as fin-du-module.tsx writes it. */
 export const ATTENTE_CONTINUER_MS = 8_000;
 
-/** The crisis help of a free answer (`bloc-question-libre.tsx`, `.fx-aide`) is on the page. */
-const aideALEcran = () => document.querySelector('.fx-aide') !== null;
+/**
+ * The crisis help (`aide-de-crise.tsx`, `.fx-aide`) is on the page, held by the state of this page only ; the one the
+ * server read on a stored text (`data-rangee`) comes back with a reload.
+ */
+export const aideALEcran = () => document.querySelector('.fx-aide:not([data-rangee])') !== null;
 
 /**
  * The safety net of a « Continuer » that releases its held screen and reads the page again: the question « après »,

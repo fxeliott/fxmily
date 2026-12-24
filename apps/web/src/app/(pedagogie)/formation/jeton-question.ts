@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-/** What the gate sends: the item of the question it shows, nothing else. */
+/** What a screen sends: the item of the question it shows, nothing else. */
 const QuestionMontree = z.strictObject({ itemId: z.string().min(1).max(128) });
 
 /**
@@ -19,10 +19,19 @@ const QuestionMontree = z.strictObject({ itemId: z.string().min(1).max(128) });
  * for an action it does not call.
  */
 export async function jetonDeQuestionAction(input: unknown): Promise<string | null> {
+  return jetonDe('visionnage', input);
+}
+
+/** The same for a review (`revision.tsx`), signed when it shows: at « Revoir », on the home as on its own page. */
+export async function jetonDeRevisionAction(input: unknown): Promise<string | null> {
+  return jetonDe('revision', input);
+}
+
+async function jetonDe(ecran: 'visionnage' | 'revision', input: unknown): Promise<string | null> {
   const { accesFormation } = await import('@/lib/pedagogie/acces-formation');
   const { userId } = await accesFormation();
   const p = QuestionMontree.safeParse(input);
   if (!p.success) return null;
   const { CIBLES, jetonOuRien } = await import('@/lib/pedagogie/jeton-affichage');
-  return jetonOuRien(userId, CIBLES.visionnage(p.data.itemId)) ?? null;
+  return jetonOuRien(userId, CIBLES[ecran](p.data.itemId)) ?? null;
 }

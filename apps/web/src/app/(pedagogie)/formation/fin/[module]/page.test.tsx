@@ -17,6 +17,7 @@ import type { OuEnEst } from '@/lib/pedagogie/faits';
 import { lireBornesDuTest, lireControleDuModule } from '@/lib/pedagogie/controle-lecture';
 import type { CorrectionVue, Miroir } from '@/lib/pedagogie/fin-du-module';
 import { entreesDeLIndex, type Illustrations } from '@/lib/pedagogie/illustrations';
+import { nomDesBrouillons } from '@/lib/pedagogie/empreinte';
 import { CIBLES, heureAffichage } from '@/lib/pedagogie/jeton-affichage';
 import { chaineOuverte, publication, type ModuleId } from '@/lib/pedagogie/parcours';
 import { TOUS } from '@/lib/pedagogie/tous-publies.test-aide';
@@ -60,6 +61,9 @@ const gainsMock = vi.hoisted(() =>
   vi.fn(async (): Promise<readonly { cle: string; gagneLe: Date }[]> => []),
 );
 vi.mock('@/lib/pedagogie/maitrises-lecture', () => ({ lireGains: gainsMock }));
+// The exam of the module waits for him ; never, unless a test says so.
+const attendMock = vi.hoisted(() => vi.fn(async (..._a: unknown[]): Promise<boolean> => false));
+vi.mock('@/lib/pedagogie/epreuve/questions', () => ({ epreuveAttend: attendMock }));
 vi.mock('@/lib/pedagogie/acces-formation', () => ({
   accesFormation: async () => ({ userId: 'u-fictif' }),
 }));
@@ -72,7 +76,11 @@ vi.mock('@/lib/pedagogie/banques', () => ({ itemsDuTest: itemsMock }));
 vi.mock('@/lib/pedagogie/lecons', () => ({ cartesServies: serviesMock }));
 vi.mock('@/lib/pedagogie/fin-du-module', () => ({
   correctionsDuDernierTest: correctionsMock,
-  derniereEtape: () => 'test-de-notion',
+  // The real last step of the chain: the report for modules 4 and 5, the test for the others.
+  derniereEtape: (m: string) =>
+    ['comprehension-de-marche', 'analyse-technique-et-gestion'].includes(m)
+      ? 'compte-rendu'
+      : 'test-de-notion',
   miroirDuModule: miroirMock,
   // The page signs the display of both fields of the mirror under these keys and moments (their real values,
   // fin-du-module.ts ; the module itself loads the base, never here).
@@ -92,6 +100,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
+  redirect: (adresse: string) => {
+    throw new Error(`NEXT_REDIRECT:${adresse}`);
+  },
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('@/lib/observability', () => ({ reportError: vi.fn() }));
@@ -99,7 +110,11 @@ vi.mock('@/lib/observability', () => ({ reportError: vi.fn() }));
 const choixMock = vi.hoisted(() =>
   vi.fn(async () => ({ revisionsArretees: false, suiviRefuse: false })),
 );
-vi.mock('@/lib/pedagogie/changer-preference', () => ({ lireChoix: choixMock }));
+const ecranSuiviMock = vi.hoisted(() => vi.fn(async (_userId: string) => false));
+vi.mock('@/lib/pedagogie/changer-preference', () => ({
+  lireChoix: choixMock,
+  ecranSuivi: ecranSuiviMock,
+}));
 // « Ton avant, ton après » reads his choices before the video ; no line unless a test gives some, never the real base.
 const avantApresMock = vi.hoisted(() => vi.fn(async (..._a: unknown[]): Promise<unknown[]> => []));
 vi.mock('@/lib/pedagogie/avant-test', () => ({
@@ -201,6 +216,22 @@ describe('la fin du module, sa route, donnees fictives', () => {
     expect(screen.queryByRole('heading', { name: COPY['miroir.titre'] })).toBeNull();
     expect(correctionsMock).not.toHaveBeenCalled();
     expect(itemsMock).toHaveBeenCalledWith(m1, 'u-fictif');
+  });
+
+  it('son epreuve attend : la fin l y envoie, rien de ses reponses n est lu', async () => {
+    attendMock.mockResolvedValueOnce(true);
+    ouMock.mockReturnValue(M1_FAIT);
+    await expect(page()).rejects.toThrow(`NEXT_REDIRECT:/formation/epreuve/${m1}`);
+    expect(attendMock).toHaveBeenCalledWith('u-fictif', m1);
+    expect(correctionsMock).not.toHaveBeenCalled();
+    expect(miroirMock).not.toHaveBeenCalled();
+  });
+
+  it('l etat de son epreuve illisible : la page tombe, jamais ses corrections par defaut', async () => {
+    attendMock.mockRejectedValueOnce(new Error('base coupee, une donnee de lui'));
+    ouMock.mockReturnValue(M1_FAIT);
+    await expect(page()).rejects.toThrow(/^formation\.fin$/);
+    expect(correctionsMock).not.toHaveBeenCalled();
   });
 
   it('au test, la ligne et la raison sous la correction ; la promesse seulement revisions actives', async () => {
@@ -479,6 +510,23 @@ describe('la fin du module, sa route, donnees fictives', () => {
     await expect(page()).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
+  it('modules 4 et 5 : le test tente, ses corrections tout de suite, puis le chemin de son compte rendu ; le miroir attend', async () => {
+    const m4 = 'comprehension-de-marche' as ModuleId;
+    ouMock.mockReturnValue(etat({ module: m4, etape: 'compte-rendu' }));
+    correctionsMock.mockResolvedValue([CORRECTION]);
+    miroirMock.mockClear();
+    const { container } = render(
+      await FinDuModulePage({ params: Promise.resolve({ module: m4 }) }),
+    );
+    const lien = screen.getByRole('link', { name: COPY['etape.type.compte-rendu'] });
+    expect(lien.getAttribute('href')).toBe(`/formation/compte-rendu/${m4}`);
+    const corrigees = screen.getByText(COPY['test.corrections']);
+    expect(corrigees.compareDocumentPosition(lien) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent).toContain(COPY['compte-rendu.depuis-le-test']);
+    expect(container.querySelector('.fx-miroir')).toBeNull();
+    expect(miroirMock).not.toHaveBeenCalled();
+  });
+
   it('sa phrase si alors rangee avec un niveau de crise : l aide reste quand le miroir revalide la montre', async () => {
     correctionsMock.mockResolvedValue([]);
     miroirMock.mockResolvedValue(MIROIR);
@@ -489,6 +537,10 @@ describe('la fin du module, sa route, donnees fictives', () => {
       return { ok: true, crisisLevel: 'high' };
     });
     const zone = screen.getByRole('textbox');
+    // His draft carries the opaque name of the member, never shown to the next one of a shared tab.
+    expect(zone.getAttribute('data-fx-brouillon')).toBe(
+      `fx-carte-brouillon:${nomDesBrouillons('u-fictif')}:${m1}:si-alors`,
+    );
     fireEvent.change(zone, { target: { value: 'Si invente, alors invente.' } });
     fireEvent.submit(zone.closest('form')!);
     await waitFor(() =>
@@ -725,17 +777,32 @@ describe('l heure d affichage que la page de fin signe pour chaque champ, donnee
     expect(deposerSiAlorsAction).not.toHaveBeenCalled();
   });
 
+  it('le test est suivi sous sa cle quand il l a accepte, jamais sinon', async () => {
+    itemsMock.mockResolvedValue([ITEM]);
+    const test = etat({ module: m1, etape: 'test-de-notion' });
+    const sans = await servirPuisRelire(test);
+    expect(propsDe(sans.relue, TestDeNotion)[0]!['suivi']).toBeUndefined();
+    ecranSuiviMock.mockResolvedValue(true);
+    const avec = await servirPuisRelire(test);
+    expect(propsDe(avec.relue, TestDeNotion)[0]!['suivi']).toBe(`${m1}.test-de-notion`);
+    ecranSuiviMock.mockReset().mockResolvedValue(false);
+  });
+
   it('la serie du test part avec l heure T1 ou la page l a servie, jamais T2 de sa relecture avant l envoi', async () => {
     itemsMock.mockResolvedValue([ITEM]);
     vi.mocked(tenterTestAction).mockResolvedValue({ ok: true, resultats: [] });
     const cible = CIBLES.test(`${m1}.test-de-notion`);
     const { relue } = await servirPuisRelire(etat({ module: m1, etape: 'test-de-notion' }));
     expect(heure(propsDe(relue, TestDeNotion)[0]!['affichage'], cible)).toEqual(T2);
+    // The draft of the test is his own on a shared tab, under a name that is not his id.
+    expect(propsDe(relue, TestDeNotion)[0]!['membre']).toMatch(/^[0-9a-f-]{36}$/);
     const option = screen.getByLabelText('Option A inventee');
     fireEvent.click(option);
     fireEvent.click(
       option.closest('fieldset')!.querySelector<HTMLInputElement>('input[value="plutot"]')!,
     );
+    // All his answers first: the one screen the test is sent from.
+    fireEvent.click(document.querySelector('button.fx-scene-ou')!);
     fireEvent.click(screen.getByRole('button', { name: COPY['test.valider'] }));
     await waitFor(() => expect(tenterTestAction).toHaveBeenCalledTimes(1));
     const envoi = vi.mocked(tenterTestAction).mock.calls[0]![0] as { affichage?: unknown };

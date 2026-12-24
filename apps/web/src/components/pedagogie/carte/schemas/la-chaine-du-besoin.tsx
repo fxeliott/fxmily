@@ -401,7 +401,7 @@ export function Schema({ id, lignes, videoId, onRevoir }: SchemaProps) {
       id={id}
       className="fx-chaine"
       titre={T['schema.la-chaine-du-besoin.titre']}
-      consigne={total > 1 ? T['schema.tenue.consigne'] : undefined}
+      consigne={total > 1 ? T['schema.tenue.consigne-point'] : undefined}
       // A hand or a key on the rail takes over the push in progress.
       onPointerDownCapture={reprendre}
       onKeyDownCapture={reprendre}

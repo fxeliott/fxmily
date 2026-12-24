@@ -23,7 +23,10 @@ vi.mock('@/lib/pedagogie/parcours', async (orig) => {
   return { ...vrai, PUBLICATION: new Set(vrai.MODULES) };
 });
 vi.mock('@/lib/pedagogie/faits', () => ({ lireOuEnEst: lire, ouEnEst: ouMock }));
-vi.mock('@/lib/pedagogie/changer-preference', () => ({ lireChoix: choixMock }));
+vi.mock('@/lib/pedagogie/changer-preference', () => ({
+  lireChoix: choixMock,
+  suiviDe: async (_u: string, c: { suiviRefuse: boolean }) => (c.suiviRefuse ? 0 : 1),
+}));
 vi.mock('@/lib/pedagogie/rapport-erreur', () => ({ rapporterErreur: vi.fn() }));
 vi.mock('@/app/(pedagogie)/formation/actions', () => ({
   tenterTestAction: vi.fn(),
@@ -92,12 +95,12 @@ describe('le replay d un passage, sur la page video', () => {
   it('ses cartes atteintes : le replay est servi a la seconde demandee, jamais suivi', async () => {
     a('carte');
     const v = await servie(replay.vimeoId);
-    expect([v?.vimeoId, v?.depart, v?.suivi]).toEqual([replay.vimeoId, 60, false]);
+    expect([v?.vimeoId, v?.depart, v?.suivi]).toEqual([replay.vimeoId, 60, 0]);
   });
 
   it('la video du cours, elle, reste suivie comme avant (temoin)', async () => {
     a('carte');
-    expect((await servie(principale.vimeoId))?.suivi).toBe(true);
+    expect((await servie(principale.vimeoId))?.suivi).toBe(1);
   });
 
   it('avant ses cartes, le replay n a pas d autre porte, meme quand la video du cours est ouverte', async () => {

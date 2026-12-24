@@ -10,7 +10,6 @@ import type { SchemaProps } from './commun';
 import { Schema as Bns2015 } from './ref-bns-2015';
 import { Schema as Boeing299 } from './ref-boeing-299';
 import { Schema as Krach1987 } from './ref-krach-1987';
-import { Schema as MadoffCourbe } from './ref-madoff-courbe';
 import { DOSSIER_PHOTOS, PHOTOS } from './ref-photos';
 import { Schema as PluieCircuit } from './ref-pluie-circuit';
 import { Schema as Reminiscences } from './ref-reminiscences';
@@ -19,7 +18,6 @@ import { Schema as RobinhoodConfettis } from './ref-robinhood-confettis';
 
 type Id = keyof typeof PHOTOS;
 const AVEC_PHOTO: Record<Id, ComponentType<SchemaProps>> = {
-  'ref-madoff-courbe': MadoffCourbe,
   'ref-bns-2015': Bns2015,
   'ref-reminiscences': Reminiscences,
   'ref-krach-1987': Krach1987,
@@ -46,9 +44,8 @@ afterEach(() => {
 });
 
 describe('references : la vraie photo au-dessus du dessin', () => {
-  it('cinq references ont une photo, dans l ordre du module', () => {
+  it('quatre references ont une photo, dans l ordre du module', () => {
     expect(Object.keys(PHOTOS)).toEqual([
-      'ref-madoff-courbe',
       'ref-bns-2015',
       'ref-reminiscences',
       'ref-krach-1987',
@@ -101,11 +98,11 @@ describe('references : la vraie photo au-dessus du dessin', () => {
       expect(['domaine public', 'CC0'], id).toContain(p.credit.licence);
       expect(Object.keys(p.credit).sort(), id).toEqual(['auteur', 'licence', 'retouche', 'source']);
     }
-    const credit = poser('ref-madoff-courbe', MadoffCourbe).querySelector(
+    const credit = poser('ref-bns-2015', Bns2015).querySelector(
       'figure.fx-ref-photo figcaption .fx-ref-photo-credit',
     )!;
     expect(credit.textContent).toBe(
-      'Photo\u00a0: département de la Justice des États-Unis, domaine public. Recadrée et passée en noir et blanc.',
+      'Photo\u00a0: Conceptuel, CC0. Recadrée et passée en noir et blanc.',
     );
     expect(credit.querySelectorAll('a').length).toBe(1);
   });

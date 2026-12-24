@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { COPY } from '@/lib/pedagogie/copy';
 import { rapporterErreur } from '@/lib/pedagogie/rapport-erreur';
@@ -13,14 +14,21 @@ import { lireRevisionsDues } from '@/lib/pedagogie/revisions-lecture';
  * The page is the gate and gives `userId`: the block is rendered on every load of a module, and a second read of his
  * session here was one read more per load, whose failure turned the whole home into a 404 after the page let him in.
  */
-export async function BlocARevoir({ userId }: { userId: string }) {
+export async function BlocARevoir({
+  userId,
+  sinon = null,
+}: {
+  userId: string;
+  /** What takes its line when no question is due: one thing to do at a time beside the gesture of the module. */
+  sinon?: ReactNode;
+}) {
   let due = false;
   try {
     due = (await lireRevisionsDues(userId, new Date())).length > 0;
   } catch (err) {
     rapporterErreur('formation.read', err);
   }
-  if (!due) return null;
+  if (!due) return sinon;
   return (
     <section className="fx-revoir" aria-labelledby="fx-revoir-bloc">
       <h2 id="fx-revoir-bloc" className="fx-surtitre">

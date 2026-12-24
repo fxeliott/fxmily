@@ -193,9 +193,10 @@ describe('la chaine du besoin, tenue', () => {
 
   it('sa consigne dit de tenir la regle, le seul geste qui vaut partout', () => {
     const c = poserLaChaine();
-    expect(c.container.querySelector('figcaption')!.textContent).toContain(
-      COPY['schema.tenue.consigne'],
-    );
+    const dit = c.container.querySelector('figcaption')!.textContent;
+    expect(dit).toContain(COPY['schema.tenue.consigne-point']);
+    // A chain of need is not time.
+    expect(dit).not.toContain(COPY['schema.tenue.consigne']);
   });
 
   it('pousser change ce qu on lit : les maillons atteints, et eux seuls, passent en encre forte', () => {

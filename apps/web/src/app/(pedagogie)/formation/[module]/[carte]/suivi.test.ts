@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
  * The card screen measures his reading only while he has not refused it ; the page reads his
  * own choice and hands it to the screen. Everything around is fictive: the gate, one served card, his facts.
  */
-const { suiviMock } = vi.hoisted(() => ({ suiviMock: vi.fn(async (_userId: string) => true) }));
+const { suiviMock } = vi.hoisted(() => ({
+  suiviMock: vi.fn(async (_userId: string): Promise<0 | 1 | 2> => 1),
+}));
 vi.mock('@/lib/pedagogie/acces-formation', () => ({
   accesFormation: async () => ({ userId: 'u-fictif' }),
 }));
@@ -15,7 +17,11 @@ vi.mock('@/lib/pedagogie/lecons', () => ({
   ],
 }));
 vi.mock('@/lib/pedagogie/faits', () => ({
-  faitsDuMembre: async () => ({ sousUnites: new Set<string>() }),
+  faitsDuMembre: async () => ({
+    entreeVue: true,
+    actes: { 'independance-education': { soumis: new Set(['video']), videoValidee: true } },
+    sousUnites: new Set<string>(),
+  }),
 }));
 // The real module, `assembler` driven: evenements.ts, read by the page, builds its schemas on its constants at import.
 vi.mock('@/lib/pedagogie/lecon/schema', async (orig) => ({
@@ -23,7 +29,8 @@ vi.mock('@/lib/pedagogie/lecon/schema', async (orig) => ({
   assembler: () => [],
   CHOIX_NEUTRE: {},
 }));
-vi.mock('@/lib/pedagogie/question-libre', () => ({
+vi.mock('@/lib/pedagogie/question-libre', async (orig) => ({
+  ...(await orig<typeof import('@/lib/pedagogie/question-libre')>()),
   productionDeLaCarte: () => ({ questionKey: 'q-fictive', enonce: 'Enonce fictif.', indice: null }),
   lienDemande: () => false,
 }));
@@ -56,14 +63,14 @@ async function suiviPasse(): Promise<unknown> {
 }
 
 describe('la page de carte suit le choix du membre', () => {
-  it('suivi refuse : la page de carte recoit suivi false', async () => {
-    suiviMock.mockResolvedValueOnce(false);
-    expect(await suiviPasse()).toBe(false);
+  it('suivi refuse : la page de carte recoit suivi 0', async () => {
+    suiviMock.mockResolvedValueOnce(0);
+    expect(await suiviPasse()).toBe(0);
   });
 
-  it('suivi accepte : la page de carte recoit suivi true, lu pour CE membre', async () => {
-    suiviMock.mockResolvedValueOnce(true);
-    expect(await suiviPasse()).toBe(true);
+  it('suivi accepte : la page de carte recoit la forme annoncee, lue pour CE membre', async () => {
+    suiviMock.mockResolvedValueOnce(2);
+    expect(await suiviPasse()).toBe(2);
     expect(suiviMock).toHaveBeenLastCalledWith('u-fictif');
   });
 });

@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as rendreNu, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { COPY } from '@/lib/pedagogie/copy';
@@ -36,6 +37,7 @@ vi.mock('@/app/(pedagogie)/formation/vingt-avenirs-actions', () => ({
   vingtAvenirsAction: vi.fn(),
 }));
 
+import { BrouillonsDuMembre } from '../brouillon-onglet';
 import { BlocQuestionLibre, type EnvoyerReponse } from './bloc-question-libre';
 import { CarteEcran } from './carte-ecran';
 import { CarteLecon } from './carte-lecon';
@@ -44,7 +46,14 @@ import { Schema as QuatreCases } from './schemas/quatre-cases';
 
 const MODULE: ModuleId = 'independance-education';
 const CLE = `${MODULE}.production-fictive`;
-const BROUILLON = `fx-carte-brouillon:${CLE}`;
+const BROUILLON = `fx-carte-brouillon:nom-fictif:${CLE}`;
+/** Every screen here stands on a page, which names its member (his drafts carry that name). */
+const render = (ecran: ReactElement) =>
+  rendreNu(ecran, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <BrouillonsDuMembre nom="nom-fictif">{children}</BrouillonsDuMembre>
+    ),
+  });
 const VIDEO = '900000001';
 const bloc = (attributs: string, texte: string) =>
   `::: question-libre ${attributs}\n${texte}\n:::\n`;
@@ -242,6 +251,7 @@ describe('la carte ne rend que sa production', () => {
     deposerMock.mockResolvedValue({ ok: true });
     const { container } = render(
       <CarteEcran
+        membre="nom-fictif"
         numero={1}
         total={2}
         cle="carte-fictive"
@@ -286,6 +296,7 @@ describe('la carte ne rend que sa production', () => {
     deposerMock.mockResolvedValue({ ok: true });
     const carte = (affichage?: string) => (
       <CarteEcran
+        membre="nom-fictif"
         numero={1}
         total={2}
         cle="carte-fictive"
@@ -321,6 +332,7 @@ describe('la carte ne rend que sa production', () => {
     deposerMock.mockResolvedValue({ ok: true });
     const carte = (affichage: string) => (
       <CarteEcran
+        membre="nom-fictif"
         numero={1}
         total={2}
         cle="carte-fictive"
@@ -368,6 +380,7 @@ describe('le lien de son graphique a la carte 8', () => {
   const carte8 = () =>
     render(
       <CarteEcran
+        membre="nom-fictif"
         numero={8}
         total={9}
         cle="carte-fictive"
@@ -758,7 +771,10 @@ describe('un schema lit son etat pendant le rendu, jamais dans un effet', () => 
   it('sans observateur : etat final immobile, et le rangement garde sur l appareil est relu', () => {
     // The test setup provides an observer: it is taken away here, the still path is the one judged.
     vi.stubGlobal('IntersectionObserver', undefined);
-    window.sessionStorage.setItem('fx-carte-rangement:7.schema-fictif', JSON.stringify([1, null]));
+    window.sessionStorage.setItem(
+      'fx-carte-rangement:nom-fictif:7.schema-fictif',
+      JSON.stringify([1, null]),
+    );
     try {
       const { container } = schema();
       expect(phase(container)).toBe('fin');
@@ -773,7 +789,7 @@ describe('un schema lit son etat pendant le rendu, jamais dans un effet', () => 
     act(() => {
       container.querySelector<HTMLButtonElement>('button.fx-cases-case')!.click();
     });
-    expect(window.sessionStorage.getItem('fx-carte-rangement:7.schema-fictif')).toBe(
+    expect(window.sessionStorage.getItem('fx-carte-rangement:nom-fictif:7.schema-fictif')).toBe(
       JSON.stringify([0, null]),
     );
     expect(window.localStorage.length).toBe(0);
@@ -872,6 +888,7 @@ describe('le moment fort de la carte 8', () => {
     const p = productionDeLaCarte(MODULE, noeuds)!;
     return render(
       <CarteEcran
+        membre="nom-fictif"
         numero={8}
         total={9}
         cle="carte-fictive"
@@ -974,6 +991,7 @@ describe('le moment fort de la carte 8', () => {
     const filet = (faites: readonly boolean[], envoyee: boolean) => {
       const { container, unmount } = render(
         <CarteEcran
+          membre="nom-fictif"
           numero={4}
           total={9}
           cle="carte-fictive"
@@ -1257,6 +1275,7 @@ describe('un geste dans un exercice part vers le journal du membre', () => {
     const p = productionDeLaCarte(MODULE, noeuds)!;
     return render(
       <CarteEcran
+        membre="nom-fictif"
         numero={7}
         total={9}
         cle="carte-fictive"
@@ -1520,7 +1539,7 @@ describe('la mesure de la lecture : chaque bloc rendu porte son rang', () => {
         bloc('id=production-fictive', 'Une consigne fictive.') +
         bloc('id=miroir-fictif moment=apres', 'Un miroir fictif.'),
     );
-  const ecran = (suivi?: boolean) => {
+  const ecran = (suivi?: 0 | 1 | 2) => {
     const n = noeuds();
     const p = productionDeLaCarte(MODULE, n)!;
     const vus: Element[] = [];
@@ -1543,6 +1562,7 @@ describe('la mesure de la lecture : chaque bloc rendu porte son rang', () => {
     );
     const { container } = render(
       <CarteEcran
+        membre="nom-fictif"
         numero={1}
         total={2}
         cle="carte-fictive"
@@ -1562,7 +1582,7 @@ describe('la mesure de la lecture : chaque bloc rendu porte son rang', () => {
   };
 
   it('les blocs rendus, et eux seuls, portent leur rang dans l ordre ; le suivi les observe tous', () => {
-    const { corps, n, vus, construits } = ecran(true);
+    const { corps, n, vus, construits } = ecran(1);
     const blocs = [...corps.children];
     expect(blocs.length).toBeGreaterThan(1);
     // The moments not rendered on this screen (pre, apres) take no rank.
@@ -1578,6 +1598,36 @@ describe('la mesure de la lecture : chaque bloc rendu porte son rang', () => {
     const { corps, construits } = ecran();
     expect(corps.querySelectorAll(':scope > [data-bloc]').length).toBe(corps.children.length);
     expect(construits).not.toHaveBeenCalled();
+  });
+});
+
+// Card 7 said what to do without a trade, and the app added another way right under it: two instructions, one question.
+describe('sans trade, une seule consigne', () => {
+  const EXEMPLE =
+    '::: exercice etayage=exemple-travaille processus=bon issue=perte\nSituation fictive, quelle case ?\n:::\n\nRéponse : verdict fictif.\n';
+  const ligne = (consigne: string) => {
+    const noeuds = lireCarte(`${EXEMPLE}\n${bloc('id=production-fictive', consigne)}`);
+    const { container } = render(
+      <CarteLecon
+        numero={7}
+        total={9}
+        titre="Carte fictive"
+        videoId={null}
+        noeuds={noeuds}
+        faites={[]}
+        production={{ indice: noeuds.length - 1, cle: CLE }}
+        envoyer={async () => ({ niveau: 'none' })}
+      />,
+    );
+    return container.querySelector('.fx-question-sans-trade')?.textContent ?? null;
+  };
+
+  it('la carte ne dit rien : la ligne de l app renvoie a l exemple', () => {
+    expect(ligne('Ton dernier trade fictif : range-le.')).toBe(COPY['carte.question.sans-trade']);
+  });
+
+  it('la carte dit deja quoi faire : la ligne de l app se tait', () => {
+    expect(ligne('Ton dernier trade. Pas encore de trade réel ? Prends une décision.')).toBeNull();
   });
 });
 
@@ -1658,6 +1708,25 @@ describe('la reponse du second exemple travaille attend un geste', () => {
     const doc = new DOMParser().parseFromString(renderToString(carte(corps)), 'text/html');
     expect(replis(doc)[0]!.hasAttribute('open')).toBe(false);
     expect(replis(doc)[0]!.textContent).toContain('Une etude fictive.');
+  });
+
+  it('un repli qui cite des pages par leur adresse se nomme ainsi, jamais « Lire l explication »', () => {
+    const nom = (texte: string) =>
+      replis(
+        render(carte(`Un tronc fictif.\n\n::: approfondir\n${texte}\n:::\n`)).container,
+      )[0]!.querySelector('summary')!.textContent;
+    expect(nom('Une societe fictive, aide.fictive-exemple.com/regles : une phrase lue.')).toBe(
+      COPY['carte.repli.pages'],
+    );
+    expect(nom('Une etude fictive, sans adresse. Du repos (fr.) aussi.')).toBe(
+      COPY['carte.repli.ouvrir'],
+    );
+    // Its source on the first line, the address right under it: a list of sources, whatever the ending of the address.
+    const source = 'Une etude fictive, 2000, « Titre fictif ».\nAdresse : doi.fictif.org/10.1/x';
+    expect(nom(`${source}\nElle ne dit rien du reste.`)).toBe(COPY['carte.repli.pages']);
+    // An explanation first, its study after: still an explanation.
+    expect(nom(`Une explication fictive.\n${source}`)).toBe(COPY['carte.repli.ouvrir']);
+    expect(nom(`Une explication fictive.\n\n${source}`)).toBe(COPY['carte.repli.ouvrir']);
   });
 
   it('un pli entre le second exemple et sa reponse ne la laisse pas a l ecran', () => {

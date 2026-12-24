@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { ItemBanque } from './banques';
 import { lireCapturesDe, type CaptureServie } from './captures';
+import { MINUTES } from './graphique';
 import { cartesServies } from './lecons';
 import { PUBLICATION, type ModuleId } from './parcours';
 import { rapporterErreur } from './rapport-erreur';
@@ -27,9 +28,6 @@ export type ImageServie = CaptureServie & {
 export type ImagesServies = ReadonlyMap<string, ImageServie>;
 
 type AvecImage = Pick<ItemBanque, 'image' | 'imageFacultative'>;
-
-/** The time markers of a legend, as the cards write them. */
-const MINUTES = /\s*\[\d{6,12} (?:\d{1,2}:)?\d{1,2}:\d{2}\]/gu;
 
 /** Whether this question may be asked now: no image, its image drawable, or a statement that stands without it. */
 export function posable(item: AvecImage, images: ImagesServies): boolean {

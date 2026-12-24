@@ -111,7 +111,7 @@ const SOURCES: readonly Objectif[] = [
     contenu:
       "décrire par écrit, sans se relire, ses réponses aux cinq questions de la vidéo d'entrée",
     texte:
-      'Décrire par écrit, sans te relire, tes réponses aux cinq questions du début de la vidéo.',
+      'Répondre sans tes notes aux cinq questions du début de la vidéo, et voir où tu bloques.',
     processus: 'evaluer',
     connaissance: 'metacognitive',
     notions: ['independance-education.cinq-questions', 'independance-education.ou-vous-en-etes'],
@@ -133,8 +133,7 @@ const SOURCES: readonly Objectif[] = [
     verbe: 'rediger',
     contenu:
       "rédiger avant la séance ce que le marché semble faire et ce qu'il cherche à y comprendre",
-    texte:
-      'Écrire avant ta séance ce que le marché semble faire et ce que tu cherches à y comprendre.',
+    texte: 'Choisir, parmi cinq, la question à te poser avant ta prochaine séance.',
     processus: 'creer',
     connaissance: 'procedurale',
     notions: ['independance-education.reunion-du-matin'],
@@ -161,17 +160,17 @@ const SOURCES: readonly Objectif[] = [
     notions: ['independance-education.cinq-profils'],
   },
   {
-    // The objective of card 9 (without video). « juger » is not an observable verb of VERBES ;
-    // `decrire` commands the free question, the form of the card's production.
-    id: 'independance-education.juger-un-discours',
+    // The last goal of the module: its last card carries it, and its free question is the proof.
+    id: 'independance-education.decider-seul',
     module: 'independance-education',
     verbe: 'decrire',
-    contenu: "décrire avec la grille ce qu'un discours sur le trading dit et ce qu'il ne dit pas",
-    texte: "Décrire, avec la grille, ce qu'un discours sur le trading dit et ce qu'il ne dit pas.",
+    contenu: "décrire seul ce qu'il voit et ce qu'il décide, sans la consigne de personne",
+    texte:
+      'Décrire seul ce que tu vois et ce que tu décides, sans attendre la consigne de personne.',
     processus: 'evaluer',
-    connaissance: 'conceptuelle',
+    connaissance: 'metacognitive',
     notions: [
-      'independance-education.rien-a-vendre',
+      'independance-education.test-de-la-disparition',
       'independance-education.dependance-a-celui-copie',
     ],
   },
@@ -190,6 +189,7 @@ const SOURCES: readonly Objectif[] = [
       'parametres-tradingview.bon-fuseau-horaire',
       'parametres-tradingview.reglages-no-gaps-candle',
       'parametres-tradingview.reglages-rsi',
+      'parametres-tradingview.bougie-en-quatre-prix',
     ],
   },
   {
@@ -465,6 +465,7 @@ const SOURCES: readonly Objectif[] = [
       'analyse-technique-et-gestion.placement-du-sl',
       'analyse-technique-et-gestion.zones-d-attention',
       'analyse-technique-et-gestion.comparaison-taille-poussees',
+      'analyse-technique-et-gestion.ton-risque-avant-d-entrer',
     ],
   },
   {

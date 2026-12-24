@@ -28,7 +28,7 @@ vi.mock('@/lib/pedagogie/acces-formation', () => ({
 vi.mock('@/lib/pedagogie/faits', () => ({
   lireOuEnEst: async () => ({ journal: [] }),
   ouEnEst: ouMock,
-  faitsDepuisJournal: () => ({ sousUnites: new Set<string>() }),
+  faitsDepuisJournal: () => ({ sousUnites: new Set<string>(), actes: {} }),
 }));
 // The module's page also reads the before-test while the video step is open (avant-test.ts, judged in its own tests) ;
 // none here. Without these two fakes the read reached this mock, which had neither, and `formation.avant-test` was
@@ -48,6 +48,8 @@ vi.mock('@/lib/pedagogie/controle-lecture', () => ({
   lireControleDuModule: vi.fn(async () => []),
   lireRappelsDuControle: vi.fn(async () => []),
 }));
+// The exam that comes back the day after (epreuve/questions.ts, judged in its own tests) ; none waits here.
+vi.mock('@/lib/pedagogie/epreuve/questions', () => ({ epreuveQuiRevient: async () => null }));
 vi.mock('@/app/(pedagogie)/formation/actions', () => ({ commencerFormationAction: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/observability', () => ({ reportError: reportErrorMock }));
@@ -84,9 +86,10 @@ import FormationPage from '@/app/(pedagogie)/formation/page';
 import { FormationReprise } from '@/components/pedagogie/formation-nav';
 import { COPY } from '@/lib/pedagogie/copy';
 import type { OuEnEst } from '@/lib/pedagogie/faits';
-import { perleDesEtapes } from '@/lib/pedagogie/gravure/lumiere';
-import { chaineOuverte, moduleParcours } from '@/lib/pedagogie/parcours';
-import { moduleSuivant, videosPrincipales } from '@/lib/pedagogie/vue-parcours';
+import { ModuleSuivantVue } from '@/components/pedagogie/module-suivant';
+import { lireCouvertures, miniaturesDu } from '@/lib/pedagogie/illustrations';
+import { moduleParcours } from '@/lib/pedagogie/parcours';
+import { moduleSuivant, stationsDuParcours, videosPrincipales } from '@/lib/pedagogie/vue-parcours';
 
 const SLUG = 'independance-education';
 const N = moduleParcours(SLUG).etapes.length;
@@ -112,8 +115,6 @@ const aLEtape = (k: number) =>
 const auModule = (k: number) =>
   etat({ entreeVue: true, module: SLUG, etape: moduleParcours(SLUG).etapes[k]!.type });
 const MODULE_2 = etat({ module: 'parametres-tradingview', etape: 'video' });
-const RANG_VIDEO = moduleParcours(SLUG).etapes.findIndex((e) => e.type === 'video');
-const MINIATURE = [`illustrations/${VIDEO}-clair.webp`, `illustrations/${VIDEO}-sombre.webp`];
 
 type Entree = Record<string, unknown>;
 /** The index of the illustrations for module 1 and its first video: ground, parts 1 to N, thumbnail, in each theme. */
@@ -222,114 +223,63 @@ describe("l'onglet de la formation", () => {
   });
 });
 
-describe("l'ecran d'entree, la carte de la video et Revoir", () => {
-  it("avant Commencer (style A) : l'entree ne sert aucune couverture, la lumiere vivante dans la station en cours", async () => {
-    ouMock.mockReturnValue(aLEtape(0));
+/** The next module under its cover, as the end of a module shows it: its ground alone, in the two themes. */
+async function suivant() {
+  process.env.PEDAGOGIE_MEDIA_RACINE = racine('module-suivant', indexAvecLeSuivant());
+  const ou = auModule(2);
+  const { modules } = await lireCouvertures(ou);
+  const station = stationsDuParcours(ou).find((s) => s.id === SUIVANT)!;
+  return <ModuleSuivantVue station={station} couverture={modules[SUIVANT]} />;
+}
+
+describe("l'accueil de la formation et les images de l'index", () => {
+  // One line of light for every state of the home: the covers and the thumbnails are neither read nor fetched there.
+  it.each<[string, OuEnEst]>([
+    ['avant Commencer', aLEtape(0)],
+    ['module, etape 0', auModule(0)],
+    ['module, etape 3', auModule(3)],
+    ['module 2', MODULE_2],
+    ['tout est fait', etat({})],
+  ])('%s : aucune image, aucune tuile, une seule toile, rien a rapporter', async (_nom, ou) => {
+    ouMock.mockReturnValue(ou);
     const { container } = render(await FormationPage());
-    // The pile of plates and the cover of module 1 left the entry with style A: nothing is fetched for them.
     expect(fichiers(container)).toEqual([]);
-    expect(container.querySelector('.fx-pile-devant')).toBeNull();
-    expect(container.querySelectorAll('.fx-tuile')).toHaveLength(0);
-    const courante = container.querySelector(".fx-station[data-etat='courant']")!;
-    expect(courante.querySelectorAll('canvas.fx-station-lumiere')).toHaveLength(1);
-  });
-
-  it.each([0, 1, 2, 3, N - 1])(
-    "page du module, %i etape(s) faite(s) : l'affiche dessine la lumiere sans aucune image, la miniature de la video dans la ligne de son etape, le compte inchange",
-    async (k) => {
-      ouMock.mockReturnValue(auModule(k));
-      const { container } = render(await FormationPage());
-      // Style A: the poster draws the living light (its bead at his step), so no layer of the cover is fetched any more.
-      const affiche = container.querySelector('.fx-module .fx-affiche')!;
-      expect(fichiers(affiche)).toEqual([]);
-      expect(affiche.querySelectorAll('canvas.fx-plaque-lumiere')).toHaveLength(1);
-      const lignes = container.querySelectorAll('.fx-module-etapes .fx-etape');
-      expect(lignes).toHaveLength(N);
-      expect(fichiers(lignes[RANG_VIDEO]!)).toEqual(MINIATURE);
-      expect(fichiers(container.querySelector('.fx-module-etapes')!)).toEqual(MINIATURE);
-      expect(container.querySelector('.fx-etapes-tete')!.textContent).toContain(
-        COPY['module.etapes.compte'].replace('{f}', String(k)).replace('{t}', String(N)),
-      );
-      expect(reportErrorMock).not.toHaveBeenCalled();
-    },
-  );
-
-  it('au pied de la page, le module suivant recoit sa propre couverture : son fond dans les deux themes, rien du module en cours', async () => {
-    process.env.PEDAGOGIE_MEDIA_RACINE = racine('module-suivant', indexAvecLeSuivant());
-    ouMock.mockReturnValue(auModule(2));
-    const { container } = render(await FormationPage());
-    expect(fichiers(container.querySelector('.fx-suivant')!)).toEqual([
-      `illustrations/${SUIVANT}-clair.webp`,
-      `illustrations/${SUIVANT}-sombre.webp`,
-    ]);
-    expect(fichiers(container.querySelector('.fx-module .fx-affiche')!)).toEqual([]);
+    expect(container.querySelectorAll('.fx-tuile, .fx-pile')).toHaveLength(0);
+    expect(container.querySelectorAll('canvas')).toHaveLength(1);
     expect(reportErrorMock).not.toHaveBeenCalled();
-  });
-
-  it('module 1 franchi (sa derniere etape faite) : la page est celle du module 2, son affiche la lumiere, sans image', async () => {
-    ouMock.mockReturnValue(MODULE_2);
-    const { container } = render(await FormationPage());
-    const affiche = container.querySelector('.fx-module .fx-affiche')!;
-    expect(fichiers(affiche)).toEqual([]);
-    expect(affiche.querySelectorAll('.fx-tuile')).toHaveLength(0);
-    expect(affiche.querySelectorAll('canvas.fx-plaque-lumiere')).toHaveLength(1);
   });
 
   it('le bouton dit Regarder avant la video, Revoir une fois son etape faite', async () => {
     const texte = async (k: number) => {
       ouMock.mockReturnValue(auModule(k));
       const { container } = render(await FormationPage());
-      const t = container.querySelector('.fx-module-action button')!.textContent;
+      const vue = container.querySelector('.fx-ligne-vue')!;
+      const t = [...vue.querySelectorAll('.fx-ligne-corps .fx-btn')].map((b) => b.textContent);
       cleanup();
       return t;
     };
-    expect(await texte(0)).toBe(COPY['lecteur.regarder']);
-    expect(await texte(1)).toBe(COPY['lecteur.revoir']);
-    expect(await texte(N - 1)).toBe(COPY['lecteur.revoir']);
+    expect(await texte(0)).toContain(COPY['lecteur.regarder']);
+    for (const k of [1, N - 1]) {
+      expect(await texte(k)).toContain(COPY['lecteur.revoir']);
+      expect(await texte(k)).not.toContain(COPY['lecteur.regarder']);
+    }
+  });
+});
+
+describe("une image de l'index, la ou un ecran montre encore une couverture", () => {
+  it('le module suivant recoit sa propre couverture : son fond dans les deux themes, rien du module en cours', async () => {
+    const { container } = render(await suivant());
+    expect(fichiers(container)).toEqual([
+      `illustrations/${SUIVANT}-clair.webp`,
+      `illustrations/${SUIVANT}-sombre.webp`,
+    ]);
+    expect(reportErrorMock).not.toHaveBeenCalled();
   });
 
-  // The entry has no tile in style A (its current station draws the light, the modules to come draw nothing): its
-  // own test above says it serves nothing at all.
-  it.each<[string, OuEnEst]>([
-    ['module, etape 0', auModule(0)],
-    ['module, etape 3', auModule(3)],
-    ['module 2', MODULE_2],
-    ['revoir', etat({})],
-  ])(
-    '%s : aucune ancienne plaque servie ; chaque module sans couverture D26 entiere, une tuile calme sans image',
-    async (_nom, ou) => {
-      ouMock.mockReturnValue(ou);
-      const { container } = render(await FormationPage());
-      expect(container.querySelectorAll('img[src*="/plaques/"]')).toHaveLength(0);
-      const tuiles = [...container.querySelectorAll('.fx-tuile')];
-      expect(tuiles.length).toBeGreaterThan(0);
-      for (const t of tuiles) expect(t.childElementCount).toBe(0);
-    },
-  );
-
-  // Style A: Revoir's plate no longer serves the cover, it draws the light of the module's
-  // poster (a0fbee43), its bead at the end of the line: the whole chain is done.
-  it('toute la chaine franchie : la plaque de Revoir dessine la lumiere, sans image, sa perle au bout de la ligne', async () => {
-    ouMock.mockReturnValue(etat({}));
-    lumieres.length = 0;
-    const { container } = render(await FormationPage());
-    const plaque = container.querySelector('.fx-heros .fx-plaque')!;
-    expect(fichiers(plaque)).toEqual([]);
-    expect(plaque.querySelectorAll('canvas.fx-plaque-lumiere')).toHaveLength(1);
-    const total = moduleParcours(chaineOuverte().at(-1)!.id).etapes.length;
-    const perles = lumieres
-      .filter((p) => p.className === 'fx-plaque-lumiere')
-      .map((p) => p.reglages?.perle);
-    expect(perles).toEqual([perleDesEtapes({ faites: total, total })]);
-    expect(perles[0]).toBeGreaterThan(perleDesEtapes({ faites: total - 1, total }));
-  });
-
-  // The images are read where style A still shows a cover: « Revoir tes modules » (the entry serves none any more).
   it('chaque image : texte alternatif vide (decor abstrait, le texte voisin dit tout), un theme par classe, chargee seulement si elle se voit, servie entiere, sans donnee du membre', async () => {
-    ouMock.mockReturnValue(etat({}));
-    const { container } = render(await FormationPage());
+    const { container } = render(await suivant());
     const imgs = [...container.querySelectorAll('img[src*="/illustrations/"]')];
-    expect(imgs.length).toBeGreaterThanOrEqual(4);
+    expect(imgs.length).toBe(2);
     for (const img of imgs) {
       const theme = /^fx-illu-(clair|sombre)$/.exec(img.className)?.[1];
       expect(theme, img.outerHTML).toBeDefined();
@@ -346,10 +296,9 @@ describe("l'ecran d'entree, la carte de la video et Revoir", () => {
   it('en clair, l image claire charge sans attendre, la sombre seulement si elle se voit (V5-FIX-2b)', async () => {
     document.documentElement.classList.add('light');
     try {
-      ouMock.mockReturnValue(etat({}));
-      const { container } = render(await FormationPage());
+      const { container } = render(await suivant());
       const imgs = [...container.querySelectorAll('img[src*="/illustrations/"]')];
-      expect(imgs.length).toBeGreaterThanOrEqual(4);
+      expect(imgs.length).toBe(2);
       for (const img of imgs)
         expect(img.getAttribute('loading'), img.outerHTML).toBe(
           img.classList.contains('fx-illu-clair') ? 'eager' : 'lazy',
@@ -361,10 +310,9 @@ describe("l'ecran d'entree, la carte de la video et Revoir", () => {
 
   it('rendue par le serveur, chaque image reste paresseuse : il ne connait pas le theme (V5-FIX-2b)', async () => {
     const { renderToString } = await import('react-dom/server');
-    ouMock.mockReturnValue(etat({}));
-    const html = renderToString(await FormationPage());
+    const html = renderToString(await suivant());
     const imgs = html.match(/<img[^>]*\/illustrations\/[^>]*>/g) ?? [];
-    expect(imgs.length).toBeGreaterThanOrEqual(4);
+    expect(imgs.length).toBe(2);
     for (const img of imgs) expect(img, img).toContain('loading="lazy"');
   });
 
@@ -372,14 +320,13 @@ describe("l'ecran d'entree, la carte de la video et Revoir", () => {
     const { renderToString } = await import('react-dom/server');
     const { hydrateRoot } = await import('react-dom/client');
     const { act } = await import('react');
-    ouMock.mockReturnValue(etat({}));
-    const arbre = await FormationPage();
+    const arbre = await suivant();
     const hote = document.createElement('div');
     hote.innerHTML = renderToString(arbre);
     document.body.append(hote);
     const images = () => [...hote.querySelectorAll('img[src*="/illustrations/"]')];
     try {
-      expect(images().length).toBeGreaterThanOrEqual(4);
+      expect(images().length).toBe(2);
       for (const img of images()) expect(img.getAttribute('loading'), img.outerHTML).toBe('lazy');
       let racine: { unmount: () => void } | undefined;
       await act(async () => {
@@ -416,15 +363,13 @@ describe("une couverture ou une miniature que l'index nomme mais ne peut pas des
         ),
     ],
   ])(
-    '%s : la barriere d erreur de la formation, son nom seul ; jamais en silence, jamais une plaque, l affiche dessine sa lumiere',
+    '%s : la barriere d erreur de la formation, son nom seul ; jamais en silence, jamais une plaque',
     async (_nom, faire) => {
       process.env.PEDAGOGIE_MEDIA_RACINE = faire();
-      ouMock.mockReturnValue(auModule(2));
-      const { container } = render(await FormationPage());
-      const affiche = container.querySelector('.fx-module .fx-affiche')!;
-      expect(fichiers(affiche)).toEqual([]);
-      expect(affiche.querySelectorAll('canvas.fx-plaque-lumiere')).toHaveLength(1);
-      expect(container.querySelectorAll('img[src*="/plaques/"]')).toHaveLength(0);
+      ouMock.mockReturnValue(aLEtape(2));
+      const { container } = render(await FormationReprise({ userId: 'u-fictif' }));
+      expect(fichiers(container)).toEqual([]);
+      expect(container.querySelectorAll('.fx-tuile')).toHaveLength(1);
       expect(reportErrorMock).toHaveBeenCalledWith(
         'formation.illustrations',
         expect.objectContaining({
@@ -435,15 +380,12 @@ describe("une couverture ou une miniature que l'index nomme mais ne peut pas des
     },
   );
 
-  it("une miniature a qui manque un theme : rapportee de meme, et la ligne de l'etape video n'a pas d'image", async () => {
+  it('une miniature a qui manque un theme : rapportee de meme, et aucune n est rendue', async () => {
     process.env.PEDAGOGIE_MEDIA_RACINE = racine(
       'sans-miniature-sombre',
       indexComplet().filter((e) => !(e.id === VIDEO && e.theme === 'sombre')),
     );
-    ouMock.mockReturnValue(auModule(2));
-    const { container } = render(await FormationPage());
-    expect(fichiers(container.querySelector('.fx-module-etapes')!)).toEqual([]);
-    expect(fichiers(container.querySelector('.fx-module .fx-affiche')!)).toEqual([]);
+    expect(miniaturesDu(await lireCouvertures(auModule(2)), SLUG)).toEqual([]);
     expect(reportErrorMock).toHaveBeenCalledWith(
       'formation.illustrations',
       expect.objectContaining({ name: 'MiniatureIncompleteError' }),

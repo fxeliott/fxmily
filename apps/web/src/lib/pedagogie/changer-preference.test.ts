@@ -69,6 +69,7 @@ vi.mock('@/lib/pedagogie/rapport-erreur', async (orig) => ({
 import {
   changerPreference,
   CHAMPS_DE_CHOIX,
+  ecranSuivi,
   lireChoix,
   suiviDejaChoisi,
   suiviDuMembre,
@@ -220,17 +221,47 @@ describe('lireChoix et suiviDuMembre', () => {
       adaptationRefused: false,
       suiviRefuse: true,
     });
-    expect(await suiviDuMembre(MEMBRE)).toBe(false);
+    expect(await suiviDuMembre(MEMBRE)).toBe(0);
     h.db.formationPreference.findUnique.mockResolvedValueOnce({
       adaptationRefused: false,
       suiviRefuse: false,
     });
-    expect(await suiviDuMembre(MEMBRE)).toBe(true);
+    // Under the older words, the first form: the new fields never leave the screen.
+    h.db.learningEvent.findFirst.mockResolvedValueOnce({
+      payload: { valeur: false, mots: 'avant-de-commencer.1' },
+    });
+    expect(await suiviDuMembre(MEMBRE)).toBe(1);
+    // He refused, then accepted in « Tes choix »: its words announce the first form.
+    h.db.formationPreference.findUnique.mockResolvedValueOnce({ suiviRefuse: false });
+    h.db.learningEvent.findFirst.mockResolvedValueOnce({
+      payload: { valeur: false, mots: 'tes-choix.1' },
+    });
+    expect(await suiviDuMembre(MEMBRE)).toBe(1);
+  });
+
+  it('le test et une revision : mesures sous des mots qui l annoncent seulement, jamais sous un accord ancien', async () => {
+    const accord = (suiviRefuse: boolean, mots: string) => {
+      h.db.formationPreference.findUnique.mockResolvedValueOnce({ suiviRefuse });
+      h.db.learningEvent.findFirst.mockResolvedValueOnce({ payload: { valeur: false, mots } });
+    };
+    accord(false, 'avant-de-commencer.2');
+    expect(await ecranSuivi(MEMBRE)).toBe(true);
+    accord(false, 'avant-de-commencer.1');
+    expect(await ecranSuivi(MEMBRE)).toBe(false);
+    h.db.learningEvent.findFirst.mockReset();
+    h.db.formationPreference.findUnique.mockResolvedValueOnce({ suiviRefuse: true });
+    expect(await ecranSuivi(MEMBRE)).toBe(false);
+    expect(h.db.learningEvent.findFirst).not.toHaveBeenCalled();
+    // A failed read measures nothing, and the screen stays.
+    h.db.formationPreference.findUnique.mockResolvedValueOnce({ suiviRefuse: false });
+    h.db.learningEvent.findFirst.mockRejectedValueOnce(new Error('base fictive'));
+    expect(await ecranSuivi(MEMBRE)).toBe(false);
+    expect(h.rapport).toHaveBeenCalledWith('formation.preference', expect.any(Error));
   });
 
   it('une lecture en echec : rien mesure, rapporte par son nom', async () => {
     h.db.formationPreference.findUnique.mockRejectedValueOnce(new Error('base fictive'));
-    expect(await suiviDuMembre(MEMBRE)).toBe(false);
+    expect(await suiviDuMembre(MEMBRE)).toBe(0);
     expect(h.rapport).toHaveBeenCalledWith('formation.preference', expect.any(Error));
   });
 });

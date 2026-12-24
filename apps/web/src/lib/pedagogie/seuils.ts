@@ -50,7 +50,10 @@ export const RAPPELS_SUITE_JOURS = [45, 90] as const;
 /** Hours before the same recall item can be selected again (REGLES §8 quinquies ③). */
 export const REFROIDISSEMENT_H = 72;
 
-/** Recall items offered per day at most (REGLES §8 quinquies ③). */
+/**
+ * Reviews offered per 24 hours at most. The privacy page promises this number to the member (section 9, « Deux questions
+ * au plus par 24 heures »): it never rises before its sentence does (preavis-formation.test.tsx reads the number there).
+ */
 export const RAPPELS_PAR_JOUR_MAX = 2;
 
 /** Warm/cold pairs before the member sees his own calibration, as raw pairs, never a score (REGLES §8 quinquies ③). */
@@ -97,8 +100,15 @@ export const LECTURE_MOTS_PAR_MINUTE = 200;
 /** Seconds per question with choices: HYPOTHESIS, to replace by the median of the real answers. */
 export const SEC_PAR_QUESTION_A_CHOIX = 30;
 
-/** Seconds per written answer: HYPOTHESIS, to replace by the median of the real answers. */
-export const SEC_PAR_REPONSE_ECRITE = 90;
+/**
+ * Seconds per written answer: HYPOTHESIS, to replace by the median of the real answers. Six minutes, the mean of four for
+ * a plain one and eight for one that asks to open a chart first: about half of them do, and nothing in the course marks
+ * them. So a module with few of them is told a little long, the last one a little short.
+ */
+export const SEC_PAR_REPONSE_ECRITE = 360;
+
+/** Questions he meets on one video of the module at most: one at a time, until one is right. HYPOTHESIS, as above. */
+export const QUESTIONS_PAR_VIDEO = 2;
 
 /** The estimated length is rounded UP to this step, 5 minutes (never down: the member is never promised less). */
 export const ARRONDI_DUREE_SEC = 300;

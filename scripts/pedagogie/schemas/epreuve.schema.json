@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "epreuve.schema.json",
+  "title": "Épreuve d'un module",
+  "$comment": "Fichier epreuves/<module>.json, cle <module>, charge par chargeur.mjs, lu par apps/web/src/lib/pedagogie/epreuve/lecture.ts, au serveur seulement. Ce schema dit la forme du haut ; tout le reste (bougies possibles, echelle des bougies vues, trade que ses bougies confirment) est juge par EpreuveSchema d'apps/web/src/lib/pedagogie/epreuve/contenu.ts, lu et jamais recopie : motif refuse-par-l-app. Une carte ou un objectif que le module ne sert pas : carte-hors-module, objectif-hors-module.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "source", "objectifs", "risque", "revoir", "matins", "instants"],
+  "properties": {
+    "version": { "type": "integer" },
+    "source": { "type": "string" },
+    "objectifs": { "type": "object" },
+    "risque": { "type": "object" },
+    "revoir": { "type": "object" },
+    "matins": { "type": "array" },
+    "instants": { "type": "array" }
+  }
+}

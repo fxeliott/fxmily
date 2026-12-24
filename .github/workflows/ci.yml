@@ -50,7 +50,8 @@ jobs:
     # Skip drafts: humans iterate on draft PRs without expecting CI green.
     if: ${{ !(github.event.pull_request && github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 15 -> 25: with the tests of the formation this job came to 13 min 13 s.
+    timeout-minutes: 25
     # Job-scoped permissions — explicit even if same as workflow default,
     # so the next contributor doesn't have to climb up the file to read
     # what this job is allowed to do.
@@ -98,6 +99,15 @@ jobs:
         # --coverage enforces the RATCHET thresholds in vitest.config.ts
         # (fails on a coverage REGRESSION, ~1.5 pts under the measured baseline).
         run: pnpm --filter @fxmily/web test:coverage
+
+      # The two course benches live here, not with the zero-dependency guardrails: the loader reads a
+      # lesson with the app's own schemas (zod), so it needs the install above. There, they died on
+      # ERR_MODULE_NOT_FOUND before their first case. Fixtures in a temp dir, no database, no network.
+      - name: Pedagogy loader bench (empty bank, test-bank bounds, served count)
+        run: node scripts/pedagogie/test/chargeur-statut.test.mjs
+
+      - name: Subtitles bench (cut, moments that left the course, no word of a member)
+        run: node scripts/pedagogie/test/sous-titres.test.mjs
 
       - name: Build
         env:

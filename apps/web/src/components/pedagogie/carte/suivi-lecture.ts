@@ -1,7 +1,7 @@
 import { type RefObject, useEffect } from 'react';
 
 import { creerMesureCarte, type EvenementCarte } from '@/lib/pedagogie/mesure-carte';
-import type { Trace } from '@/lib/pedagogie/traces';
+import type { Suivi, Trace } from '@/lib/pedagogie/traces';
 import { ADRESSE_GESTE } from '@/lib/pedagogie/vue-parcours';
 
 /**
@@ -28,11 +28,14 @@ const TIC_MS = 30_000;
 /**
  * Marks each block rendered in the body of a card with its rank. The blocks are the direct children of the body:
  * the stylesheet spaces and widens them by that relation (`.fx-carte-corps > .fx-analogie`), so no wrapper is added
- * around them, and the blocks' own components are not touched.
+ * around them, and the blocks' own components are not touched. `lesquels` keeps some of them only (the questions of a
+ * test, `suivi-ecran.tsx`).
  */
-export function marquerBlocs(corps: HTMLElement | null): void {
+export function marquerBlocs(corps: HTMLElement | null, lesquels = '*'): void {
   if (!corps) return;
-  Array.from(corps.children).forEach((bloc, i) => bloc.setAttribute(ATTRIBUT_BLOC, String(i + 1)));
+  Array.from(corps.children)
+    .filter((bloc) => bloc.matches(lesquels))
+    .forEach((bloc, i) => bloc.setAttribute(ATTRIBUT_BLOC, String(i + 1)));
 }
 
 /** His reading still behind its closed fold (carte-lecon.tsx): on the screen there is its button, nothing to read. */
@@ -65,6 +68,12 @@ export function envoyerTrace(trace: Trace): void {
 export interface SuiviLecture {
   readonly corps: HTMLElement;
   readonly unitKey: string;
+  /** A card by default (`mesure-carte.ts`). */
+  readonly kind?: 'carte' | 'ecran' | undefined;
+  /** The form his words announce ; without it a card is sent in the first one, an `ecran` in the one it was born with. */
+  readonly forme?: 1 | 2 | undefined;
+  /** An `ecran` only: his answers are leaving, or left (`mesure-carte.ts`). */
+  readonly envoyee?: (() => boolean) | undefined;
   readonly envoyer?: ((trace: Trace) => void) | undefined;
   readonly horloge?: (() => number) | undefined;
 }
@@ -73,14 +82,20 @@ export interface SuiviLecture {
 export function poserSuiviLecture({
   corps,
   unitKey,
+  kind,
+  forme = kind === 'ecran' ? 2 : 1,
+  envoyee,
   envoyer = envoyerTrace,
   horloge = () => performance.now(),
 }: SuiviLecture): () => void {
   const blocs = Array.from(corps.querySelectorAll(`:scope > [${ATTRIBUT_BLOC}]`));
   const mesure = creerMesureCarte({
+    kind,
+    forme,
     unitKey,
     visite: crypto.randomUUID(),
     blocsTotal: blocs.length,
+    envoyee,
     cle: () => crypto.randomUUID(),
     heure: () => new Date().toISOString(),
   });
@@ -144,20 +159,20 @@ export function poserSuiviLecture({
     window.clearInterval(tic);
     observateur?.disconnect();
     tailles?.disconnect();
-    // Leaving the card inside the app (a link of the app, no `pagehide`): the slice ends here.
+    // Leaving the card inside the app (a link of the app, no `pagehide`), or its answers sent: the slice ends here.
     quittee();
   };
 }
 
-/** The follow-up of a card, set once its body is in the page ; refused (`suivi` false): no observer, no listener. */
+/** The follow-up of a card, set once its body is in the page ; refused (`suivi` 0): no observer, no listener. */
 export function useSuiviLecture(
   corps: RefObject<HTMLElement | null>,
   unitKey: string,
-  suivi: boolean,
+  suivi: Suivi,
 ): void {
   useEffect(() => {
     const el = corps.current;
     if (!suivi || !el) return undefined;
-    return poserSuiviLecture({ corps: el, unitKey });
+    return poserSuiviLecture({ corps: el, unitKey, forme: suivi });
   }, [corps, unitKey, suivi]);
 }

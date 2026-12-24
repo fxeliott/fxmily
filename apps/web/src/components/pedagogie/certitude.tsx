@@ -5,6 +5,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import { expliquerErreurAction } from '@/app/(pedagogie)/formation/actions';
 import { EnvoiGarde } from '@/components/pedagogie/envoi-garde';
+import { pagePerimee, RechargerLaPage } from '@/components/pedagogie/page-perimee';
 import type { LienCarte } from '@/lib/pedagogie/carte-de-la-notion';
 import { COPY, type CleCopy } from '@/lib/pedagogie/copy';
 import { MOT_CERTITUDE } from '@/lib/pedagogie/dessin-de-certitude';
@@ -24,8 +25,8 @@ export const MOT_RAISON = {
 } as const satisfies Record<RaisonErreur, CleCopy>;
 
 /**
- * Enter on an option of a single question: the browser would send the form by its first button, « Je devine », a
- * certitude he never chose. The keyboard reaches the three buttons by Tab, and chooses there.
+ * Enter on a radio: the browser would send the form by its first button, even one that is not on screen: « Je devine », a
+ * certitude he never chose, or the whole test, from any of its questions. The keyboard reaches the buttons by Tab.
  */
 export function bloquerEntree(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key === 'Enter') e.preventDefault();
@@ -57,7 +58,7 @@ export function BoutonsCertitude({
       <p id={ligne} className="fx-certitude-ligne">
         {COPY['certitude.question']}
       </p>
-      <div className="fx-certitude-envoi">
+      <div className="fx-certitude-envoi" data-tendre="">
         {CERTITUDES.map((c) => {
           const commun = {
             name: 'certitude',
@@ -84,7 +85,8 @@ export function BoutonsCertitude({
 
 /**
  * The test of a module: under each question, once an option is chosen, the line and its three pastilles (radio
- * choices). Inside the question's fieldset, after its options: the keyboard and a screen reader meet the question,
+ * choices). A group named by its line, never a second `fieldset`: Safari keeps a `legend` at the top of its box, whatever its
+ * place says, and here the line stands under the three words. Inside the question's fieldset, after its options: the keyboard and a screen reader meet the question,
  * its options, then « À quel point en es-tu sûr ? ».
  */
 export function PastillesCertitude({
@@ -92,16 +94,22 @@ export function PastillesCertitude({
   valeur,
   inactif,
   onChoix,
+  onSuite,
 }: {
   nom: string;
   valeur: Certitude | undefined;
   inactif: boolean;
   onChoix: (c: Certitude) => void;
+  /** Enter, once a word is taken: goes on, as « Continuer ». */
+  onSuite?: (() => void) | undefined;
 }) {
+  const ligne = useId();
   return (
-    <fieldset className="fx-certitude">
-      <legend className="fx-certitude-ligne">{COPY['certitude.question']}</legend>
-      <div className="fx-certitude-pastilles">
+    <div className="fx-certitude" role="group" aria-labelledby={ligne}>
+      <p id={ligne} className="fx-certitude-ligne">
+        {COPY['certitude.question']}
+      </p>
+      <div className="fx-certitude-pastilles" data-tendre="">
         {CERTITUDES.map((c) => (
           <label key={c} className="fx-certitude-pastille">
             <input
@@ -110,6 +118,10 @@ export function PastillesCertitude({
               value={c}
               checked={valeur === c}
               aria-disabled={inactif || undefined}
+              onKeyDown={(e) => {
+                bloquerEntree(e);
+                if (e.key === 'Enter' && valeur !== undefined && !inactif) onSuite?.();
+              }}
               onChange={() => {
                 if (!inactif) onChoix(c);
               }}
@@ -118,7 +130,7 @@ export function PastillesCertitude({
           </label>
         ))}
       </div>
-    </fieldset>
+    </div>
   );
 }
 
@@ -166,7 +178,7 @@ export function LigneApresCorrection({
   return cle ? <p className="fx-certitude-apres">{COPY[cle]}</p> : null;
 }
 
-type EtatRaison = 'libre' | 'envoi' | 'notee' | 'echec';
+type EtatRaison = 'libre' | 'envoi' | 'notee' | 'echec' | 'perime';
 
 /**
  * « Pourquoi je me suis trompé »: after a WRONG answer only, under its correction, never required. One
@@ -199,9 +211,9 @@ export function RaisonDeLErreur({
         ...evenement.current,
         payload: { attemptKey, raison: r, version: 1 },
       },
-    }).catch(() => null);
+    }).catch((err: unknown) => (pagePerimee(err) ? ('perime' as const) : null));
     occupe.current = false;
-    setEtat(res?.ok ? 'notee' : 'echec');
+    setEtat(res === 'perime' ? 'perime' : res?.ok ? 'notee' : 'echec');
   };
   return (
     <div className="fx-raison" role="group" aria-labelledby={ligne}>
@@ -227,8 +239,11 @@ export function RaisonDeLErreur({
           ? COPY['carte.auto-eval.enregistree']
           : etat === 'echec'
             ? COPY['carte.erreur.inconnue']
-            : ''}
+            : etat === 'perime'
+              ? COPY['carte.erreur.invalide']
+              : ''}
       </p>
+      {etat === 'perime' ? <RechargerLaPage /> : null}
       {raison === 'pas-compris' && carte ? (
         <p className="fx-raison-carte">
           <Link href={carte.href}>

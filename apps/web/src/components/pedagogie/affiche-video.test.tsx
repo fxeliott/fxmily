@@ -28,7 +28,7 @@ const VIDEO: VideoAffiche = {
   duree: '19 min',
   cleVideo: clesDuParcours().find((c) => c.endsWith('.video.1'))!,
   dernierePosition: null,
-  suivi: true,
+  suivi: 1,
 };
 const PREFIXE_REPRISE = COPY['lecteur.reprise'].split('{min}')[0]!.trim();
 
@@ -57,8 +57,11 @@ function poser(video: Partial<VideoAffiche> = {}) {
   );
 }
 
+/** The button under the poster ; the poster's own bears the same name, first in the page. */
+const regarder = () => screen.getAllByRole('button', { name: COPY['lecteur.regarder'] }).at(-1)!;
+
 function lancer() {
-  fireEvent.click(screen.getByRole('button', { name: COPY['lecteur.regarder'] }));
+  fireEvent.click(regarder());
   const fenetre = document.querySelector('iframe')!.contentWindow!;
   const poste = vi.spyOn(fenetre, 'postMessage').mockImplementation(() => undefined);
   return { fenetre, poste };
@@ -90,7 +93,7 @@ function quitterLaPage() {
 describe('lecteur du module : la mesure de la video', () => {
   it('la ligne Vimeo est rendue sous le bouton Regarder la video', () => {
     poser();
-    const bouton = screen.getByRole('button', { name: COPY['lecteur.regarder'] });
+    const bouton = regarder();
     const ligne = screen.getByText(COPY['lecteur.tiers'], brut);
     expect(bouton.compareDocumentPosition(ligne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -128,6 +131,8 @@ describe('lecteur du module : la mesure de la video', () => {
     const trace = TraceSchema.parse(corps.trace);
     expect(trace.unitKey).toBe(VIDEO.cleVideo);
     expect(trace.kind === 'video' && trace.mesure.plages).toEqual([[0, 2]]);
+    // Followed under the words of today (form 1): his longest pause never leaves the screen.
+    expect('pauseMaxMs' in trace.mesure).toBe(false);
   });
 
   it('lecteur demonte (lien de l app, sans pagehide ni page cachee) : la tranche part', () => {
@@ -144,6 +149,8 @@ describe('lecteur du module : la mesure de la video', () => {
     const trace = TraceSchema.parse(corps.trace);
     expect(trace.unitKey).toBe(VIDEO.cleVideo);
     expect(trace.kind === 'video' && trace.mesure.plages).toEqual([[0, 2]]);
+    // Followed under the words of today (form 1): his longest pause never leaves the screen.
+    expect('pauseMaxMs' in trace.mesure).toBe(false);
   });
 
   it('message d une autre fenetre, ou d une autre origine : ignore, ni abonnement ni envoi', () => {
@@ -184,7 +191,7 @@ describe('lecteur du module : la mesure de la video', () => {
   });
 
   it('suivi faux : ni etiquette, ni abonnement, ni reprise, ni envoi', () => {
-    poser({ dernierePosition: 760, suivi: false });
+    poser({ dernierePosition: 760, suivi: 0 });
     expect(document.body.textContent).not.toContain(PREFIXE_REPRISE);
     const { fenetre, poste } = lancer();
     dire({ event: 'ready' }, fenetre);
@@ -230,7 +237,7 @@ describe('lecteur du module : un depart demande par un lien', () => {
   it('avec un depart, aucun cadre avant le toucher : rien ne se lance seul', () => {
     poser({ depart: DEPART });
     expect(document.querySelector('iframe')).toBeNull();
-    expect(screen.getByRole('button', { name: COPY['lecteur.regarder'] })).toBeTruthy();
+    expect(regarder()).toBeTruthy();
     lancer();
     expect(document.querySelectorAll('iframe')).toHaveLength(1);
   });
@@ -247,7 +254,7 @@ describe('lecteur du module : un depart demande par un lien', () => {
   });
 
   it('suivi faux et un depart : ni message a Vimeo, ni envoi ; le depart reste dans l adresse', () => {
-    poser({ depart: DEPART, dernierePosition: 760, suivi: false });
+    poser({ depart: DEPART, dernierePosition: 760, suivi: 0 });
     const { fenetre, poste } = lancer();
     expect(document.querySelector('iframe')!.getAttribute('src')).toContain(`#t=${DEPART}s`);
     dire({ event: 'ready' }, fenetre);
@@ -355,19 +362,29 @@ describe('la ligne au-dessus de la video', () => {
     expect(lignes[0]!.textContent).toBe(LIGNE);
   });
 
-  it('la page du module pose la ligne dans l entete, apres la promesse et avant l affiche', () => {
+  it('la page du module pose la ligne une fois, apres ses mots et avant le geste qui lance la video', () => {
     const page = readFileSync(
       path.join(import.meta.dirname, '..', '..', 'app', '(pedagogie)', 'formation', 'page.tsx'),
       'utf8',
     );
-    const debut = page.indexOf('<div className="fx-module-tete">');
-    expect(debut).toBeGreaterThan(-1);
-    const tete = page.slice(debut, page.indexOf('</div>', debut));
-    // Once in the whole page, inside the head, after the promise, and the poster only comes after the head.
     expect(page.split('<LigneAvantVideo />')).toHaveLength(2);
-    expect(tete).toContain('<LigneAvantVideo />');
-    expect(tete.indexOf('fx-module-promesse')).toBeGreaterThan(-1);
-    expect(tete.indexOf('<LigneAvantVideo />')).toBeGreaterThan(tete.indexOf('fx-module-promesse'));
-    expect(page.indexOf('<PlaqueQuiVoyage>', debut)).toBeGreaterThan(debut + tete.length);
+    const ordre = ['</MotsDuPoint>', '<LigneAvantVideo />', '<BoutonRegarder />'].map((m) =>
+      page.indexOf(m),
+    );
+    expect(ordre.every((r) => r >= 0)).toBe(true);
+    expect([...ordre].sort((a, b) => a - b)).toEqual(ordre);
+  });
+});
+
+describe('le bouton de lecture pose sur l image', () => {
+  it('un rond de 64 px au moins, qui n est pas un second bouton plein', () => {
+    const css = readFileSync(
+      path.join(process.cwd(), 'src', 'app', '(pedagogie)', 'formation.css'),
+      'utf8',
+    );
+    const rond = css.split('[data-formation] .fx-affiche-rond {')[1]!.split('}')[0]!;
+    for (const cote of ['width', 'height'])
+      expect(Number(new RegExp(` ${cote}: (\\d+)px`).exec(rond)?.[1])).toBeGreaterThanOrEqual(64);
+    expect(rond).not.toContain('--fx-bleu');
   });
 });

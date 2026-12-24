@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { btnVariants } from '@/components/ui/btn';
+import { LigneEnScene } from '@/components/pedagogie/ligne-en-scene';
 import {
   DETAIL_DES_TEXTES,
   DETAIL_DES_TEXTES_FIN,
@@ -22,29 +22,46 @@ export default async function PageAccord() {
   await accesAccord();
   const t = TESTER_CONSENT;
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">{t.title}</h1>
-      <p>{t.body}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <form action={donnerAccord}>
-          <button type="submit" className={btnVariants({ kind: 'primary', size: 'm' })}>
-            {t.accept}
-          </button>
-        </form>
-        <Link href="/dashboard" className={btnVariants({ kind: 'ghost', size: 'm' })}>
-          {t.later}
-        </Link>
-      </div>
-      <section aria-labelledby="detail-des-textes" className="flex flex-col gap-4 text-sm">
-        <h2 id="detail-des-textes" className="text-lg font-semibold">
+    <main className="fx-page">
+      <LigneEnScene vue="entree">
+        <section
+          className="fx-ligne-vue fx-ligne-accord"
+          data-ligne-vue=""
+          aria-labelledby="accord-titre"
+        >
+          <div className="fx-ligne-fil" data-ligne-fil="" />
+          <div className="fx-ligne-mots" data-ligne-mots="">
+            <div className="fx-ligne-tete">
+              <h1 id="accord-titre" className="fx-ligne-titre">
+                {t.title}
+              </h1>
+            </div>
+            <div className="fx-ligne-corps">
+              <p className="fx-ligne-dit">{t.body}</p>
+              <div className="fx-ligne-gestes">
+                <form action={donnerAccord}>
+                  <button type="submit" className="fx-btn">
+                    {t.accept}
+                  </button>
+                </form>
+                <Link href="/dashboard" className="fx-ligne-second">
+                  {t.later}
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </LigneEnScene>
+      <section aria-labelledby="detail-des-textes" className="fx-ligne-textes">
+        <h2 id="detail-des-textes" className="fx-h2">
           {DETAIL_DES_TEXTES_TITRE}
         </h2>
         {DETAIL_DES_TEXTES.map((page) => (
-          <section key={page.title} className="flex flex-col gap-2">
-            <h3 className="font-semibold">{page.title}</h3>
+          <section key={page.title}>
+            <h3>{page.title}</h3>
             {page.sections.map((s) => (
-              <div key={s.title} className="flex flex-col gap-1">
-                <h4 className="font-medium">{s.title}</h4>
+              <div key={s.title}>
+                <h4>{s.title}</h4>
                 {s.text ? <p>{s.text}</p> : null}
                 {s.blocks?.map((b) => (
                   <div key={b.lead}>
@@ -52,7 +69,7 @@ export default async function PageAccord() {
                       <strong>{b.lead}</strong> {b.text}
                     </p>
                     {b.items ? (
-                      <ul className="list-disc pl-5">
+                      <ul>
                         {b.items.map((item) => (
                           <li key={item}>{item}</li>
                         ))}

@@ -56,7 +56,11 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('@/components/pedagogie/tes-choix', () => ({ TesChoix: () => null }));
 vi.mock('@/components/pedagogie/bloc-a-revoir', () => ({ BlocARevoir: () => null }));
-vi.mock('@/lib/pedagogie/faits', () => ({ lireOuEnEst: async () => ({}), ouEnEst: ouMock }));
+vi.mock('@/lib/pedagogie/faits', () => ({
+  lireOuEnEst: async () => ({}),
+  ouEnEst: ouMock,
+  faitsDepuisJournal: () => ({ sousUnites: new Set<string>(), actes: {} }),
+}));
 // L4B: the page reads the served cards of his module ; never the real base in a test.
 vi.mock('@/lib/pedagogie/lecons', () => ({ cartesServies: async () => [] }));
 vi.mock('@/app/(pedagogie)/formation/actions', () => ({ commencerFormationAction: vi.fn() }));

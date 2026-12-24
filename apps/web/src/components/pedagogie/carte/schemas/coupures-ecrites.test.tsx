@@ -95,6 +95,9 @@ describe('A4 ter: the French spacing of a visible text, one helper', () => {
     ['89 %', `89${NBSP}%`],
     ['de 3 à 5 trades', `de 3${NBSP}à${NBSP}5 trades`],
     ['de 1 à 2 à 3', `de 1${NBSP}à${NBSP}2${NBSP}à${NBSP}3`],
+    ['moins de 1 R, puis 2,5 R', `moins de 1${NBSP}R, puis 2,5${NBSP}R`],
+    // A unit alone, never the first letter of a word.
+    ['3 Règles', '3 Règles'],
   ];
   it.each(cas)('%s', (texte, attendu) => {
     expect(typographier(texte)).toBe(attendu);

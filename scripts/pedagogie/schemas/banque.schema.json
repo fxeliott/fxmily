@@ -82,6 +82,25 @@
           },
           "imageFacultative": {
             "type": "boolean"
+          },
+          "graphique": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["attributs", "lignes"],
+            "properties": {
+              "attributs": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "lignes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }

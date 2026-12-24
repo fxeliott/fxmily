@@ -41,6 +41,13 @@ const QUESTION = {
   options: ['Option fictive 0', 'Option fictive 1', 'Option fictive 2'],
 };
 const AVEC = { ...QUESTION, image: IMAGE };
+/** A rise then a fall, invented, as the server hands it. */
+const GRAPHIQUE = {
+  attributs: { id: 'question', paire: 'EURUSD', unite: 'H4', prix: 'video' },
+  texte:
+    '@bougies 100,130,90,120 120,160,110,150 150,190,145,180 180,220,170,210 210,260,200,250 ' +
+    '250,255,205,215 215,220,175,180 180,190,140,150 150,155,110,120 120,125,95,100\n@bougie 9-10 la fin',
+};
 
 let racine: Root;
 let boite: HTMLDivElement;
@@ -91,11 +98,17 @@ const repondre = async () => {
   act(() => boite.querySelector<HTMLInputElement>('.fx-porte-option input')!.click());
   const pastille = boite.querySelector<HTMLInputElement>('.fx-certitude-pastille input');
   if (pastille) act(() => pastille.click());
+  // The test is sent from all his answers together, one touch from any question.
+  act(() => boite.querySelector<HTMLButtonElement>('button.fx-scene-ou')?.click());
   const envoyer = boutons().filter((b) => b.type === 'submit');
   await act(async () => envoyer[envoyer.length - 1]!.click());
 };
 
-type Question = typeof QUESTION & { image?: typeof IMAGE; imageFacultative?: boolean };
+type Question = typeof QUESTION & {
+  image?: typeof IMAGE;
+  imageFacultative?: boolean;
+  graphique?: typeof GRAPHIQUE;
+};
 const ECRANS: readonly [string, (q: Question) => ReactNode, () => unknown][] = [
   ['la revision', (q) => <Revision question={q} pourquoi="Une ligne fictive." />, () => undefined],
   ['le test', (q) => <TestDeNotion items={[q]} cleEtape="etape-fictive" />, () => undefined],
@@ -193,11 +206,12 @@ describe('l image d une question', () => {
       expect(nom?.textContent).toBe(QUESTION.enonce);
       expect(groupe.querySelector('legend')).toBeNull();
       rendre(ecran(QUESTION));
+      // Never a `legend`: Safari keeps it at the top of its box, and a desk sets it beside its answers.
       const sans = boite.querySelector('fieldset')!;
-      expect(sans.getAttribute('aria-labelledby')).toBeNull();
-      expect(sans.firstElementChild!.outerHTML).toBe(
-        '<legend class="fx-question-libelle">Un enonce fictif.</legend>',
+      expect(document.getElementById(sans.getAttribute('aria-labelledby')!)?.textContent).toBe(
+        QUESTION.enonce,
       );
+      expect(sans.querySelector('legend')).toBeNull();
       expect(boite.querySelector('figure')).toBeNull();
     }
   });
@@ -236,5 +250,142 @@ describe('l image d une question', () => {
     );
     rendre(<CorrectionsDuTest corrections={[c('a', false)]} />);
     expect(boite.querySelector('figure')).toBeNull();
+  });
+});
+
+describe('le graphique d une question', () => {
+  const LU = { ...QUESTION, graphique: GRAPHIQUE };
+  const champ = () => boite.querySelector('.fx-graphique [role="img"]');
+
+  for (const [nom, ecran, ouvrir] of ECRANS)
+    it(`${nom} : le graphique, puis l enonce, puis les choix ; la reponse part sans rien attendre`, async () => {
+      rendre(ecran(LU));
+      ouvrir();
+      const suite = [
+        boite.querySelector('.fx-graphique'),
+        [...boite.querySelectorAll('.fx-question-libelle, .fx-porte-enonce')].find(
+          (e) => e.textContent === QUESTION.enonce,
+        ),
+        boite.querySelector('input'),
+      ].map((e) => [...boite.querySelectorAll('*')].indexOf(e!));
+      expect(suite.every((p, i) => p >= 0 && (i === 0 || p > suite[i - 1]!))).toBe(true);
+      expect(boite.querySelectorAll('.fx-graphique .fx-bougie')).toHaveLength(10);
+      expect(boite.querySelector('.fx-graphique-legende')).toBeNull();
+      await repondre();
+      expect(envoi.mock.calls).toHaveLength(1);
+    });
+
+  it('un lecteur d ecran entend ce qui se voit, dans l ordre, et jamais ce que ca veut dire', () => {
+    rendre(ECRANS[0]![1](LU));
+    expect(champ()!.getAttribute('aria-label')).toBe(
+      'Graphique en bougies, EURUSD en H4, 10 bougies. De gauche à droite, 5 vertes, 5 rouges. ' +
+        'Le plus haut est à la bougie 5, le plus bas à la bougie 1. la fin.',
+    );
+  });
+
+  it('la revision et le test : la question est nommee par son enonce, jamais par une legende cachee', () => {
+    for (const ecran of [ECRANS[0]![1], ECRANS[1]![1]]) {
+      rendre(ecran(LU));
+      const groupe = boite.querySelector('fieldset')!;
+      const nom = document.getElementById(groupe.getAttribute('aria-labelledby') ?? '');
+      expect(nom?.textContent).toBe(QUESTION.enonce);
+      expect(groupe.querySelector('legend')).toBeNull();
+    }
+  });
+
+  it('la question suivante de la video montre son propre graphique, jamais celui d avant', async () => {
+    envoi.mockResolvedValue({ ok: true, porte: { reussie: false, ancre: null } });
+    const suivante = {
+      ...LU,
+      id: 'q-2',
+      graphique: { ...GRAPHIQUE, texte: GRAPHIQUE.texte.replace('la fin', 'la suite') },
+    };
+    rendre(
+      <PorteVideo cleVideo="video-fictive" cleEtape="etape-fictive" questions={[LU, suivante]} />,
+    );
+    ouvrirLaPorte();
+    const premier = champ();
+    expect(premier!.textContent).toContain('la fin');
+    await repondre();
+    expect(champ()!.textContent).toContain('la suite');
+    expect(champ()).not.toBe(premier);
+  });
+
+  it('la correction du test revient avec lui', () => {
+    const c = {
+      itemId: 'a',
+      reussie: false,
+      reponse: 'Option fictive 1',
+      explication: null,
+      ancre: null,
+    };
+    rendre(
+      <CorrectionsDuTest corrections={[{ ...c, enonce: QUESTION.enonce, graphique: GRAPHIQUE }]} />,
+    );
+    expect(boite.querySelectorAll('li .fx-graphique')).toHaveLength(1);
+  });
+});
+
+describe('apres la reponse a une revision', () => {
+  const corriger = async (question: Question) => {
+    envoi.mockResolvedValue({
+      ok: true,
+      correction: {
+        itemId: QUESTION.id,
+        reussie: false,
+        reponse: 'Option fictive 1',
+        explication: 'Une explication fictive.',
+        ancre: null,
+      },
+    });
+    rendre(ECRANS[0]![1](question));
+    if (img()) arriver(img()!);
+    await repondre();
+    expect(boite.querySelector('form')).toBeNull();
+    expect(boite.textContent).toContain('Une explication fictive.');
+  };
+
+  for (const [nom, question, dessin] of [
+    ['son graphique', { ...QUESTION, graphique: GRAPHIQUE }, '.fx-graphique'],
+    ['son image', AVEC, 'figure.fx-capture'],
+  ] as const)
+    it(`${nom} reste, avec ce qui etait demande, au-dessus de la reponse que l explication commente`, async () => {
+      await corriger(question);
+      // On the matter of a question: the sheet of its chart and of its image is written for it.
+      expect(boite.querySelectorAll(`.fx-porte-question > ${dessin}`)).toHaveLength(1);
+      // What was asked stands in the line of the verdict, which nothing hides ; the whole statement is one touch away.
+      expect(boite.querySelector('[role="status"]')!.textContent).toContain(QUESTION.enonce);
+      expect(boite.querySelector('[role="dialog"]')!.textContent).toContain(QUESTION.enonce);
+      const places = ['[role="status"]', dessin, '.fx-porte-reponse'].map((s) =>
+        [...boite.querySelectorAll('*')].indexOf(boite.querySelector(s)!),
+      );
+      expect(places.every((p, i) => p >= 0 && (i === 0 || p > places[i - 1]!))).toBe(true);
+      // The question is answered: nothing asks for its image any more.
+      expect(boite.querySelector('[data-image-requise]')).toBeNull();
+    });
+
+  it('une question sans dessin : ce qui etait demande tient en une ligne au-dessus des reponses, sans cadre d image', async () => {
+    await corriger(QUESTION);
+    expect(boite.querySelector('.fx-porte-question, figure, .fx-graphique')).toBeNull();
+    expect(boite.querySelector('[role="status"]')!.textContent).toContain(QUESTION.enonce);
+  });
+
+  it('posee dans une autre page, elle garde sa correction de toujours : aucune salle, aucun ecran pris', async () => {
+    envoi.mockResolvedValue({
+      ok: true,
+      correction: {
+        itemId: QUESTION.id,
+        reussie: false,
+        reponse: 'Option fictive 1',
+        explication: 'Une explication fictive.',
+        ancre: null,
+      },
+    });
+    rendre(<Revision question={QUESTION} pourquoi="Une ligne fictive." seule />);
+    expect(boite.querySelector('.fx-salle, [data-prise]')).toBeNull();
+    await repondre();
+    expect(boite.textContent).toContain('Une explication fictive.');
+    expect(boite.querySelector('.fx-salle, [data-prise]')).toBeNull();
+    expect(boite.textContent).not.toContain(QUESTION.enonce);
   });
 });

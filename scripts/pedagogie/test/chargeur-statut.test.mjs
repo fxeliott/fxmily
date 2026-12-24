@@ -5,12 +5,14 @@
 // (chaine privee de fabrication) ne sert qu'une entree active : son cas n'est joue que la ou fiches.mjs existe. Fixtures
 // FICTIVES en memoire (ids 100000000x, textes inventes) ; les seules ecritures, celle du lecteur des fiches, une copie
 // des schemas et le cours ecrit fictif (B10), se font dans des dossiers temporaires, jamais sous test/.
+import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -468,6 +470,19 @@ t('V7 chargeur : un cas mal forme est hors schema ; des pieges mal ranges ont le
     );
 });
 
+t('chargeur : les familles des pieges se rangent comme eux, ou le cas est refuse', () => {
+  const avec = (familles) => refusB(depotB({ [CB]: { items: [casB(1, { familles })] } }));
+  const bonnes = { items: [casB(1, { familles: [null, 'force', 'savoir'] }), casB(2)] };
+  eq(refusB(depotB({ [CB]: bonnes, [TB]: { items: itemsTrois(8) } })), [], 'rangees, ou absentes');
+  eq(avec([null, 'inconnue', 'force']), [`banque-cas ${CB} hors-schema`], 'inconnue');
+  for (const f of [
+    [null, 'force'],
+    ['force', null, 'savoir'],
+    [null, null, 'force'],
+  ])
+    eq(avec(f), [`banque-cas ${CB} familles-mal-rangees`], JSON.stringify(f));
+});
+
 t('V7 chargeur : un cas jamais pose et un identifiant pris ailleurs sont refuses', () => {
   for (const o of [
     { options: ['a', 'b'], pieges: [null, 'croit-le-second'] },
@@ -563,6 +578,30 @@ t('B10 chargeur : un cours ecrit est charge, aucun inconnu, ses deux notions com
     'occurrences sans video',
   );
 });
+
+t(
+  'chargeur : le parcours du banc d une carte est connu, jamais charge ; ailleurs ou autrement nomme, inconnu',
+  () => {
+    const lire = (noms) =>
+      C.construire({
+        commit: 'fictif',
+        noms,
+        lire: () => 'export {};',
+        octets: () => Buffer.alloc(0),
+      });
+    const lot = lire([`cours/${MOD}/carte-fictive.parcours.mjs`]);
+    eq(
+      [lot.refus, inconnus(lot), lot.parIgnore.get('parcours'), lot.contenus],
+      [[], 0, 1, []],
+      'refus, inconnus, parcours, contenus',
+    );
+    eq(
+      inconnus(lire([`cours/${MOD}/carte-fictive.mjs`, `exercices/${MOD}/x.parcours.mjs`])),
+      2,
+      'inconnus',
+    );
+  },
+);
 
 t('B10 chargeur : un autre nom sous notions reste compte inconnu, jamais charge', () => {
   const lot = surDisque({ 'notions/autre-nom.json': DOC_ECRIT });
@@ -674,6 +713,191 @@ t('B2 chargeur : empty, more than 6, an id twice, an unknown field are refused',
     'unknown module',
   );
 });
+
+// A question keeps its name for life: once retired, the name never comes back for another question, or a member's
+// history would mix the two. Judged against the loads really played (`--chargements`, the journal of charger-cours.sh).
+const passe = (portee, items) => ({
+  commit: 'c'.repeat(40),
+  portee,
+  questions: C.questionsDe({
+    noms: Object.keys(items),
+    lire: (nom) => JSON.stringify({ items: items[nom] }),
+  }),
+});
+const repris = (maintenant, ...chargements) =>
+  C.nomsRepris(passe(null, maintenant).questions, chargements);
+const AUTRE = 'parametres-tradingview';
+
+t('noms : une question retiree qui revient avec un autre enonce est refusee, nommee', () => {
+  const autre = { ...itemB(1), enonce: 'Un autre enonce fictif' };
+  eq(
+    repris(
+      { [TB]: [itemB(0), autre] },
+      passe(null, { [TB]: itemsB(2) }),
+      passe(null, { [TB]: [itemB(0)] }),
+    ),
+    [`nom-de-question-repris ${MB}.b-1 (deja charge au ${'c'.repeat(12)})`],
+    'autre enonce',
+  );
+  const options = { ...itemB(1), options: ['a', 'c'] };
+  eq(
+    repris({ [QB]: [options] }, passe(null, { [TB]: itemsB(2) }), passe(null, { [TB]: [itemB(0)] }))
+      .length,
+    1,
+    'le meme enonce, d autres options, dans une autre banque du module',
+  );
+});
+
+t(
+  'noms : la meme question revient, une question en service se corrige, un nom neuf : rien a dire',
+  () => {
+    const [avant, apres] = [passe(null, { [TB]: itemsB(2) }), passe(null, { [TB]: [itemB(0)] })];
+    eq(repris({ [TB]: itemsB(2) }, avant, apres), [], 'la meme question');
+    eq(repris({ [TB]: [{ ...itemB(1), enonce: 'Corrige' }] }, avant), [], 'jamais retiree');
+    eq(repris({ [TB]: itemsB(9) }, avant, apres), [], 'noms neufs');
+    // Corrected while it served, then retired: it comes back as he last read it, not as it was first written.
+    const corrige = { [TB]: [itemB(0), { ...itemB(1), enonce: 'Corrige' }] };
+    eq(repris(corrige, avant, passe(null, corrige), apres), [], 'sa derniere version chargee');
+    eq(
+      repris({ [TB]: itemsB(2) }, avant, passe(null, corrige), apres).length,
+      1,
+      'sa premiere version',
+    );
+    eq(repris({ [TB]: itemsB(2) }), [], 'aucun chargement encore');
+  },
+);
+
+t(
+  'noms : un module charge seul ne retire rien aux autres, et le meme nom vit dans deux modules',
+  () => {
+    const change = { ...itemB(1), enonce: 'Un autre enonce fictif' };
+    const seul = passe(AUTRE, { [`banques/tests/${AUTRE}.json`]: itemsB(1) });
+    eq(
+      repris({ [TB]: [change] }, passe(null, { [TB]: itemsB(2) }), seul),
+      [],
+      'autre module charge',
+    );
+    eq(
+      repris(
+        { [TB]: [change] },
+        passe(null, { [`banques/tests/${AUTRE}.json`]: itemsB(2) }),
+        passe(null, {}),
+      ),
+      [],
+      'le nom d un autre module',
+    );
+  },
+);
+
+// The program, on a throwaway git repository: the journal names the whole commit, --sql writes it too, and a reused
+// name writes no file.
+t(
+  'noms : le programme lit --chargements, garde le commit entier, et n ecrit aucun SQL sur un nom repris',
+  () => {
+    const d = mkdtempSync(join(tmpdir(), 'chargeur-noms-test-'));
+    const depot = join(d, 'cours');
+    mkdirSync(join(depot, 'banques', 'tests'), { recursive: true });
+    const git = (...a) => {
+      const r = spawnSync(
+        'git',
+        [
+          '-C',
+          depot,
+          '-c',
+          'user.name=banc',
+          '-c',
+          'user.email=banc@exemple.invalid',
+          '-c',
+          'commit.gpgsign=false',
+          ...a,
+        ],
+        { encoding: 'utf8' },
+      );
+      if (r.status !== 0) throw new Error(`git ${a[0]} : ${r.stderr}`);
+      return r.stdout.trim();
+    };
+    git('init', '-q');
+    const version = (items) => {
+      writeFileSync(join(depot, ...TB.split('/')), JSON.stringify({ items }));
+      git('add', '-A');
+      git('commit', '-q', '-m', 'cours fictif');
+      return git('rev-parse', 'HEAD');
+    };
+    const v1 = version(itemsB(9));
+    const v2 = version(itemsB(8));
+    const v3 = version([...itemsB(8), { ...itemB(8), enonce: 'Un autre enonce fictif' }]);
+    const v4 = version([...itemsB(8), { ...itemB(9), enonce: 'Un autre enonce fictif' }]);
+    const jamaisServi = version([...itemsB(8), { ...itemB(9), enonce: 'Un enonce de repetition' }]);
+    const chargements = join(d, 'chargements.tsv');
+    // As charger-cours.sh writes it: hour, commit of the course repository, scope, file, base, kb_version.
+    const ligne = (commit, base = 'fxmily-postgres/fxmily') =>
+      `2026-01-01T00:00:00Z\t${commit}\ttous\t${'0'.repeat(64)}\t${base}\t${'e'.repeat(40)}\n`;
+    const essai = (commit) => ligne(commit, 'fxmily-postgres/repetition');
+    const jouer = (commit, lus) => {
+      const [sql, journal] = [join(d, `${commit}.sql`), join(d, `${commit}.txt`)];
+      const r = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL('../chargeur.mjs', import.meta.url)),
+          ...['--tous', '--commit', commit, '--sql', sql, '--journal', journal],
+          ...(lus ? ['--chargements', chargements] : []),
+        ],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, PEDAGOGIE_CONTENU: depot.replaceAll('\\', '/') },
+        },
+      );
+      return {
+        code: r.status,
+        sortie: r.stdout + r.stderr,
+        sql: existsSync(sql),
+        journal: existsSync(journal) ? readFileSync(journal, 'utf8').split('\n') : [],
+      };
+    };
+    writeFileSync(chargements, `# journal fictif\n${ligne(v1)}${ligne(v2)}`);
+    const refuse = jouer(v3, true);
+    eq([refuse.code, refuse.sql], [1, false], `nom repris : ${refuse.sortie}`);
+    const motif = `REFUS-DETAIL nom-de-question-repris ${MB}.b-8 (deja charge au ${v1.slice(0, 12)})`;
+    eq(refuse.journal.includes(motif), true, 'le refus nomme');
+    const juste = jouer(v4, true);
+    eq([juste.code, juste.sql], [0, true], `nom neuf : ${juste.sortie}`);
+    eq(juste.journal.includes(`COMMIT=${v4}`), true, 'le commit entier au journal');
+    eq(juste.journal.includes('CHARGEMENTS 2 lus'), true, 'les chargements comptes');
+    // A rehearsal on another base served nobody: its last load hides no retired name, its names stay free.
+    writeFileSync(chargements, `${ligne(v1)}${ligne(v2)}${essai(v1)}`);
+    const cache = jouer(v3, true);
+    eq(
+      [cache.code, cache.journal.includes(motif)],
+      [1, true],
+      `repetition apres : ${cache.sortie}`,
+    );
+    writeFileSync(chargements, `${ligne(v1)}${essai(jamaisServi)}${ligne(v2)}`);
+    const libre = jouer(v4, true);
+    eq(libre.code, 0, `nom de repetition : ${libre.sortie}`);
+    eq(libre.journal.includes('CHARGEMENTS 2 lus'), true, 'la repetition n est pas comptee');
+    // No load of production at all: not the journal of the server, and nothing could be judged.
+    writeFileSync(chargements, essai(v1));
+    const aucun = jouer(v4, true);
+    eq([aucun.code, /aucun chargement/.test(aucun.sortie)], [2, true], 'que des repetitions');
+    writeFileSync(chargements, `2026-01-01T00:00:00Z\t${v1}\ttous\t${'0'.repeat(64)}\n`);
+    const sansBase = jouer(v4, true);
+    eq([sansBase.code, /ligne 1 illisible/.test(sansBase.sortie)], [2, true], 'ligne sans base');
+    // Without the journal of the loads the names are not judged, and it is said.
+    const sans = jouer(v3, false);
+    eq(sans.code, 0, 'sans --chargements');
+    eq(/CHARGEMENTS non lus/.test(sans.sortie), true, 'dit au lieu de se taire');
+    writeFileSync(chargements, 'une ligne qui ne nomme aucun commit\n');
+    eq(jouer(v4, true).code, 2, 'journal illisible : aveugle, jamais un refus ni un vert');
+    // A line cut before its scope would name no module: every reused name would pass in silence.
+    writeFileSync(chargements, `2026-01-01T00:00:00Z\t${v1}\n`);
+    const coupe = jouer(v4, true);
+    eq([coupe.code, /ligne 1 illisible/.test(coupe.sortie)], [2, true], 'ligne sans portee');
+    writeFileSync(chargements, ligne('f'.repeat(40)));
+    eq(jouer(v4, true).code, 2, 'commit absent du depot du cours');
+    rmSync(chargements);
+    eq(jouer(v4, true).code, 2, 'journal absent');
+  },
+);
 
 if (ko.length) {
   process.stdout.write(`KO ${n - ko.length}/${n}\n${ko.map((k) => `  ${k}`).join('\n')}\n`);

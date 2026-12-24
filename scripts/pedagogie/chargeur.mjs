@@ -6,7 +6,7 @@
 // Liste FERMEE des familles chargees (tout autre chemin est compte IGNORES, jamais charge) : notions (table NotionRef,
 // une ligne par notion, ses apparitions video par video), chapitres, satellites (cle <module>.<rang>, rang = position de
 // la video dans son module, lue dans parcours.ts ; jamais l'identifiant Vimeo), captures (une ligne par capture),
-// plaques (une ligne par module), banque-questions, banque-tests, banque-cas, remarques, carte (cours/<module>/<carte>.md),
+// plaques (une ligne par module), sous-titres (une ligne par video servie), banque-questions, banque-tests, banque-cas, remarques, carte (cours/<module>/<carte>.md),
 // exercice (exercices/<fiche>.md), attendus (attendus/<module>/<id>.json, cle <module>.<id> de la question : la grille
 // privee, jamais projetee au membre ; ce que son schema ne dit pas est juge plus bas). Chaque
 // document JSON est valide contre son schema de scripts/pedagogie/schemas
@@ -19,12 +19,23 @@
 // document disparu est archive (retired_at), jamais supprime. Tout passe par sonde-ombre.mjs (role fxmily_ombre, base
 // fxmily_shadow), en une transaction.
 // Usage : --tous | --module <slug>   [--journal <f>] [--rejeu] [--annule] [--commit <sha>] [--racine <dossier>]
-//         [--comparer <dossier>] [--schemas <dossier>]
+//         [--comparer <dossier>] [--schemas <dossier>] [--chargements <f>]
+//         --pages-lues --chargements <f>
 //         --empreinte [<slug>] | --sql <f> (ecrit le SQL sans l'executer ; un depot refuse n'ecrit rien, sortie 1) | --contrat
 //   --racine lit un dossier du disque (fictif, ou une extraction retouchee) et IMPOSE --annule : rien n'en entre en base.
 //   --schemas <dossier> (avec --racine seulement) : les schemas viennent de ce dossier (un test y met un schema casse).
 //   --comparer <dossier> : dans UNE transaction toujours annulee, charge d'abord le depot (ou --racine), puis le dossier ;
 //   les comptes juges sont ceux de la seconde passe (ce que changerait le dossier), independants de l'etat de la base.
+//   --chargements <f> : le journal des chargements joues, copie du serveur (ops/scripts/charger-cours.sh y ajoute une ligne
+//   par chargement : heure, commit du depot du cours, portee, fichier, base, kb_version). Seuls ceux de la base de
+//   production comptent : une repetition n'a rien servi. Les questions de chaque commit se relisent dans git : un nom de
+//   question retire qui revient avec un autre enonce ou d'autres options est refuse (nom-de-question-repris), sinon
+//   l'histoire d'un membre melerait deux questions. Sans lui, --sql dit que les noms ne sont pas juges.
+//   --pages-lues juge, le jour ou on le joue, le cours que les membres lisent (le dernier chargement de chaque module, lu
+//   dans ce journal) : une page de regles citee, lue il y a plus de 30 jours, est un refus. Il n'ecrit rien. A jouer chaque
+//   jour tant qu'un module qui cite de telles pages est en ligne : le controle du chargement ne voit que son propre jour.
+//   Le journal d'un chargement porte COMMIT=<le commit entier du cours>, --sql compris : le texte d'une version remplacee
+//   ne vit plus que la, dans git.
 //   --rejeu joue lui aussi en transaction annulee : il prouve par ses comptes qu'il n'ecrirait rien, et un rejeu qui
 //   ecrirait ne peut rien valider avant de sortir en 1.
 // Grammaire des dernieres lignes (REGLES §14) : ECRITURES=<n> REFUS=<n> RETIREES=<n> EMPREINTE=egale|ecart.
@@ -37,8 +48,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { canonique, MARQUE_ABANDON, porteAncienCadre } from './lib/commun.mjs';
-import { lireListe, refusDessins } from './lib/dessins.mjs';
+import { lireListe, refusDessins, refusScenes } from './lib/dessins.mjs';
+import { refusPagesLues, refusPagesServies } from './lib/pages-lues.mjs';
 import { SchemaCasse, validerDocument } from './lib/schema.mjs';
+import { refusSousTitres } from './lib/sous-titres.mjs';
+// Le lecteur du graphique d'une question et les minutes d'une legende : ceux de l'app, importes tels quels (lib/dessins.mjs).
+import { lireGraphiqueDeQuestion, MINUTES } from '../../apps/web/src/lib/pedagogie/graphique.ts';
 import { psql, BASE, ROLE, REPO, horodatage } from './sonde-ombre.mjs';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -46,6 +61,18 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 // recopie. Un satellite se cle par son module et son rang.
 const { PARCOURS } = await import(
   pathToFileURL(path.join(REPO, 'apps', 'web', 'src', 'lib', 'pedagogie', 'parcours.ts')).href
+);
+// The schema of a practice exercise and of its candles, as the app parses them (pratique/exercice.ts): read, never
+// copied, so a file the loader accepts is a file the app shows.
+const APPLI_PRATIQUE = await import(
+  pathToFileURL(
+    path.join(REPO, 'apps', 'web', 'src', 'lib', 'pedagogie', 'pratique', 'exercice.ts'),
+  ).href
+);
+// The schema of the exam of a module, read for the same reason (epreuve/contenu.ts).
+const APPLI_EPREUVE = await import(
+  pathToFileURL(path.join(REPO, 'apps', 'web', 'src', 'lib', 'pedagogie', 'epreuve', 'contenu.ts'))
+    .href
 );
 /** Cle d'un satellite : `<module>.<rang>` (rang de 1, parmi les videos de son module), ou null hors parcours. */
 export function cleSatellite(vimeoId) {
@@ -79,11 +106,16 @@ const reponseNommee = (i) => {
 const piegesRanges = (i) =>
   i.pieges.length === i.options.length &&
   i.pieges.every((p, k) => (p === null) === (k === i.reponse));
+// Les familles (facultatives) se rangent comme les pieges : une par idee fausse, aucune sur la bonne reponse. Decalees, elles
+// diraient d'un membre une facon de decider qui est celle d'une autre option.
+const famillesRangees = (i) =>
+  i.familles === undefined ||
+  (i.familles.length === i.pieges.length &&
+    i.familles.every((f, k) => (f === null) === (i.pieges[k] === null)));
 // Une question peut montrer une capture du cours : `image`, l'id du bloc `::: capture id=...` d'une carte du
 // MEME module. Les captures d'une carte, lues comme l'app les lit (lecon/schema.ts, `lireCarte`, puis
 // images-questions.ts) : sans l'en-tete de la carte, le dernier id du bloc, une legende sans ses minutes. Recopie parce
 // que ces modules exigent le serveur de l'app ; un changement de l'un se reporte dans l'autre.
-const MINUTES = /\s*\[\d{6,12} (?:\d{1,2}:)?\d{1,2}:\d{2}\]/gu;
 export function capturesDe(texte) {
   const lues = [];
   let bloc = null;
@@ -111,11 +143,28 @@ const motsDe = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()} `;
+const ditDans = (option, legendes) => {
+  const m = motsDe(option);
+  // Les deux espaces qui bordent les mots comptent : 4, deux lettres ou chiffres.
+  return m.length >= 4 && legendes.some((l) => motsDe(l).includes(m));
+};
 const donneLaReponse = (i, legendes) =>
-  (Array.isArray(i.reponse) ? i.reponse : [i.reponse])
-    .map((v) => motsDe(typeof v === 'number' ? i.options[v] : v))
-    // Les deux espaces qui bordent les mots comptent : 4, deux lettres ou chiffres.
-    .some((m) => m.length >= 4 && legendes.some((l) => motsDe(l).includes(m)));
+  (Array.isArray(i.reponse) ? i.reponse : [i.reponse]).some((v) =>
+    ditDans(typeof v === 'number' ? i.options[v] : v, legendes),
+  );
+// Une question peut porter son propre graphique (`graphique`, les attributs et les lignes d'un bloc de carte). Ce qui s'y
+// lit avant l'essai (legende, mots poses sur le marche) ne montre pas la bonne option du doigt ; des mots qui nomment
+// TOUTES les options (zone 1, zone 2, zone 3) n'en montrent aucune.
+const defautGraphique = (c) => {
+  for (const i of c.body.items) {
+    if (i.graphique === undefined) continue;
+    const { servi, dits, fautes } = lireGraphiqueDeQuestion(i.graphique);
+    if (!servi) return `graphique-illisible ${i.id} : ${fautes[0]}`;
+    if (donneLaReponse(i, dits) && !i.options.every((o) => ditDans(o, dits)))
+      return `graphique-donne-la-reponse ${i.id}`;
+  }
+  return null;
+};
 // Un fichier d'image que l'app saura dessiner : l'en-tete d'un WebP qui dit sa taille, ses trois formes, et pas un debut
 // de fichier coupe (captures.ts, `dimensionsWebp` et `captureSous`, recopie pour la meme raison que `capturesDe`).
 export function estWebp(b) {
@@ -155,6 +204,9 @@ export const FAMILLES = [
   },
   { famille: 'chapitres', re: /^chapitres\/(\d+)\.json$/, schema: 'chapitres' },
   { famille: 'satellites', re: /^satellites\/(\d+)\.json$/, schema: 'satellites' },
+  // The words of a served video, cut in subtitles by sous-titres.mjs: one row per video, key <vimeo id>, read by the app
+  // (sous-titres.ts) for a member who reached that video.
+  { famille: 'sous-titres', re: /^sous-titres\/(\d+)\.json$/, schema: 'sous-titres' },
   { famille: 'captures', re: /^captures\/captures\.json$/, schema: 'captures' },
   { famille: 'plaques', re: /^plaques\/plaques\.json$/, schema: 'plaques' },
   { famille: 'banque-questions', re: /^banques\/questions\/([a-z0-9-]+)\.json$/, schema: 'banque' },
@@ -168,11 +220,53 @@ export const FAMILLES = [
   // B2 : the before-test of a module (avant-tests/<module>.json, { items: [ids] }), key <module>, read by the app
   // (banques.ts `idsDeLAvantTest`, then avant-test.ts `lireAvantTest`, all or nothing).
   { famille: 'avant-test', re: /^avant-tests\/([a-z0-9-]+)\.json$/, schema: 'avant-test' },
+  // The practice on a real market (pratique/<id>.json, its candles beside it in pratique/<id>.bougies.json), one row
+  // per exercise, key <id>, body { exercice, bougies }, read by the app (pratique/lecture.ts) once module 5 is done.
+  { famille: 'pratique', re: /^pratique\/([a-z0-9-]+)\.json$/, schema: 'pratique' },
+  // The exam at the end of a module (epreuves/<module>.json: real markets never shown in the course), key <module>, read by
+  // the server alone (epreuve/lecture.ts) ; a module without a file keeps its test as it is.
+  { famille: 'epreuve', re: /^epreuves\/([a-z0-9-]+)\.json$/, schema: 'epreuve' },
 ];
+// The module after which the practice opens: its rows carry it (pratique/acces.ts `MODULE_PRATIQUE`, the same value).
+const MODULE_PRATIQUE = 'analyse-technique-et-gestion';
+const BOUGIES_PRATIQUE = /^pratique\/([a-z0-9-]+)\.bougies\.json$/;
+// Fewer candles than this do not show a market. The detail keeps 24 because the film starts with its last 24 (the open
+// seen against the close, `QUEUE_DU_FILM` of exercice-pratique.tsx) ; the film, one day of hourly candles at least.
+export const BOUGIES_MIN = { contexte: 20, detail: 24, film: 24 };
+// The candles of one exercise, judged against its file: the first reason to refuse them, or null. The order of the
+// checks is the order of the refusals (absent, unreadable, out of schema, too short, out of order, another market, cut).
+export function refusBougies(ex, texte, schemaBougies, appli) {
+  if (texte === null) return 'bougies-absentes';
+  let b;
+  try {
+    b = JSON.parse(texte.replace(/^﻿/, ''));
+  } catch {
+    return 'bougies-illisibles';
+  }
+  if (validerDocument(schemaBougies, b).length) return 'bougies-hors-schema';
+  const series = ['contexte', 'detail', 'film'];
+  if (series.some((s) => b[s].bougies.length < BOUGIES_MIN[s])) return 'bougies-trop-courtes';
+  const enOrdre = (x, i, t) =>
+    x.h >= Math.max(x.o, x.c) && x.l <= Math.min(x.o, x.c) && (i === 0 || x.t > t[i - 1].t);
+  if (!series.every((s) => b[s].bougies.every(enOrdre))) return 'bougies-desordre';
+  const m = ex.marche;
+  if (b.instrument !== m.instrument || series.some((s) => b[s].unite !== m[s].unite))
+    return 'bougies-autre-marche';
+  const film = b.film.bougies;
+  if (
+    b.coupe !== m.coupe ||
+    ['contexte', 'detail'].some((s) => b[s].bougies.at(-1).t > m.coupe) ||
+    film[0].t <= m.coupe ||
+    film[0].t < m.film.depuis ||
+    film.at(-1).t > m.film.jusqua
+  )
+    return 'coupe-hors-bougies';
+  return appli.BougiesExerciceSchema.safeParse(b).success ? null : 'bougies-refusees-par-l-app';
+}
 // Toute racine d'une famille est lue : un dossier de famille absent d'ici s'ignorait sans un mot (K5 n.7 et n.8 :
 // attendus/ l'etait) ; ce qu'une racine porte hors du nom de sa famille est compte « inconnus ».
 const RACINES_LUES =
-  /^(notions|chapitres|satellites|captures|plaques|banques|cours|exercices|attendus|avant-tests)\//;
+  /^(notions|chapitres|satellites|sous-titres|captures|plaques|banques|cours|exercices|attendus|avant-tests|pratique|epreuves)\//;
 // The bound the app reads (banques.ts, `AvantTestSchema`, max 6) : the schema subset has no maxItems.
 const AVANT_TEST_MAX = 6;
 // Ce qu'une racine lue porte et qui n'est jamais charge, par classe nommee ; tout autre fichier ignore est compte
@@ -182,6 +276,8 @@ const IGNORES_CONNUS = [
   { classe: 'images', re: /^(captures|plaques)\/.+\.(webp|avif)$/ }, // octets servis par la route media, jamais en base
   { classe: 'choix', re: /^plaques\/choix\.json$/ }, // choix des couvertures (decision D26), jamais servi
   { classe: 'repli', re: /^banques\/repli-ia\.json$/ }, // banque de repli de l'IA, chargee par la phase 12
+  { classe: 'bougies', re: BOUGIES_PRATIQUE }, // lues avec leur exercice, jamais seules (bougies-sans-exercice)
+  { classe: 'parcours', re: /^cours\/[^/]+\/[^/]+\.parcours\.mjs$/ }, // parcours du banc, jamais servi
 ];
 
 const dire = (s) => process.stdout.write(`${s}\n`);
@@ -293,11 +389,22 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
   if (src.noms.includes('corpus/MANIFESTE.json'))
     manifeste = JSON.parse(src.lire('corpus/MANIFESTE.json'));
   const moduleVideo = (id) => manifeste?.ids?.[id]?.module ?? null;
+  // The passages of a video that left the course ; the file absent, none did.
+  const horsCours = () =>
+    src.noms.includes('exemptions/hors-cours.json')
+      ? JSON.parse(src.lire('exemptions/hors-cours.json')).horsCours
+      : [];
+  // Who speaks in the replays: without this file, no replay is loaded.
+  const membres = () =>
+    src.noms.includes('corpus/sous-titres-membres.json')
+      ? JSON.parse(src.lire('corpus/sous-titres-membres.json'))
+      : null;
   const contenus = [],
     notions = new Map(),
     refus = [],
     parFamille = new Map(),
     parIgnore = new Map();
+  const idsPratique = new Set();
   let ignores = 0,
     retirees = 0;
   const compter = (f, k, n = 1) => {
@@ -360,7 +467,8 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
       refuser('ligne-marquee');
       continue;
     }
-    if (chaines(doc).some((s) => porteAncienCadre(s))) {
+    // His own words, heard in the video itself: the old frame is judged on what the course writes, never on them.
+    if (fam.famille !== 'sous-titres' && chaines(doc).some((s) => porteAncienCadre(s))) {
       refuser('ancien-cadre');
       continue;
     }
@@ -408,6 +516,13 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
         continue;
       }
       pousser(s.cle, s.module, doc);
+    } else if (fam.famille === 'sous-titres') {
+      const v = PARCOURS.flatMap((p) => p.videos.map((x) => ({ ...x, module: p.id }))).find(
+        (x) => x.vimeoId === m[1] && x.role !== 'archivee',
+      );
+      const raison = refusSousTitres(doc, m[1], v, horsCours(), membres());
+      if (raison) refuser(raison);
+      else pousser(m[1], v.module, doc);
     } else if (fam.famille.startsWith('banque-')) {
       // Deux defauts que le schema ne sait pas dire, juges sur tout item a deux options au
       // moins (un item a moins de deux options ne sert rien), que l'app le serve aujourd'hui ou non : la base garde la
@@ -420,6 +535,8 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
       else if (juges.some((i) => !reponseNommee(i))) refuser('reponse-hors-options');
       else if (fam.famille === 'banque-cas' && !doc.items.every(piegesRanges))
         refuser('pieges-mal-ranges');
+      else if (fam.famille === 'banque-cas' && !doc.items.every(famillesRangees))
+        refuser('familles-mal-rangees');
       else pousser(m[1], m[1], doc);
     } else if (fam.famille === 'attendus') {
       // L1b etape 9 : ce que les treize mots-cles du schema ne savent pas dire se juge ici, chacun son motif : deux a
@@ -460,8 +577,43 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
       else if (doc.items.length > AVANT_TEST_MAX) refuser('items-hors-bornes');
       else if (new Set(doc.items).size !== doc.items.length) refuser('id-en-double');
       else pousser(m[1], m[1], doc);
+    } else if (fam.famille === 'pratique') {
+      // The id is the name of the file: two files never carry one exercise, and the journal names it by this id.
+      const deja = idsPratique.has(doc.id);
+      idsPratique.add(doc.id);
+      const nomBougies = `pratique/${m[1]}.bougies.json`;
+      const raison =
+        doc.id !== m[1]
+          ? deja
+            ? 'id-en-double'
+            : 'id-hors-nom'
+          : !APPLI_PRATIQUE.ExerciceSchema.safeParse(doc).success
+            ? 'refuse-par-l-app'
+            : refusBougies(
+                doc,
+                src.noms.includes(nomBougies) ? src.lire(nomBougies) : null,
+                schema('pratique-bougies'),
+                APPLI_PRATIQUE,
+              );
+      if (raison) refuser(raison);
+      else
+        pousser(m[1], MODULE_PRATIQUE, {
+          exercice: doc,
+          bougies: JSON.parse(src.lire(nomBougies).replace(/^﻿/, '')),
+        });
+    } else if (fam.famille === 'epreuve') {
+      if (!APPLI_EPREUVE.EpreuveSchema.safeParse(doc).success) refuser('refuse-par-l-app');
+      else pousser(m[1], m[1], doc);
     } else {
       pousser(fam.famille, null, doc);
+    }
+  }
+  // Candles whose exercise is absent would be ignored in silence: refused, named.
+  for (const nom of src.noms) {
+    const b = BOUGIES_PRATIQUE.exec(nom);
+    if (b && !src.noms.includes(`pratique/${b[1]}.json`)) {
+      refus.push(`pratique ${nom} bougies-sans-exercice`);
+      compter('pratique', 'refus');
     }
   }
   const lignesNotions = [...notions.values()].map((o) => ({
@@ -575,7 +727,7 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
       const servis = servisL.length;
       const ids = c.body.items.map((i) => i.id);
       const amenees = c.family === 'banque-cas' ? notionsEnRevision(c.module_id) : new Set();
-      const image = defautImage(c);
+      const image = defautImage(c) ?? defautGraphique(c);
       if (new Set(ids).size !== ids.length) refuserL('id-en-double');
       else if (ids.some((id) => dansUneAutreBanque(c, id))) refuserL('id-dans-deux-banques');
       else if (image) refuserL(image);
@@ -606,10 +758,27 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
         refuserL('test-tout-en-images');
     } else if (c.family === 'avant-test') {
       // Each id names a served item of the test bank of the same module, counted as the app counts it (`servisDe`) :
-      // an id it would not serve makes `lireAvantTest` drop the whole before-test, silently.
+      // an id it would not serve makes `lireAvantTest` drop the whole before-test, silently. So does a question read on a
+      // chart: the before-test draws none.
       const test = contenus.find((x) => x.family === 'banque-tests' && x.module_id === c.module_id);
-      const servis = new Set((test ? servisDe(test) : []).map((i) => i.id));
+      const servis = new Set(
+        (test ? servisDe(test) : []).filter((i) => i.graphique === undefined).map((i) => i.id),
+      );
       if (c.body.items.some((id) => !servis.has(id))) refuserL('id-hors-test');
+    } else if (c.family === 'epreuve') {
+      // A passage to see again leads to a card of the module, and a gesture proves an objective of the module: anything
+      // else would send him nowhere, or never count.
+      const cartes = new Set(
+        contenus
+          .filter((x) => x.family === 'carte' && x.module_id === c.module_id)
+          .map((x) => String(x.content_key).slice(c.module_id.length + 1)),
+      );
+      const nommees = [c.body.risque.carte, ...Object.values(c.body.revoir).map((r) => r.carte)];
+      if (nommees.some((x) => !cartes.has(x))) refuserL('carte-hors-module');
+      else if (Object.keys(c.body.objectifs).some((o) => !o.startsWith(`${c.module_id}.`)))
+        refuserL('objectif-hors-module');
+      else if (!contenus.some((x) => x.family === 'banque-tests' && x.module_id === c.module_id))
+        refuserL('epreuve-sans-questions');
     }
   }
   for (const n of lignesNotions) {
@@ -639,6 +808,7 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
     const nom = `dessins/${mod}.json`;
     const liste = src.noms.includes(nom) ? lireListe(src.lire(nom)) : undefined;
     for (const r of refusDessins(cartes, liste)) refus.push(`dessins ${mod} ${r}`);
+    for (const r of refusScenes(cartes)) refus.push(`scene ${mod} ${r}`);
   }
   // Les refus se jugent sur le depot ENTIER, quelle que soit la portee : un defaut d'un autre module se voit aussi.
   const cles = new Set();
@@ -694,6 +864,79 @@ export function construire(src, portee, dossierSchemas = path.join(ICI, 'schemas
     parIgnore,
     parModule,
   };
+}
+
+// ---- Les noms des questions : un nom retire ne revient jamais pour une autre question --------------------------------
+// Les questions d'un depot, `<module>.<id>` -> l'empreinte de ce que le membre lit (l'enonce, ses options, et son graphique
+// s'il en a un : le meme enonce se pose sur plusieurs marches), dans les trois banques d'un module : un id y est unique
+// (id-dans-deux-banques). Lues telles quelles, jamais contre le schema du jour.
+export function questionsDe(src) {
+  const questions = new Map();
+  for (const { famille, re } of FAMILLES) {
+    if (!famille.startsWith('banque-')) continue;
+    for (const nom of src.noms) {
+      const module = re.exec(nom)?.[1];
+      if (!module) continue;
+      const texte = src.lire(nom);
+      const doc = JSON.parse(texte.charCodeAt(0) === 0xfeff ? texte.slice(1) : texte);
+      for (const i of doc.items ?? [])
+        questions.set(
+          `${module}.${i.id}`,
+          empreinte([
+            i.enonce ?? null,
+            i.options ?? null,
+            ...(i.graphique === undefined ? [] : [i.graphique]),
+          ]),
+        );
+    }
+  }
+  return questions;
+}
+// Les refus des noms, contre les chargements joues dans leur ordre ({ commit, portee (null : tous), questions }). Une
+// question du dernier chargement de son module est en service : elle se corrige sous son nom. Sinon elle a ete retiree :
+// elle ne revient que la meme, comparee a la derniere version chargee.
+export function nomsRepris(questions, chargements) {
+  const refus = [];
+  for (const [nom, forme] of questions) {
+    const module = nom.slice(0, nom.indexOf('.'));
+    const siens = chargements.filter((c) => c.portee === null || c.portee === module);
+    if (siens.at(-1)?.questions.has(nom)) continue;
+    const avant = siens.findLast((c) => c.questions.has(nom));
+    if (avant && avant.questions.get(nom) !== forme)
+      refus.push(`nom-de-question-repris ${nom} (deja charge au ${avant.commit.slice(0, 12)})`);
+  }
+  return refus;
+}
+// La base que lisent les membres, telle que charger-cours.sh l'ecrit (PRODUCTION).
+const BASE_PRODUCTION = 'fxmily-postgres/fxmily';
+// Le journal des chargements : une ligne par chargement, ses champs separes par une tabulation, le commit en deuxieme, la
+// portee en troisieme, la base en cinquieme. Une ligne qu'on ne sait pas lire rend la mesure impossible, jamais verte ; un
+// journal sans aucun chargement de la production aussi : le premier est du 22/12/2026, ce n'est donc pas le bon journal.
+function lireChargements(fichier) {
+  let texte;
+  try {
+    texte = fs.readFileSync(fichier, 'utf8');
+  } catch {
+    aveugle('chargements : journal absent ou illisible');
+  }
+  const contenu = lireContenuArobase();
+  const lus = new Map();
+  const chargements = texte
+    .split(/\r?\n/)
+    .filter((l) => l.trim() && !l.startsWith('#'))
+    .flatMap((l, i) => {
+      const [, commit, portee, , base] = l.split('\t');
+      if (!/^[0-9a-f]{40}$/.test(commit ?? '') || !portee || !base)
+        aveugle(`chargements : ligne ${i + 1} illisible`);
+      if (base !== BASE_PRODUCTION) return [];
+      if (!lus.has(commit)) {
+        const src = sourceGit(contenu, commit);
+        lus.set(commit, { src, questions: questionsDe(src) });
+      }
+      return [{ commit, portee: portee === 'tous' ? null : portee, ...lus.get(commit) }];
+    });
+  if (chargements.length === 0) aveugle('chargements : aucun chargement de la production');
+  return chargements;
 }
 
 // ---- SQL : un seul document par table, dans un litteral dollar a etiquette tiree au hasard et verifiee absente ---------
@@ -815,6 +1058,14 @@ if (estPrincipal) {
     );
     process.exit(0);
   }
+  if (a[0] === '--pages-lues') {
+    if (!val('--chargements')) aveugle('--pages-lues exige --chargements');
+    const chargements = lireChargements(val('--chargements'));
+    const refus = refusPagesServies(chargements, Date.now());
+    for (const r of refus) dire(`REFUS-DETAIL ${r}`);
+    dire(`PAGES-LUES CHARGEMENTS=${chargements.length} REFUS=${refus.length}`);
+    process.exit(refus.length > 0 ? 1 : 0);
+  }
   const racine = val('--racine');
   const dossierSchemas = val('--schemas');
   // Un schema de test ne juge jamais contenu@ : --schemas n'existe qu'avec --racine, qui impose --annule.
@@ -837,7 +1088,7 @@ if (estPrincipal) {
   const L = [];
   const cmd =
     `node scripts/pedagogie/chargeur.mjs ${a.filter((x, i) => !(a[i - 1] === '--journal' || x === '--journal')).join(' ')}`.trim();
-  L.push(`# produit-par: ${cmd} ${horodatage()}`, `commande: ${cmd}`);
+  L.push(`# produit-par: ${cmd} ${horodatage()}`, `commande: ${cmd}`, `COMMIT=${srcA.commit}`);
   const ecrireJournal = () => {
     if (!val('--journal')) return;
     fs.mkdirSync(path.dirname(path.resolve(val('--journal'))), { recursive: true });
@@ -857,6 +1108,24 @@ if (estPrincipal) {
     aveugle(e.message);
   }
   if (lotA) lot.refus.push(...lotA.refus.map((r) => `passe1 ${r}`));
+  // The day enters here, never in construire : the same course always builds the same lot. --empreinte only reads.
+  if (a[0] !== '--empreinte') lot.refus.push(...refusPagesLues(src, portee ?? null, Date.now()));
+  if (val('--chargements')) {
+    const chargements = lireChargements(val('--chargements'));
+    L.push(`CHARGEMENTS ${chargements.length} lus`);
+    // Une banque refusee plus haut peut etre illisible : ses noms se jugent quand le reste est propre.
+    if (lot.refus.length === 0) {
+      const portees = [...questionsDe(src)].filter(
+        ([nom]) => !portee || nom.startsWith(`${portee}.`),
+      );
+      lot.refus.push(...nomsRepris(new Map(portees), chargements));
+    }
+  } else if (val('--sql')) {
+    const l =
+      'CHARGEMENTS non lus (--chargements absent) : un nom de question repris n est pas juge';
+    L.push(l);
+    dire(l);
+  }
   const texteSql = sql(lot, {
     kb: src.commit,
     portee: portee ?? null,
@@ -884,6 +1153,12 @@ if (estPrincipal) {
     } catch {
       // E9-8 : un fichier qu'on ne peut pas ecrire est une panne d'environnement, jamais un refus (1).
       aveugle('sql impossible a ecrire');
+    }
+    // Ce chemin est celui de la production : son journal garde le commit, comme les autres.
+    try {
+      ecrireJournal();
+    } catch {
+      aveugle('journal impossible a ecrire');
     }
     dire(`SQL ecrit (${Buffer.byteLength(texteSql)} octets), rien d'execute`);
     process.exit(0);

@@ -69,7 +69,14 @@ describe('listFormationAnswersForAdmin', () => {
   it('leaves out the one-touch pre-question: the text of an option, not his words', async () => {
     vi.mocked(db.formationFreeAnswer.findMany).mockResolvedValue([] as never);
     await listFormationAnswersForAdmin();
-    expect((appel().where as { moment: unknown }).moment).toEqual({ not: 'pre' });
+    expect((appel().where as { moment: { notIn: string[] } }).moment.notIn).toContain('pre');
+  });
+
+  // Product decision, asked whether he would read these sentences: « Non, ça reste à lui ».
+  it('leaves out his sentence « si... alors »: it stays his, the owner does not read it here', async () => {
+    vi.mocked(db.formationFreeAnswer.findMany).mockResolvedValue([] as never);
+    await listFormationAnswersForAdmin();
+    expect((appel().where as { moment: { notIn: string[] } }).moment.notIn).toContain('si-alors');
   });
 
   // Review of the lot: a deleted account keeps its rows until the purge, thirty days later. Every other admin view
@@ -84,7 +91,10 @@ describe('listFormationAnswersForAdmin', () => {
   it('filters on nothing else, never on what a text says', async () => {
     vi.mocked(db.formationFreeAnswer.findMany).mockResolvedValue([] as never);
     await listFormationAnswersForAdmin();
-    expect(appel().where).toEqual({ moment: { not: 'pre' }, user: { status: { not: 'deleted' } } });
+    expect(appel().where).toEqual({
+      moment: { notIn: ['pre', 'si-alors'] },
+      user: { status: { not: 'deleted' } },
+    });
   });
 
   it('selects his words, the question, the moment and his name ; never the answer of an AI: none exists', async () => {

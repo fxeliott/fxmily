@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Ligne = Record<string, unknown> & { userId: string; attemptKey: string; itemId: string };
 
@@ -41,6 +41,12 @@ vi.mock('@/lib/pedagogie/revisions-lecture', () => ({
   ),
 }));
 vi.mock('@/lib/pedagogie/rapport-erreur', () => ({ rapporterErreur: vi.fn() }));
+// Section 9 with the sentence the return waits for (retour.ts), as if it were already said there.
+vi.mock('@/lib/legal/preavis-formation', async (importOriginal) => {
+  const vrai = await importOriginal<typeof import('@/lib/legal/preavis-formation')>();
+  const dite = { lead: '', text: 'quand tu rouvres la formation' };
+  return { ...vrai, PRIVACY_SECTION_9: [...vrai.PRIVACY_SECTION_9, dite] };
+});
 vi.mock('@/lib/pedagogie/lecons', () => ({ cartesServies: servies }));
 vi.mock('@/lib/pedagogie/faits', () => ({ faitsDuMembre: faits }));
 
@@ -561,5 +567,33 @@ describe('les gains de « Tes maitrises » apres une revision', () => {
     rangerGainsMock.mockClear();
     await tenterRevisionAction({ attemptKey: 'pas-une-cle', itemId: 'q1', choix: 0 });
     expect(rangerGainsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('tenterRevisionAction : la question du retour, hors des deux premieres de la liste', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  const envoyer = (itemId: string) => tenterRevisionAction({ attemptKey: cle(), itemId, choix: 1 });
+  beforeEach(() => {
+    // The list of the day asks q1 ; the last card he finished has q2 due.
+    dues.mockImplementation(async (_u: string, _le: Date, carte?: boolean) => [
+      due(ITEMS[carte ? 1 : 0]!),
+    ]);
+  });
+
+  it('reglage allume : sa reponse est rangee comme une revision, elle compte dans les deux du jour', async () => {
+    vi.stubEnv('PEDAGOGIE_RETOUR', 'oui');
+    expect(await envoyer('q2')).toMatchObject({ ok: true });
+    expect(lignes).toHaveLength(1);
+    expect(String(lignes[0]!.seriesId).startsWith(PREFIXE_REVISION)).toBe(true);
+    expect(await envoyer('q3')).toEqual({ ok: false, error: 'unknown_item' });
+    expect(lignes).toHaveLength(1);
+  });
+
+  it('reglage eteint : refusee comme aujourd hui, sans seconde lecture', async () => {
+    expect(await envoyer('q2')).toEqual({ ok: false, error: 'unknown_item' });
+    expect(lignes).toHaveLength(0);
+    expect(dues).toHaveBeenCalledTimes(1);
   });
 });

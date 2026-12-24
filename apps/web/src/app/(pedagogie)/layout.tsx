@@ -1,4 +1,16 @@
 import './formation.css';
+import './formation-blocs.css';
+import './formation-dire-non.css';
+import './formation-pose-ta-zone.css';
+import './formation-reponse-eliott.css';
+import './formation-refus.css';
+import './formation-compare-les-poussees.css';
+import './formation-scene.css';
+import './formation-question.css';
+import './formation-avant.css';
+import './formation-epreuve.css';
+import './formation-fin.css';
+import './formation-ligne.css';
 
 import { RetourDeVue } from '@/components/pedagogie/carte/retour-de-vue';
 import { GardeErreurs } from '@/components/pedagogie/garde-erreurs';

@@ -157,12 +157,29 @@ describe('the mirror of the end test, drawn: one line per certainty, falling whe
   it('drawn: one trait of recall per name pushed down, inside the drawing hidden from a reader', () => {
     const html = renderToStaticMarkup(
       createElement(DessinDeCertitude, {
-        reponses: [r('devine', true), r('plutot', true), r('certain', true)],
+        reponses: [
+          r('devine', true),
+          r('plutot', true),
+          ...Array.from({ length: 19 }, () => r('certain', true)),
+          r('certain', false),
+        ],
       }),
     );
     expect(html.match(/class="fx-calibrage-rappel"/g)).toHaveLength(2);
     expect(html).toMatch(
       /<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*fx-calibrage-rappel[\s\S]*<\/svg>/,
+    );
+  });
+
+  it('every answer right: the count of « Certain » alone, no drawing and no word about errors', () => {
+    const rendu = (reponses: ReturnType<typeof r>[]) =>
+      renderToStaticMarkup(createElement(DessinDeCertitude, { reponses }));
+    const juste = rendu([r('plutot', true), r('certain', true)]);
+    expect(juste).toContain('fx-calibrage-dit');
+    expect(juste).not.toMatch(/<svg|fx-calibrage-legende/);
+    expect(rendu([r('plutot', true)])).toBe('');
+    expect(rendu([r('plutot', false), r('certain', true)])).toMatch(
+      /<svg[\s\S]*fx-calibrage-legende/,
     );
   });
 

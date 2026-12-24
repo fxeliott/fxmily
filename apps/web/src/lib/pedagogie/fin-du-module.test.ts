@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { COPY } from './copy';
+import { niveauAlerte } from './detection';
 import { empreinteEnonce } from './empreinte';
 import type { ActesModule } from './etats';
 import { moduleOuvert } from './etats';
-import type { TypeEtape } from './parcours';
+import { ORDRE, type ModuleId, type TypeEtape } from './parcours';
 import { enonceStockable } from './question-libre';
 
 const m = vi.hoisted(() => ({
@@ -18,12 +19,31 @@ const m = vi.hoisted(() => ({
   freeCreate: vi.fn(),
   freeMany: vi.fn(),
   freeFirst: vi.fn(),
+  exAnte: vi.fn(),
   faits: vi.fn(),
   revalidate: vi.fn(),
   miroir: vi.fn(),
   portes: vi.fn(),
+  /** A chain of its own for the day a sixth module opens ; null, the real one. */
+  chaine: { ids: null as null | readonly string[] },
+  /** Whether the privacy page says the distress filter reads his texts again. */
+  annoncee: { oui: false },
+}));
+vi.mock('@/lib/legal/preavis-formation', async (original) => ({
+  ...(await original<typeof import('@/lib/legal/preavis-formation')>()),
+  relectureAnnoncee: () => m.annoncee.oui,
 }));
 vi.mock('server-only', () => ({}));
+vi.mock('./parcours', async (original) => {
+  const vrai = await original<typeof import('./parcours')>();
+  return {
+    ...vrai,
+    chaineOuverte: () =>
+      m.chaine.ids
+        ? vrai.PARCOURS.filter((x) => m.chaine.ids!.includes(x.id))
+        : vrai.chaineOuverte(),
+  };
+});
 vi.mock('next/cache', () => ({ revalidatePath: m.revalidate }));
 // The bound of free-text sends is proved in `limite-textes.test.ts` ; here every send is under it.
 vi.mock('@/lib/pedagogie/limite-textes', () => ({ envoiTexteRefuse: () => false }));
@@ -38,6 +58,7 @@ vi.mock('@/lib/db', () => ({
     },
     learningEvent: { createMany: m.eventCreate, findMany: m.eventMany },
     formationFreeAnswer: { create: m.freeCreate, findMany: m.freeMany, findFirst: m.freeFirst },
+    trainingExAnte: { findUnique: m.exAnte },
     $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
   },
 }));
@@ -64,11 +85,19 @@ import {
   tenterTestAction,
 } from '@/app/(pedagogie)/formation/actions';
 
-import { correctionsDuDernierTest, manquesDuMiroir, miroirDuModule } from './fin-du-module';
+import {
+  correctionsDuDernierTest,
+  manquesDuMiroir,
+  miroirDuModule,
+  RAPPEL_DU_MIROIR,
+} from './fin-du-module';
 import { TOUS } from './tous-publies.test-aide';
 
 const M1 = 'independance-education' as const;
 const M2 = 'parametres-tradingview' as const;
+const M3 = 'prop-firms' as const;
+const M4 = 'comprehension-de-marche' as const;
+const M5 = 'analyse-technique-et-gestion' as const;
 // FICTIVE bank: invented texts, never an item of the real bank.
 const BANQUE = {
   items: [
@@ -183,6 +212,20 @@ describe('L4C-5: the corrections of his last series, read from the rows kept', (
     expect(await correctionsDuDernierTest('u-fictif', M1)).toEqual([]);
   });
 
+  it('ses options et le rang de sa reponse, lu par son texte ; reformulee, plusieurs, ou d avant la colonne : aucun rang', async () => {
+    m.attemptFirst.mockResolvedValueOnce({ seriesId: 's-fictive' });
+    m.attemptMany.mockResolvedValueOnce([
+      { itemId: 't-fictif-1', reussie: false, choix: ['B'] },
+      { itemId: 't-fictif-1', reussie: false, choix: ['Une option retiree'] },
+      { itemId: 't-fictif-1', reussie: false, choix: ['A', 'B'] },
+      { itemId: 't-fictif-1', reussie: false, choix: null },
+    ]);
+    const c = await correctionsDuDernierTest('u-fictif', M1);
+    expect(c.map((x) => x.choix)).toEqual([1, undefined, undefined, undefined]);
+    expect(c.every((x) => x.options?.join() === 'A,B')).toBe(true);
+    expect(m.attemptMany.mock.calls.at(-1)![0]).toMatchObject({ select: { choix: true } });
+  });
+
   it('defaut existant (CONTROLE-ECRIRE) : une serie de revision n est jamais prise pour le dernier test', async () => {
     m.attemptFirst.mockResolvedValueOnce(null);
     expect(await correctionsDuDernierTest('u-fictif', M1)).toEqual([]);
@@ -255,7 +298,10 @@ describe('L4C-6: the witnesses of the mirror (REGLES §15 point 23), red when a 
       siAlors: null,
       rappel: null,
       lettre: 'a-ecrire',
+      lettreRendue: null,
+      palier: null,
       seul: false,
+      niveau: null,
     });
   });
   it('the last self-assessment is the last one the server received, whatever the clock of his device says', async () => {
@@ -291,9 +337,9 @@ describe('L4C-6: the witnesses of the mirror (REGLES §15 point 23), red when a 
   });
 });
 
-describe('card 8 recalled, his letter kept and never read back', () => {
+describe('card 8 recalled, his letter kept and never shown', () => {
   const q = { questionKey: `${M1}.q-fictive`, enonce: 'Q fictive', enonceVu: 'e'.repeat(64) };
-  it('module 1: his card 8 answer (moment carte) beside the pair ; his letter known kept, its text never selected', async () => {
+  it('module 1: his card 8 answer (moment carte) beside the pair ; his letter known kept, its text not selected before the page says it', async () => {
     m.miroir.mockReturnValue(q);
     m.portes.mockReturnValue([]);
     m.freeMany.mockResolvedValue([
@@ -312,7 +358,7 @@ describe('card 8 recalled, his letter kept and never read back', () => {
     );
     expect(m.freeFirst.mock.calls[0]![0]).toEqual({
       where: { userId: 'u-fictif', questionKey: `${M1}.lettre`, moment: 'lettre' },
-      select: { id: true },
+      select: { id: true, answerText: false },
     });
   });
   it('the card 8 answer only from its card moment: another moment under the same key is not recalled', async () => {
@@ -341,6 +387,176 @@ describe('card 8 recalled, his letter kept and never read back', () => {
   });
 });
 
+describe('what module 1 promised to give back: his letter where the formation ends, card 8 at each level', () => {
+  const CARTE_8 = `${M1}.le-test-de-la-disparition`;
+  const LIEN = 'https://www.tradingview.com/x/fictif/';
+  /** 23:30 UTC is already the next day in Paris. */
+  const LE = new Date('2026-12-22T23:30:00Z');
+  const du = (n: number) => `Module ${n}${COPY['meta.separateur']}23 décembre 2026`;
+  const rang = (questionKey: string, moment: string, answerText: string) => ({
+    questionKey,
+    moment,
+    questionText: `Question de ${moment} fictive ?`,
+    answerText,
+    createdAt: LE,
+  });
+  const CARTE = rang(CARTE_8, 'carte', 'Mots fictifs du module 1.');
+  const REPLAY = rang(`${M2}.mon-premier-replay`, 'carte', 'Attente fictive du replay.');
+  const LETTRE = rang(`${M1}.lettre`, 'lettre', 'Lettre fictive\nen deux lignes.');
+  /** The fake base answers only the keys it is asked, as the real one does. */
+  const base = (...lignes: ReturnType<typeof rang>[]) =>
+    m.freeMany.mockImplementation(
+      async ({ where }: { where: { questionKey: string | { in: string[] } } }) => {
+        const k = where.questionKey;
+        return lignes.filter((l) =>
+          typeof k === 'string' ? l.questionKey === k : k.in.includes(l.questionKey),
+        );
+      },
+    );
+  /** His sealed reports, by module ; a module left out has none. */
+  const scelle = (lectures: Partial<Record<ModuleId, string>>) =>
+    m.exAnte.mockImplementation(
+      async ({ where }: { where: { userId_exAnteKey: { exAnteKey: string } } }) => {
+        const de = where.userId_exAnteKey.exAnteKey.replace('.compte-rendu', '') as ModuleId;
+        const daily = lectures[de];
+        return daily ? { rubrics: { 'lecture-daily': daily }, sealedAt: LE } : null;
+      },
+    );
+  const miroirDe = (module: ModuleId) => miroirDuModule('u-fictif', module, []);
+  beforeEach(() => {
+    m.chaine.ids = null;
+    m.miroir.mockReturnValue(null);
+    m.portes.mockReturnValue([]);
+    m.freeFirst.mockResolvedValue({ id: 'l-fictive' });
+    m.exAnte.mockResolvedValue(null);
+  });
+
+  it('module 5 closes the formation: his letter whole, dated on the clock of Paris', async () => {
+    base(LETTRE);
+    expect((await miroirDe(M5)).lettreRendue).toEqual({
+      texte: 'Lettre fictive\nen deux lignes.',
+      quand: du(1),
+    });
+  });
+  it.each([M1, M2, M3, M4])(
+    '%s does not close it: his letter is neither read nor shown',
+    async (module) => {
+      base(LETTRE);
+      expect((await miroirDe(module)).lettreRendue).toBeNull();
+      expect(m.freeMany.mock.calls[0]![0].where.questionKey.in).not.toContain(`${M1}.lettre`);
+    },
+  );
+  it('no letter written: nothing at the end, never an empty place', async () => {
+    base(CARTE);
+    expect((await miroirDe(M5)).lettreRendue).toBeNull();
+  });
+
+  it('module 2: his words and his chart of module 1, dated, beside the expectation of his first replay', async () => {
+    base(CARTE, rang(CARTE_8, 'lien', LIEN), REPLAY);
+    expect((await miroirDe(M2)).palier).toEqual({
+      alors: {
+        quand: du(1),
+        question: 'Question de carte fictive ?',
+        consigne: true,
+        reponse: 'Mots fictifs du module 1.',
+      },
+      lien: LIEN,
+      entre: [],
+      duJour: {
+        quand: du(2),
+        question: 'Question de carte fictive ?',
+        consigne: true,
+        reponse: 'Attente fictive du replay.',
+      },
+    });
+    expect(m.exAnte).not.toHaveBeenCalled();
+  });
+  const LU = (n: number) => ({
+    quand: du(n),
+    question: COPY['compte-rendu.avant.lecture-daily'],
+    consigne: false,
+    reponse: `Lecture fictive du module ${n}.`,
+  });
+  const ATTENTE = {
+    quand: du(2),
+    question: 'Question de carte fictive ?',
+    consigne: true,
+    reponse: 'Attente fictive du replay.',
+  };
+  it.each([
+    [M4, LU(4), [ATTENTE]],
+    [M5, LU(5), [ATTENTE, LU(4)]],
+  ] as const)(
+    '%s: the daily reading of its sealed report, and his words of every level before it, oldest first',
+    async (module, duJour, entre) => {
+      base(CARTE, rang(CARTE_8, 'lien', LIEN), REPLAY);
+      scelle({ [M4]: LU(4).reponse, [M5]: LU(5).reponse });
+      const { palier } = await miroirDe(module);
+      expect(palier?.lien).toBe(LIEN);
+      expect(palier?.duJour).toEqual(duJour);
+      expect(palier?.entre).toEqual(entre);
+      expect(m.exAnte.mock.calls.at(-1)![0].where).toEqual({
+        userId_exAnteKey: { userId: 'u-fictif', exAnteKey: `${module}.compte-rendu` },
+      });
+    },
+  );
+  it('a level where he kept nothing is left out, never an empty side', async () => {
+    base(CARTE);
+    scelle({ [M5]: LU(5).reponse });
+    expect((await miroirDe(M5)).palier).toMatchObject({ entre: [], duJour: LU(5) });
+  });
+  it('a sixth module open one day: his letter and the last level move to it by themselves', async () => {
+    const [m6] = ORDRE.slice(5, 6);
+    m.chaine.ids = ORDRE.slice(0, 6);
+    base(LETTRE, CARTE, REPLAY);
+    scelle({ [M4]: LU(4).reponse, [M5]: LU(5).reponse });
+    expect(await miroirDe(M5)).toMatchObject({ lettreRendue: null, palier: null });
+    const dernier = await miroirDe(m6!);
+    expect(dernier.lettreRendue?.texte).toBe('Lettre fictive\nen deux lignes.');
+    expect(dernier.palier?.entre).toEqual([ATTENTE, LU(4)]);
+  });
+  it.each([M1, M3])('%s is no level: card 8 does not come back there', async (module) => {
+    base(CARTE, rang(CARTE_8, 'lien', LIEN));
+    expect((await miroirDe(module)).palier).toBeNull();
+    expect(m.exAnte).not.toHaveBeenCalled();
+  });
+  it('nothing written at card 8: nothing comes back, whatever he wrote since', async () => {
+    base(REPLAY);
+    scelle({ [M4]: LU(4).reponse });
+    expect((await miroirDe(M2)).palier).toBeNull();
+    expect((await miroirDe(M4)).palier).toBeNull();
+  });
+  it('no link given, nothing of the day: said absent, never invented', async () => {
+    base(CARTE);
+    expect((await miroirDe(M4)).palier).toMatchObject({ lien: null, entre: [], duJour: null });
+  });
+
+  it('every text given back is read again, once the page says it: his stored distress brings its level, the address of his chart never', async () => {
+    onTestFinished(() => void (m.annoncee.oui = false));
+    m.annoncee.oui = true;
+    const FORT = 'Si je perds encore, alors je pense au suicide.';
+    base({ ...LETTRE, answerText: FORT });
+    expect((await miroirDe(M5)).niveau).toBe('high');
+    base({ ...CARTE, answerText: FORT });
+    expect((await miroirDe(M2)).niveau).toBe('high');
+    base(CARTE, { ...REPLAY, answerText: FORT });
+    expect((await miroirDe(M2)).niveau).toBe('high');
+    expect((await miroirDe(M4)).niveau).toBe('high');
+    base(CARTE);
+    scelle({ [M4]: FORT });
+    expect((await miroirDe(M4)).niveau).toBe('high');
+    expect((await miroirDe(M5)).niveau).toBe('high');
+    scelle({ [M4]: 'Lecture fictive calme.' });
+    expect((await miroirDe(M4)).niveau).toBeNull();
+    const ADRESSE = 'https://www.tradingview.com/x/suicide/';
+    // The witness: read like his words, this address alone would bring the help.
+    expect(niveauAlerte(ADRESSE)).toBe('high');
+    base(CARTE, rang(CARTE_8, 'lien', ADRESSE));
+    const { palier, niveau } = await miroirDe(M4);
+    expect({ lien: palier?.lien, niveau }).toEqual({ lien: ADRESSE, niveau: null });
+  });
+});
+
 describe('le serveur dit quand le miroir l invite a jouer sa seance seul', () => {
   const q = { questionKey: `${M1}.q-fictive`, enonce: 'Q fictive', enonceVu: 'e'.repeat(64) };
   const avecPhrase = async (module: typeof M1 | typeof M2, texte: string | null) => {
@@ -366,6 +582,81 @@ describe('le serveur dit quand le miroir l invite a jouer sa seance seul', () =>
   it('module 1, une phrase de detresse moyenne : aucune invitation non plus', async () => {
     // A sentence the lexicon's own tests read « medium » (detection.test.ts), never « high ».
     expect(await avecPhrase(M1, "Je n'en peux plus.")).toBe(false);
+  });
+  it('chaque texte que le miroir remontre est relu, des que la page le dit ; avant, sa phrase « si... alors » seule', async () => {
+    onTestFinished(() => void (m.annoncee.oui = false));
+    m.miroir.mockReturnValue(q);
+    m.portes.mockReturnValue([]);
+    m.freeFirst.mockResolvedValue(null);
+    const niveau = async (questionKey: string, moment: string, answerText: string) => {
+      m.freeMany.mockResolvedValue([{ questionKey, moment, answerText }]);
+      return (await miroirDuModule('u-fictif', M1, [])).niveau;
+    };
+    const FORT = 'Si je perds encore, alors je pense au suicide.';
+    // What the page names today, and nothing more than it names.
+    expect(await niveau(`${M1}.si-alors`, 'si-alors', "Je n'en peux plus.")).toBe('medium');
+    expect(await niveau(q.questionKey, 'avant', FORT)).toBeNull();
+    expect(await niveau(q.questionKey, 'apres', FORT)).toBeNull();
+    expect(await niveau(RAPPEL_DU_MIROIR[M1]!, 'carte', FORT)).toBeNull();
+    m.annoncee.oui = true;
+    expect(await niveau(q.questionKey, 'avant', FORT)).toBe('high');
+    expect(await niveau(q.questionKey, 'apres', FORT)).toBe('high');
+    expect(await niveau(`${M1}.si-alors`, 'si-alors', "Je n'en peux plus.")).toBe('medium');
+    expect(await niveau(RAPPEL_DU_MIROIR[M1]!, 'carte', FORT)).toBe('high');
+    expect(await niveau(q.questionKey, 'avant', 'Reponse fictive calme.')).toBeNull();
+  });
+  it('module 1, une phrase calme mais une detresse dans un autre texte remontre : aucune invitation, des que la page le dit', async () => {
+    onTestFinished(() => void (m.annoncee.oui = false));
+    m.annoncee.oui = true;
+    m.miroir.mockReturnValue(q);
+    m.portes.mockReturnValue([]);
+    m.freeFirst.mockResolvedValue(null);
+    const phrase = {
+      questionKey: `${M1}.si-alors`,
+      moment: 'si-alors',
+      answerText: 'Si phrase fictive, alors fictive.',
+    };
+    for (const [questionKey, moment] of [
+      [RAPPEL_DU_MIROIR[M1]!, 'carte'],
+      [q.questionKey, 'avant'],
+      [q.questionKey, 'apres'],
+    ]) {
+      m.freeMany.mockResolvedValue([
+        phrase,
+        { questionKey, moment, answerText: "Je n'en peux plus." },
+      ]);
+      const { seul, niveau } = await miroirDuModule('u-fictif', M1, []);
+      expect([moment, seul, niveau]).toEqual([moment, false, 'medium']);
+    }
+  });
+  it('sa lettre gardee parle de detresse : aucune invitation, des que la page dit que ses textes sont relus', async () => {
+    m.miroir.mockReturnValue(q);
+    m.portes.mockReturnValue([]);
+    m.freeMany.mockResolvedValue([
+      {
+        questionKey: `${M1}.si-alors`,
+        moment: 'si-alors',
+        answerText: 'Si phrase fictive, alors fictive.',
+      },
+    ]);
+    // As the base answers: the text only when it is selected.
+    const lettre = (texte: string) =>
+      m.freeFirst.mockImplementation(async (a: { select: { answerText: boolean } }) => ({
+        id: 'l-fictive',
+        ...(a.select.answerText ? { answerText: texte } : {}),
+      }));
+    m.annoncee.oui = true;
+    try {
+      lettre("Je n'en peux plus.");
+      const miroir = await miroirDuModule('u-fictif', M1, []);
+      // Only said kept: no word of it is shown, so no help stands over the mirror.
+      expect([miroir.seul, miroir.niveau, miroir.lettre]).toEqual([false, null, 'gardee']);
+      expect(JSON.stringify(miroir)).not.toContain('en peux plus');
+      lettre('Lettre fictive calme.');
+      expect((await miroirDuModule('u-fictif', M1, [])).seul).toBe(true);
+    } finally {
+      m.annoncee.oui = false;
+    }
   });
   it('un autre module, sa phrase gardee : aucune invitation, elle nomme le module 2', async () => {
     expect(await avecPhrase(M2, 'Si phrase fictive, alors fictive.')).toBe(false);

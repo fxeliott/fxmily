@@ -152,6 +152,54 @@ describe('choisirCas : le piege qu il vient de choisir', () => {
   });
 });
 
+describe('choisirCas : la premiere question d une notion est un jumeau', () => {
+  /** Two scenes, the same options in another order, another right answer. */
+  const paire = (nom: string, difficulte: 1 | 2 | 3): readonly ItemCas[] => [
+    cas(`${nom}-a`, difficulte),
+    {
+      ...cas(`${nom}-b`, difficulte),
+      options: ['Option fictive 2', 'Option fictive 1', 'Option fictive 0'],
+    },
+  ];
+  const seul = (id: string, difficulte: 1 | 2 | 3): ItemCas => ({
+    ...cas(id, difficulte),
+    options: ['Autre fictive 0', 'Autre fictive 1', 'Autre fictive 2'],
+  });
+  const lu: readonly LigneRevision[] = [];
+
+  it('jamais aucun cas repondu : un jumeau, meme derriere un cas plus simple', () => {
+    const reserve = [seul('ancien', 1), ...paire('moyen', 2)];
+    expect(choisi(reserve, lu)).toBe('moyen-a');
+    expect(choisi(reserve, [ligne('question-du-cours', false)])).toBe('moyen-a');
+    // Only harder twins: still one of them, the simplest.
+    const durs = [seul('ancien', 2), ...paire('dur', 3)];
+    expect(choisi(durs, lu)).toBe('dur-a');
+    expect(choisi([...paire('dur', 3), ...paire('moyen', 2)], lu)).toBe('moyen-a');
+  });
+
+  it('temoins : deux cas a la meme bonne reponse, ou sans la meme liste, ne sont pas des jumeaux', () => {
+    const memes = [seul('ancien', 1), cas('m-1', 2), cas('m-2', 2)];
+    expect(choisi(memes, lu)).toBe('ancien');
+    expect(choisi([seul('ancien', 1), cas('m-1', 2)], lu)).toBe('ancien');
+  });
+
+  it('deux jumeaux vivent dans la meme notion, et la bonne reponse se lit au texte', () => {
+    const [a, b] = paire('moyen', 2) as [ItemCas, ItemCas];
+    const ailleurs = { ...b, notionId: 'independance-education.autre' };
+    expect(choisi([seul('ancien', 1), a, ailleurs], lu)).toBe('ancien');
+    // The same right option, at another rank: one scene told twice, never twins.
+    expect(choisi([seul('ancien', 1), a, { ...b, reponse: 2 }], lu)).toBe('ancien');
+    expect(choisi([seul('ancien', 1), a, { ...b, reponse: 'Option fictive 1' }], lu)).toBe(
+      'moyen-a',
+    );
+  });
+
+  it('un cas deja repondu : le cran seul decide, comme avant', () => {
+    const reserve = [seul('ancien', 1), ...paire('moyen', 2), seul('ancien-2', 1)];
+    expect(choisi(reserve, [ligne('ancien', false)])).toBe('ancien-2');
+  });
+});
+
 describe('choisirCas : ce qui ne se pose pas', () => {
   it('un cas deja repondu ne revient jamais ; tous repondus : rien', () => {
     expect(choisi([F1, F2], [ligne('facile', false)])).toBe('moyen');
@@ -182,6 +230,31 @@ describe('choisirCas : ce qui ne se pose pas', () => {
     const lignes = [ligne('question-du-cours', true)];
     expect(choisi(reserve, lignes)).toBe(choisi(reserve, lignes));
     expect(reserve.map((c) => c.id)).toEqual(['difficile', 'facile', 'moyen']);
+  });
+});
+
+describe('choisirCas : ce qui se lit sur un graphique vient tot', () => {
+  const chart = { graphique: {} } as Pick<ItemCas, 'graphique'>;
+  const vu = [ligne('moyen', true, { certitude: 'plutot' })];
+
+  it('un cas a graphique passe devant un cas de texte, meme plus simple que le cran vise', () => {
+    const texte = cas('texte', 2);
+    expect(choisi([F2, texte, { ...cas('dessine', 1), ...chart }], vu)).toBe('dessine');
+    expect(choisi([F2, texte, cas('sans', 1)], vu)).toBe('texte');
+  });
+
+  it('un graphique deux crans trop simple attend : il ferait redescendre le niveau', () => {
+    const haut = [ligne('moyen', true, { certitude: 'certain' })];
+    const reserve = [F2, { ...cas('dessine', 1), ...chart }, cas('texte', 3)];
+    expect(choisi(reserve, haut)).toBe('texte');
+  });
+
+  it('jamais plus difficile que vise, et jamais avant le piege ou il vient de tomber', () => {
+    const dur = { ...cas('dur', 3), ...chart };
+    expect(choisi([F2, dur, cas('texte', 2)], vu)).toBe('texte');
+    const tombe = [ligne('moyen', false, { piege: 'mon-piege' })];
+    const reserve = [F2, { ...cas('dessine', 2), ...chart }, cas('piege', 2, ['mon-piege', 'y'])];
+    expect(choisi(reserve, tombe)).toBe('piege');
   });
 });
 

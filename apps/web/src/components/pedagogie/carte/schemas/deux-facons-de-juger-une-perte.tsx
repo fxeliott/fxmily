@@ -480,7 +480,7 @@ export function Schema(props: SchemaProps) {
     <SurfaceSchema
       id={props.id}
       titre={T['schema.deux-facons-de-juger-une-perte.titre']}
-      consigne={T['schema.tenue.consigne']}
+      consigne={T['schema.tenue.consigne-point']}
       onRejouer={permis ? () => setTour((t) => t + 1) : undefined}
     >
       <Tenue rejeu={tour} duree={DUREE} className="fx-juger" onAvance={suivreLaMain}>

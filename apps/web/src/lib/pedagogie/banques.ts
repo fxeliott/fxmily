@@ -4,7 +4,10 @@ import { z } from 'zod';
 
 import { db } from '@/lib/db';
 
+import { contenuGarde } from './contenu-garde';
 import { graineMelange } from './empreinte';
+import { FAMILLES_DE_PIEGE } from './familles-de-piege';
+import { lireGraphiqueDeQuestion, type GraphiqueServi } from './graphique';
 import { imagesDesQuestions, posable, type ImageServie } from './images-questions';
 import type { Melange } from './melange-options';
 import { moduleParcours, type ModuleId } from './parcours';
@@ -24,9 +27,10 @@ import { rapporterErreur } from './rapport-erreur';
  * judge ; the projections hand a page `{ id, enonce, options, melange }` and nothing else (`melange`: the
  * seed of the order shown, melange-options.ts), so neither an answer nor an explanation reaches a member's
  * browser before the attempt. An item that names a capture of the course (`image`) carries it too, its
- * address, size and legend (images-questions.ts), and is withheld while it cannot be drawn. A retired, absent or malformed bank reads as empty, and an item of another
- * module is never read: the page shows the step in a named state (`visionnage-indisponible`,
- * `test-indisponible`), the action answers `unknown_item`.
+ * address, size and legend (images-questions.ts), and is withheld while it cannot be drawn. One that carries a chart
+ * (`graphique`) hands the chart as the browser may have it (graphique.ts, `lireGraphiqueDeQuestion`). A retired, absent or
+ * malformed bank reads as empty, and an item of another module is never read: the page shows the step in a named state
+ * (`visionnage-indisponible`, `test-indisponible`), the action answers `unknown_item`.
  */
 export const FAMILLES_BANQUE = ['banque-questions', 'banque-tests', 'banque-cas'] as const;
 export type FamilleBanque = (typeof FAMILLES_BANQUE)[number];
@@ -49,6 +53,14 @@ const ItemSchema = z.object({
   image: z.string().optional(),
   /** Its author says the statement stands without its image: asked all the same when the image is missing. */
   imageFacultative: z.boolean().optional(),
+  /**
+   * The chart its statement is read on, whole in the item, read here once for every screen ; null, it does not read, and the
+   * item is left out of its bank (`duModule`). Never a reason to empty the bank.
+   */
+  graphique: z
+    .unknown()
+    .transform((g) => lireGraphiqueDeQuestion(g).servi)
+    .optional(),
 });
 const BanqueSchema = z.object({ items: z.array(ItemSchema) });
 /**
@@ -64,6 +76,11 @@ const ItemCasSchema = ItemSchema.extend({
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
       .nullable(),
   ),
+  /**
+   * The family of each trap (familles-de-piege.ts), never shown to him. The loader refuses a malformed list ;
+   * stored all the same, it is dropped, and the case is still asked.
+   */
+  familles: z.array(z.enum(FAMILLES_DE_PIEGE).nullable()).optional().catch(undefined),
 }).refine((i) => i.pieges.length === i.options.length);
 const ReserveSchema = z.object({ items: z.array(ItemCasSchema) });
 
@@ -83,6 +100,8 @@ export type ItemServi = {
   readonly image?: ImageServie | undefined;
   /** With its image only: the statement stands without it, its answer never waits for it. */
   readonly imageFacultative?: boolean | undefined;
+  /** The chart drawn above the statement ; none, no chart. */
+  readonly graphique?: GraphiqueServi | undefined;
 };
 
 /** The stored body of one module's bank ; null when it is absent or retired, which no schema reads. */
@@ -103,24 +122,41 @@ function duModule<T extends ItemBanque>(items: readonly T[], module: ModuleId): 
       .videos.filter((v) => v.role === 'archivee')
       .map((v) => v.vimeoId),
   );
+  // Asked blind, a question read on a chart would write a wrong answer he does not deserve. The loader refuses a chart that
+  // does not read ; stored all the same, its question is in no list (the test never waits for it), and that is reported.
+  if (items.some((i) => i.graphique === null)) {
+    const e = new Error('GraphiqueIllisibleError');
+    e.name = 'GraphiqueIllisibleError';
+    rapporterErreur('formation.graphiques', e);
+  }
   return items.filter(
-    (i) => i.notionId.startsWith(`${module}.`) && !(i.ancre && archivees.has(i.ancre.videoId)),
+    (i) =>
+      i.graphique !== null &&
+      i.notionId.startsWith(`${module}.`) &&
+      !(i.ancre && archivees.has(i.ancre.videoId)),
   );
 }
 
-/** The items of one module's bank, whole, in bank order: for the actions, never for a page. */
+/**
+ * The items of one module's bank, whole, in bank order: for the actions, never for a page. Kept in memory for the
+ * version of the published content (`contenu-garde.ts`): the bank only, never what a member made of it.
+ */
 export async function lireBanque(
   famille: FamilleServie,
   module: ModuleId,
 ): Promise<readonly ItemBanque[]> {
-  const doc = BanqueSchema.safeParse(await corpsDe(famille, module));
-  return doc.success ? duModule(doc.data.items, module) : [];
+  return contenuGarde(`banque:${famille}:${module}`, async () => {
+    const doc = BanqueSchema.safeParse(await corpsDe(famille, module));
+    return doc.success ? duModule(doc.data.items, module) : [];
+  });
 }
 
-/** The cases of one module's reserve, whole, in bank order: for the reviews only. */
+/** The cases of one module's reserve, whole, in bank order: for the reviews only. Kept as `lireBanque`. */
 export async function lireReserve(module: ModuleId): Promise<readonly ItemCas[]> {
-  const doc = ReserveSchema.safeParse(await corpsDe('banque-cas', module));
-  return doc.success ? duModule(doc.data.items, module) : [];
+  return contenuGarde(`banque:banque-cas:${module}`, async () => {
+    const doc = ReserveSchema.safeParse(await corpsDe('banque-cas', module));
+    return doc.success ? duModule(doc.data.items, module) : [];
+  });
 }
 
 /**
@@ -153,10 +189,10 @@ async function reponsesGardees(
 }
 
 /**
- * The projection: four fields and its image when it has one, named one by one, never a spread of the stored item. An
- * item whose image cannot be drawn is withheld (`posable`).
+ * The projection: four fields, its image and its chart when it has one, named one by one, never a spread of the stored
+ * item. An item whose image cannot be drawn is withheld (`posable`).
  */
-async function projeter(
+export async function projeter(
   module: ModuleId,
   servis: readonly ItemBanque[],
   userId: string,
@@ -175,6 +211,7 @@ async function projeter(
           ...(i.imageFacultative ? { imageFacultative: true } : {}),
         }
       : {}),
+    ...(i.graphique ? { graphique: i.graphique } : {}),
   }));
 }
 
@@ -208,22 +245,27 @@ export async function itemsDuTest(module: ModuleId, userId: string): Promise<rea
 export const FAMILLE_AVANT_TEST = 'avant-test';
 const AvantTestSchema = z.object({ items: z.array(z.string().min(1)).min(1).max(6) });
 
-/** The ids its row names, in its order ; none when the row is absent, retired, malformed, or names one id twice. */
+/**
+ * The ids its row names, in its order ; none when the row is absent, retired, malformed, or names one id twice. Kept as
+ * `lireBanque`.
+ */
 export async function idsDeLAvantTest(module: ModuleId): Promise<readonly string[]> {
-  const row = await db.formationContenu.findUnique({
-    where: { family_contentKey: { family: FAMILLE_AVANT_TEST, contentKey: module } },
-    select: { body: true, retiredAt: true },
+  return contenuGarde(`${FAMILLE_AVANT_TEST}:${module}`, async () => {
+    const row = await db.formationContenu.findUnique({
+      where: { family_contentKey: { family: FAMILLE_AVANT_TEST, contentKey: module } },
+      select: { body: true, retiredAt: true },
+    });
+    const doc = AvantTestSchema.safeParse(row && row.retiredAt === null ? row.body : null);
+    return doc.success && new Set(doc.data.items).size === doc.data.items.length
+      ? doc.data.items
+      : [];
   });
-  const doc = AvantTestSchema.safeParse(row && row.retiredAt === null ? row.body : null);
-  return doc.success && new Set(doc.data.items).size === doc.data.items.length
-    ? doc.data.items
-    : [];
 }
 
 /**
  * The items of the before-test as a page may show them: the projection of the test (`projeter`, never an answer nor an
  * explanation). All or nothing: an item withheld (its image cannot be drawn), or one whose statement does not stand
- * without its image (the before-test draws none), and there is no before-test.
+ * without its image or its chart (the before-test draws none), and there is no before-test.
  */
 export async function itemsDeLAvantTest(
   module: ModuleId,
@@ -232,7 +274,8 @@ export async function itemsDeLAvantTest(
 ): Promise<readonly ItemServi[]> {
   if (items.length === 0) return [];
   const servis = await projeter(module, items, userId);
-  return servis.length === items.length && servis.every((s) => !s.image || s.imageFacultative)
+  return servis.length === items.length &&
+    servis.every((s) => !s.graphique && (!s.image || s.imageFacultative))
     ? servis
     : [];
 }

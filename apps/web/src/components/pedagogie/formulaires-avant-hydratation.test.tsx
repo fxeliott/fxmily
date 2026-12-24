@@ -59,6 +59,7 @@ vi.mock('@/app/(pedagogie)/formation/avant-de-commencer/actions', () => ({
 import PageAccord from '@/app/(pedagogie)/formation/accord/page';
 
 import { AutoEvaluationEtape } from './auto-evaluation';
+import { BrouillonsDuMembre } from './brouillon-onglet';
 import { BlocQuestionLibre } from './carte/bloc-question-libre';
 import { Schema as SimulateurRisque } from './carte/schemas/simulateur-risque';
 import { ChoixDuSuivi } from './choix-du-suivi';
@@ -91,13 +92,15 @@ const CAS: Record<string, Cas> = {
   'reponse libre (cartes, seance, avant, apres, si-alors, lettre)': {
     fichier: 'components/pedagogie/carte/bloc-question-libre.tsx',
     rendu: () => (
-      <BlocQuestionLibre
-        id="independance-education.production-fictive"
-        consigne="Une consigne fictive."
-        videoId={null}
-        envoyer={vi.fn()}
-        lien
-      />
+      <BrouillonsDuMembre nom="nom-fictif">
+        <BlocQuestionLibre
+          id="independance-education.production-fictive"
+          consigne="Une consigne fictive."
+          videoId={null}
+          envoyer={vi.fn()}
+          lien
+        />
+      </BrouillonsDuMembre>
     ),
     formes: 1,
   },
@@ -112,7 +115,7 @@ const CAS: Record<string, Cas> = {
     formes: 1,
   },
   'test de notion': {
-    fichier: 'components/pedagogie/fin-du-module.tsx',
+    fichier: 'components/pedagogie/test-de-notion.tsx',
     rendu: () => <TestDeNotion items={ITEMS} cleEtape="independance-education.test-de-notion" />,
     formes: 1,
   },
@@ -220,7 +223,9 @@ async function serveur(el: ReactElement): Promise<HTMLDivElement> {
   await flux.allReady;
   const conteneur = document.createElement('div');
   conteneur.innerHTML = await new Response(flux).text();
-  for (const s of [...conteneur.querySelectorAll('script')]) s.remove();
+  // The scripts of React's own stream leave ; the line a screen writes itself (`data-prise`) is part of its markup.
+  for (const s of [...conteneur.querySelectorAll('script')])
+    if (!s.textContent.includes('data-prise')) s.remove();
   document.body.appendChild(conteneur);
   return conteneur;
 }
@@ -424,7 +429,7 @@ describe('une fois hydrate, le formulaire sert de nouveau', () => {
     const texte = 'Texte fictif garde par la reprise en ligne';
     conteneur.querySelector('textarea')!.value = texte;
     window.sessionStorage.setItem(
-      'fx-carte-brouillon:independance-education.production-fictive',
+      'fx-carte-brouillon:nom-fictif:independance-education.production-fictive',
       texte,
     );
     await hydrater(conteneur, CAS[LIBRE]!.rendu());
@@ -459,12 +464,12 @@ describe('une fois hydrate, le formulaire sert de nouveau', () => {
     const zone = conteneur.querySelector('textarea')!;
     expect(zone.hasAttribute('name')).toBe(false);
     expect(zone.getAttribute('data-fx-brouillon')).toBe(
-      'fx-carte-brouillon:independance-education.production-fictive',
+      'fx-carte-brouillon:nom-fictif:independance-education.production-fictive',
     );
     const lien = conteneur.querySelector('input[inputmode="url"]')!;
     expect(lien.hasAttribute('name')).toBe(false);
     expect(lien.getAttribute('data-fx-brouillon')).toBe(
-      'fx-carte-brouillon:independance-education.production-fictive:lien',
+      'fx-carte-brouillon:nom-fictif:independance-education.production-fictive:lien',
     );
   });
 });
@@ -492,6 +497,9 @@ describe('la liste des formulaires suit le code de la formation', () => {
     const attendus = Object.fromEntries(Object.values(CAS).map((c) => [c.fichier, 1]));
     // The second kind, a server action with no field, has its own table and is counted the same way.
     for (const c of Object.values(SANS_CHAMP)) attendus[c.fichier] = 1;
+    // The report of modules 4 and 5: two forms that post to their own server action, their button held by the same
+    // guard ; judged before and after the hydration in compte-rendu.test.tsx.
+    attendus['components/pedagogie/compte-rendu.tsx'] = 2;
     expect(vus).toEqual(attendus);
   });
 });

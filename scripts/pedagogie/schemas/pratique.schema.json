@@ -1,0 +1,387 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "pratique/<id>.json : un exercice de pratique sur un vrai marche (format v1), anime par l'app",
+  "$comment": "sous-ensemble ferme de lib/schema.mjs ; ce qu'il ne sait pas dire (attendu dans les options, un piege par option, etapes uniques, film apres la coupe) est juge par le schema de l'app (pratique/exercice.ts), lu par le chargeur",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "famille",
+    "notions",
+    "categorie",
+    "difficulte",
+    "source",
+    "marche",
+    "contexte",
+    "etapes",
+    "note_processus",
+    "issue",
+    "estompage",
+    "relecture"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 96
+    },
+    "version": {
+      "type": "integer",
+      "enum": [1]
+    },
+    "famille": {
+      "type": "string",
+      "enum": ["replay", "coup-d-oeil", "piege", "processus-ou-resultat", "ecrit"]
+    },
+    "notions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\d+(\\.\\d+)*$"
+      }
+    },
+    "notions_note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "categorie": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "difficulte": {
+      "type": "integer",
+      "enum": [1, 2, 3, 4, 5]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enregistrement", "nature", "groupe", "position_eliott"],
+      "properties": {
+        "enregistrement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "minute": {
+          "type": "string",
+          "pattern": "^\\d{2}:[0-5]\\d:[0-5]\\d$"
+        },
+        "nature": {
+          "type": "string",
+          "minLength": 1
+        },
+        "groupe": {
+          "type": "boolean"
+        },
+        "position_eliott": {
+          "type": "boolean"
+        }
+      }
+    },
+    "marche": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instrument", "prix", "coupe", "contexte", "detail", "film"],
+      "properties": {
+        "instrument": {
+          "type": "string",
+          "pattern": "^[A-Z]{6}$"
+        },
+        "prix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coupe": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "unites": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["W1", "D1", "H4", "H1"]
+          }
+        },
+        "contexte": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unite", "depuis"],
+          "properties": {
+            "unite": {
+              "type": "string",
+              "enum": ["W1", "D1", "H4", "H1"]
+            },
+            "depuis": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          }
+        },
+        "detail": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unite", "depuis"],
+          "properties": {
+            "unite": {
+              "type": "string",
+              "enum": ["W1", "D1", "H4", "H1"]
+            },
+            "depuis": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          }
+        },
+        "film": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unite", "depuis", "jusqua"],
+          "properties": {
+            "unite": {
+              "type": "string",
+              "enum": ["W1", "D1", "H4", "H1"]
+            },
+            "depuis": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            },
+            "jusqua": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            },
+            "ouverture": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["minute"],
+              "properties": {
+                "minute": {
+                  "type": "string",
+                  "pattern": "^\\d{2}:[0-5]\\d:[0-5]\\d$"
+                },
+                "mots": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "contexte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phrase", "biais"],
+      "properties": {
+        "phrase": {
+          "type": "string",
+          "minLength": 1
+        },
+        "biais": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "etapes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "unite", "question"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e\\d+$"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["choix", "zone-a-choisir"]
+          },
+          "unite": {
+            "type": "string",
+            "enum": ["W1", "D1", "H4", "H1"]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attendu": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pieges": {
+            "type": "array",
+            "items": {
+              "type": ["string", "null"]
+            }
+          },
+          "regle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eliott": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["minute", "citation"],
+              "properties": {
+                "minute": {
+                  "type": "string",
+                  "pattern": "^\\d{2}:[0-5]\\d:[0-5]\\d$"
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["nom", "haut", "bas", "dit"],
+              "properties": {
+                "nom": {
+                  "type": "string",
+                  "pattern": "^[A-Z]$"
+                },
+                "haut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "bas": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "dit": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "attendu_note": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "if": {
+          "properties": {
+            "type": {
+              "enum": ["choix"]
+            }
+          }
+        },
+        "then": {
+          "required": ["options"]
+        },
+        "else": {
+          "required": ["zones"]
+        }
+      }
+    },
+    "note_processus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regles"],
+      "properties": {
+        "regles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dit_par_eliott", "sens"],
+      "properties": {
+        "dit_par_eliott": {
+          "type": "boolean"
+        },
+        "minute": {
+          "type": "string",
+          "pattern": "^\\d{2}:[0-5]\\d:[0-5]\\d$"
+        },
+        "faits": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sens": {
+          "type": "string",
+          "enum": ["hausse", "baisse", "range"]
+        }
+      }
+    },
+    "suite_meme_pari": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question"],
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "eliott": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["minute", "citation"],
+            "properties": {
+              "minute": {
+                "type": "string",
+                "pattern": "^\\d{2}:[0-5]\\d:[0-5]\\d$"
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "estompage": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^e\\d+$"
+      }
+    },
+    "relecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auteur", "relecteur", "citations_verifiees"],
+      "properties": {
+        "auteur": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relecteur": {
+          "type": ["string", "null"]
+        },
+        "citations_verifiees": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

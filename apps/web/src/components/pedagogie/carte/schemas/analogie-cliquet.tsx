@@ -165,7 +165,7 @@ export function Schema({ id, lignes }: SchemaProps) {
     <SurfaceSchema
       id={id}
       className="fx-pf fx-cliquet"
-      consigne={T['schema.tenue.consigne']}
+      consigne={T['schema.tenue.consigne-point']}
       onRejouer={permis ? () => setTour((t) => t + 1) : undefined}
     >
       <Tenue rejeu={tour} duree={4200} marge={MARGE} decritPar={dit} onAvance={suivre}>

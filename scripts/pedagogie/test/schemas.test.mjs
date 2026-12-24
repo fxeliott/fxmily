@@ -28,6 +28,10 @@ const FAMILLES = [
   'plaques',
   'attendus',
   'avant-test',
+  'epreuve',
+  'pratique',
+  'pratique-bougies',
+  'sous-titres',
 ];
 const SORTIES = ['chapitreur.sortie', 'redacteur.sortie', 'verificateur.sortie'];
 const MOTS_CLES = [
@@ -404,6 +408,16 @@ const EX = {
     ],
     erreurTypique: { critere: 'c2', descripteur: 'Erreur fictive.' },
   },
+  'sous-titres': {
+    videoId: '1000000001',
+    produitPar: 'fictif',
+    retires: [{ debutMs: 6000, finMs: 9000 }],
+    membres: [{ debutMs: 2000, finMs: 4000, dit: 'question' }],
+    lignes: [
+      { debutMs: 0, finMs: 2000, texte: 'Une phrase fictive.' },
+      { debutMs: 2000, finMs: 4000, texte: 'Un membre pose une question.', membre: true },
+    ],
+  },
   'chapitreur.sortie': {
     chapitres: [
       { cueDebut: 0, cueFin: 1, titre: 'la tendance de fond', gestes: [], couche: 'enseignable' },
@@ -427,6 +441,65 @@ const EX = {
 // formes vides servies par la phase 02 (tests.mjs --amorcer)
 // The before-test of a module: ids of its test bank (the bounds and the cross check live in chargeur.mjs).
 EX['avant-test'] = { items: ['t-fictif-1', 't-fictif-2'] };
+// The top of the file only: what a market must be is judged by the app's own schema (chargeur-epreuve.test.mjs).
+EX.epreuve = {
+  version: 1,
+  source: 'Des marches fictifs.',
+  objectifs: {},
+  risque: {},
+  revoir: {},
+  matins: [],
+  instants: [],
+};
+// The practice on a real market: one fictive exercise and its candles (bounds, order and cut live in chargeur.mjs).
+EX.pratique = {
+  id: 'eurusd-2030-01-07-fictif',
+  version: 1,
+  famille: 'replay',
+  notions: ['1.1'],
+  categorie: 'cas-fictif',
+  difficulte: 2,
+  source: { enregistrement: 'fictif', nature: 'banc', groupe: false, position_eliott: false },
+  marche: {
+    instrument: 'EURUSD',
+    prix: 'prix inventes',
+    coupe: '2030-01-04T20:59:00Z',
+    contexte: { unite: 'D1', depuis: '2029-12-01T00:00:00Z' },
+    detail: { unite: 'H1', depuis: '2030-01-02T00:00:00Z' },
+    film: { unite: 'H1', depuis: '2030-01-06T21:00:00Z', jusqua: '2030-01-11T20:59:00Z' },
+  },
+  contexte: { phrase: 'Phrase fictive.', biais: null },
+  etapes: [
+    {
+      id: 'e1',
+      type: 'choix',
+      unite: 'H1',
+      question: 'Question fictive ?',
+      options: ['a', 'b'],
+      attendu: 0,
+    },
+  ],
+  note_processus: { regles: ['Regle fictive.'] },
+  issue: { dit_par_eliott: false, sens: 'hausse' },
+  estompage: [],
+  relecture: { auteur: 'banc', relecteur: null, citations_verifiees: false },
+};
+EX['pratique-bougies'] = {
+  instrument: 'EURUSD',
+  coupe: '2030-01-04T20:59:00Z',
+  contexte: {
+    unite: 'D1',
+    bougies: [{ t: '2030-01-03T00:00:00Z', o: 1.1, h: 1.101, l: 1.099, c: 1.1005 }],
+  },
+  detail: {
+    unite: 'H1',
+    bougies: [{ t: '2030-01-03T00:00:00Z', o: 1.1, h: 1.101, l: 1.099, c: 1.1005 }],
+  },
+  film: {
+    unite: 'H1',
+    bougies: [{ t: '2030-01-03T00:00:00Z', o: 1.1, h: 1.101, l: 1.099, c: 1.1005 }],
+  },
+};
 const VIDES = {
   banque: { items: [] },
   'banque-cas': { items: [] },
@@ -466,6 +539,15 @@ const PROFONDES = {
   'banque-cas': (d) => {
     d.items[0].difficulte = 4;
   },
+  pratique: (d) => {
+    d.etapes[0].unite = 'M5';
+  },
+  'pratique-bougies': (d) => {
+    d.film.bougies[0].t = '2030-01-06';
+  },
+  'sous-titres': (d) => {
+    d.membres[0].dit = 'autre';
+  },
   remarques: (d) => {
     d.remarques[0].debutMs = -1;
   },
@@ -480,6 +562,9 @@ const PROFONDES = {
   },
   attendus: (d) => {
     delete d.criteres[1].etats.absent;
+  },
+  epreuve: (d) => {
+    delete d.matins;
   },
   'avant-test': (d) => {
     d.items[0] = 'Id Fictif';

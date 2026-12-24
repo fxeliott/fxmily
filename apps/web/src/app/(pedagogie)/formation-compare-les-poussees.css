@@ -1,0 +1,121 @@
+/*
+ * « Compare les poussées » (components/pedagogie/carte/schemas/compare-les-poussees.tsx, module 4): three pushes, numbered
+ * from the start, measured once he has answered. The question, the buttons and the answer are those of « Coup d'œil »
+ * (.fx-oeil-*, formation.css) ; what is here is the chart: the numbers, the measures in the one blue of the hand, a ring on
+ * each candle of the other camp. Imported after formation.css (layout.tsx) ; its tokens only.
+ */
+[data-formation] .fx-bougies.fx-compare-champ {
+  position: relative;
+  height: 250px;
+}
+/* Once measured, the market steps back behind its measures. */
+[data-formation] .fx-compare-champ[data-mesure] .fx-bougies-sens {
+  opacity: 0.65;
+}
+/* The number of a push stands past its end: under a fall, over a rise. */
+[data-formation] .fx-compare-rang {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--fx-t2);
+  border-radius: 50%;
+  color: var(--fx-t1);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+  transform: translate(-50%, -30px);
+}
+[data-formation] [data-camp='vendeurs'] .fx-compare-rang {
+  transform: translate(-50%, 6px);
+}
+/* A distance in price: one thread, its two ends, and its length on it. */
+[data-formation] .fx-compare-mesure {
+  position: absolute;
+  box-sizing: border-box;
+  width: 10px;
+  border-block: 2.5px solid var(--fx-bleu);
+  transform: translateX(-50%);
+}
+[data-formation] .fx-compare-mesure::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 2.5px solid var(--fx-bleu);
+  transform: translateX(-50%);
+}
+[data-formation] .fx-compare-mesure > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+[data-formation] .fx-compare-recul {
+  position: absolute;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid var(--fx-bleu);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+[data-formation] .fx-compare-ligne {
+  margin-top: 14px;
+}
+[data-formation] .fx-compare-ligne > span {
+  color: var(--fx-t1);
+  font-size: 16px;
+  font-weight: 600;
+}
+[data-formation] .fx-compare-ligne .fx-oeil-choix {
+  margin-top: 6px;
+}
+[data-formation] .fx-compare-reponse {
+  min-height: 214px;
+  margin-top: 20px;
+}
+@container fx-surface (min-width: 300px) {
+  [data-formation] .fx-compare-ligne .fx-oeil-choix[data-n='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container fx-surface (min-width: 640px) {
+  [data-formation] .fx-bougies.fx-compare-champ {
+    height: 320px;
+  }
+  [data-formation] .fx-compare-reponse {
+    min-height: 160px;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] :is(.fx-compare-mesure, .fx-compare-recul) {
+    border-color: Highlight;
+  }
+  [data-formation] .fx-compare-mesure::before {
+    border-color: Highlight;
+  }
+  [data-formation] .fx-compare-mesure > span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+@media print {
+  [data-formation] :is(.fx-compare-ligne, .fx-compare-reponse) {
+    display: none;
+  }
+}

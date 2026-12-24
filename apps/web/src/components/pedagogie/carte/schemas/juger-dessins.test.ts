@@ -40,6 +40,7 @@ import { lireCarte } from '@/lib/pedagogie/lecon/schema';
 import { lireLecon } from '@/lib/pedagogie/lecons';
 import { OBJECTIFS } from '@/lib/pedagogie/objectifs';
 
+import { titreDeCarte } from '../carte-lecon';
 import { ecartsDesCaptures } from '../juger-captures';
 
 import { lignesDuBloc, type SchemaProps } from './commun';
@@ -238,7 +239,7 @@ describe('blocsDeDessin : le chargeur lit les blocs de dessin comme l ecran', ()
   });
 
   it('les trois types de dessin sont ceux que le garde dessine', () => {
-    expect(TYPES_DESSINES).toEqual(['schema', 'simulateur', 'analogie']);
+    expect(TYPES_DESSINES).toEqual(['schema', 'simulateur', 'analogie', 'graphique']);
     expect(
       jugerCarte(carte(bloc('definition', 'Un mot.'), bloc('citation', 'Une phrase.'))).dessins,
     ).toEqual([]);
@@ -655,5 +656,13 @@ avecLeCours('les dessins du vrai cours (FXMILY_COURS)', { timeout: 120_000 }, ()
       ECRIRE,
       'liste des dessins ecrite : lis son diff mot par mot (git diff --word-diff : lignes et rendu de chaque dessin), puis rejoue sans FXMILY_DESSINS',
     ).toBe(false);
+  });
+
+  it('chaque carte du cours a son titre ecrit : sans lui, l ecran montrait le nom de son fichier', () => {
+    const noms = (readdirSync(join(COURS!, 'cours'), { recursive: true }) as string[])
+      .filter((n) => n.endsWith('.md'))
+      .map((n) => n.replaceAll('\\', '/').split('/').pop()!.slice(0, -3));
+    expect(noms.length).toBeGreaterThan(0);
+    expect(noms.filter((n) => titreDeCarte(n) === n)).toEqual([]);
   });
 });

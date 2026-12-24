@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * page function is run for real and its markup read: who gets in, what is shown, and what the audit line never
  * carries. Fictive members only.
  */
-const { authMock, listMock, auditMock, redirectMock } = vi.hoisted(() => ({
+const { authMock, listMock, auditMock, redirectMock, eliott } = vi.hoisted(() => ({
+  /** The owner's answers: off, as they are served, until a test turns the setting on. */
+  eliott: { allume: false, file: vi.fn(), dernieres: vi.fn(), echanges: vi.fn() },
   authMock: vi.fn(),
   listMock: vi.fn(),
   auditMock: vi.fn(),
@@ -18,6 +20,19 @@ vi.mock('@/lib/admin/formation-answers-service', () => ({
 }));
 vi.mock('@/lib/auth/audit', () => ({ logAudit: auditMock }));
 vi.mock('next/navigation', () => ({ redirect: redirectMock }));
+vi.mock('@/lib/pedagogie/reponse-eliott-reglage', () => ({
+  reponsesAllumees: () => eliott.allume,
+}));
+vi.mock('@/lib/pedagogie/reponse-eliott', () => ({
+  REPONSE_MAX: 4000,
+  fileDEliott: eliott.file,
+  dernieresReponses: eliott.dernieres,
+  echangesPourEliott: eliott.echanges,
+}));
+vi.mock('./actions', () => ({ repondreAction: vi.fn() }));
+vi.mock('@/lib/admin/reflections-service', () => ({
+  displayNameOf: (u: { firstName: string | null }) => u.firstName ?? '',
+}));
 // A moving background of the admin pages: nothing of this page.
 vi.mock('@/components/dashboard/dashboard-ambient', () => ({ DashboardAmbient: () => null }));
 
@@ -49,6 +64,10 @@ beforeEach(() => {
   });
   auditMock.mockResolvedValue(undefined);
   listMock.mockResolvedValue({ items: [], nextCursor: null });
+  eliott.allume = false;
+  eliott.file.mockResolvedValue({ demandes: [], suite: false });
+  eliott.dernieres.mockResolvedValue([]);
+  eliott.echanges.mockResolvedValue(new Map());
 });
 
 describe('qui entre', () => {
@@ -106,7 +125,6 @@ describe('ce que la page montre', () => {
     ['avant', 'Avant le module'],
     ['apres', 'Après le module'],
     ['carte', 'Dans le cours'],
-    ['si-alors', 'Phrase « si... alors »'],
     ['lettre', 'Lettre à lui-même'],
     ['seance', 'Après une séance'],
     ['lien', 'Lien vers son graphique'],
@@ -251,5 +269,124 @@ describe('la trace', () => {
     expect(trace).not.toContain('Réponse fictive');
     expect(trace).not.toContain('Question fictive');
     expect(trace).not.toContain('Membre Fictif');
+  });
+});
+
+describe('répondre', () => {
+  const demande = (id: string, texte: string) => ({
+    le: new Date('2026-12-01T09:15:00.000Z'), // allow-absolute-date display-only
+    reponse: {
+      id,
+      userId: 'membre-2',
+      moment: 'carte',
+      questionText: 'Question fictive',
+      answerText: texte,
+      createdAt: new Date('2026-11-30T09:15:00.000Z'), // allow-absolute-date display-only
+      user: { firstName: 'Second', lastName: null, email: 'second@example.test' },
+    },
+  });
+  beforeEach(() => {
+    authMock.mockResolvedValue(ADMIN);
+    listMock.mockResolvedValue({ items: [reponse()], nextCursor: null });
+  });
+
+  it('éteint : aucun champ, et la page dit que personne ne répond', async () => {
+    const html = await rendre();
+    expect(html).not.toContain('<form');
+    expect(html).not.toContain('Répondre');
+    expect(html).toContain('Lecture seule');
+    expect(html).toContain('Personne ne leur répond ici pour l’instant.');
+  });
+
+  it('allumé : un champ sous chaque réponse, et aucune n’est dite en attente', async () => {
+    eliott.allume = true;
+    const html = await rendre();
+    expect(html.match(/<form/g)).toHaveLength(1);
+    expect(html).toContain('name="id" value="reponse-1"');
+    expect(html).toMatch(/name="cle" value="[0-9a-f-]{36}"/);
+    expect(html).not.toContain('Lecture seule');
+    expect(html).not.toContain('Personne ne leur répond');
+    expect(html).not.toContain('admin-formation-demandes');
+    expect(html).not.toMatch(/attente|attend /);
+  });
+
+  it('ce qu’on lui demande passe avant tout, dans l’ordre reçu, avec sa date', async () => {
+    eliott.allume = true;
+    eliott.file.mockResolvedValue({
+      demandes: [demande('d1', 'Ancienne demande'), demande('d2', 'Demande suivante')],
+      suite: true,
+    });
+    const html = await rendre();
+    const rangs = [
+      'Ils te demandent une réponse',
+      'Ancienne demande',
+      'Demande suivante',
+      'D’autres demandes attendent',
+      'Toutes les réponses',
+      'Réponse fictive du membre',
+    ].map((t) => html.indexOf(t));
+    expect(rangs.every((r) => r >= 0)).toBe(true);
+    expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);
+    expect(html).toMatch(/Demandé<time[^>]*>01\/12\/2026/);
+    // Two keys, never one key for two sends.
+    const cles = [...html.matchAll(/name="cle" value="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(cles).size).toBe(3);
+    expect(auditMock.mock.calls[0]![0].metadata).toEqual({ count: 1, demandes: 2 });
+  });
+
+  it('son mot, corrigé : le dernier est montré, l’ancien est gardé dessous, le champ repart du dernier', async () => {
+    eliott.allume = true;
+    const le = new Date('2026-12-02T09:15:00.000Z'); // allow-absolute-date display-only
+    eliott.echanges.mockResolvedValue(
+      new Map([
+        [
+          'reponse-1',
+          {
+            demandeLe: null,
+            mots: [
+              { id: 'm1', texte: 'Ancien mot', le },
+              { id: 'm2', texte: 'Dernier mot', le },
+            ],
+          },
+        ],
+      ]),
+    );
+    const html = await rendre();
+    expect(html.indexOf('Dernier mot')).toBeLessThan(html.indexOf('Avant correction'));
+    expect(html.indexOf('Avant correction')).toBeLessThan(html.indexOf('Ancien mot'));
+    expect(html).toMatch(/<textarea[^>]*>\n?Dernier mot<\/textarea>/);
+    expect(eliott.echanges).toHaveBeenCalledWith(['reponse-1']);
+  });
+
+  it('ses dernières réponses restent sous la file, à corriger, même loin dans la liste', async () => {
+    eliott.allume = true;
+    eliott.file.mockResolvedValue({ demandes: [demande('d1', 'Demande')], suite: false });
+    eliott.dernieres.mockResolvedValue([demande('vieille', 'Texte ancien').reponse]);
+    const le = new Date('2026-12-02T09:15:00.000Z'); // allow-absolute-date display-only
+    eliott.echanges.mockResolvedValue(
+      new Map([['vieille', { demandeLe: le, mots: [{ id: 'm1', texte: 'Mon mot', le }] }]]),
+    );
+    const html = await rendre();
+    const rangs = [
+      'Ils te demandent une réponse',
+      'Tes dernières réponses',
+      'Texte ancien',
+      'Mon mot',
+      'Corriger<span class="sr-only"> à Second',
+      'Toutes les réponses',
+    ].map((t) => html.indexOf(t));
+    expect(rangs.every((r) => r >= 0)).toBe(true);
+    expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);
+    expect(html).toMatch(/<textarea[^>]*>\n?Mon mot<\/textarea>/);
+    // Its exchange is read with those of the page, though it is not in it.
+    expect(eliott.echanges).toHaveBeenCalledWith(['vieille', 'reponse-1']);
+    expect(auditMock.mock.calls[0]![0].metadata).toEqual({ count: 1, demandes: 1, dernieres: 1 });
+  });
+
+  it('plus loin dans la liste, les demandes et ses dernières réponses ne se répètent pas', async () => {
+    eliott.allume = true;
+    await rendre({ cursor: CUID });
+    expect(eliott.file).not.toHaveBeenCalled();
+    expect(eliott.dernieres).not.toHaveBeenCalled();
   });
 });

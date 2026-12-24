@@ -16,7 +16,7 @@ vi.mock('@/lib/db', () => ({
       findUnique: vi.fn(
         async (a: { where: { family_contentKey: { family: string; contentKey: string } } }) => {
           const k = a.where.family_contentKey;
-          if (k.contentKey !== 'independance-education') return null;
+          if (k.contentKey !== 'independance-education' || k.family === 'epreuve') return null;
           const items =
             k.family === 'banque-tests'
               ? banques.tests
@@ -387,5 +387,56 @@ describe('lireRevisionsDues : les rappels du controle', () => {
     rappels.mockRejectedValue(panne);
     expect(await lireRevisionsDues('membre-fictif', MAINTENANT)).toHaveLength(1);
     expect(rapporter).toHaveBeenCalledWith('formation.revisions.controle', panne);
+  });
+});
+
+describe('lireRevisionsDues : la question du retour, sur la derniere carte finie', () => {
+  const [UNE, DEUX] = ['carte-une', 'carte-deux'].map((c) => `independance-education.${c}`) as [
+    string,
+    string,
+  ];
+  const franchie = (carte: string, jours: number) => ({
+    kind: 'unite_completee',
+    unitKey: `independance-education.carte.${carte}`,
+    premier: il(jours * 24),
+    dernier: il(0),
+  });
+  const lire = async () =>
+    (await lireRevisionsDues('membre-fictif', MAINTENANT, true)).map((d) => d.itemId);
+  beforeEach(() => {
+    tentatives.mockResolvedValue([]);
+    banques.cas = [UNE, DEUX].map((notionId, i) => ({
+      ...question(`cas-${i + 1}`, null),
+      notionId,
+      difficulte: 1,
+      pieges: [null, 'a', 'b'],
+    }));
+    servies.mockResolvedValue([
+      { lecon: { carte: 'carte-une', notions: [UNE] } },
+      { lecon: { carte: 'carte-deux', notions: [DEUX] } },
+    ]);
+  });
+
+  it('la derniere carte finie est la plus recente, dans quelque ordre qu il les ait lues', async () => {
+    journal.mockResolvedValue([franchie('carte-une', 20), franchie('carte-deux', 8)]);
+    expect(await lireRevisionsDues('membre-fictif', MAINTENANT)).toHaveLength(2);
+    expect(await lire()).toEqual(['cas-2']);
+    journal.mockResolvedValue([franchie('carte-une', 8), franchie('carte-deux', 20)]);
+    expect(await lire()).toEqual(['cas-1']);
+  });
+
+  it('finie depuis moins de sept jours, ou aucune carte finie : aucune question', async () => {
+    journal.mockResolvedValue([franchie('carte-une', 20), franchie('carte-deux', 6)]);
+    expect(await lire()).toEqual([]);
+    journal.mockResolvedValue([]);
+    expect(await lire()).toEqual([]);
+  });
+
+  it('ses cartes illisibles : aucune question, et la panne est rapportee', async () => {
+    journal.mockResolvedValue([franchie('carte-une', 20)]);
+    tentatives.mockResolvedValue([ligne('t1', 100)]);
+    servies.mockRejectedValue(new TypeError('panne fictive'));
+    expect(await lire()).toEqual([]);
+    expect(rapporter).toHaveBeenCalledWith('formation.revisions.lues', expect.any(TypeError));
   });
 });

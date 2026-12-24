@@ -172,6 +172,23 @@ describe('constaterGains', () => {
     expect(g.map((x) => [x.cle, x.gagneLe])).toEqual([['palier:le-cadre:1', texte]]);
   });
 
+  it('un objectif qu aucune carte ne porte n est demande a personne ; un objectif porte et pas acquis retient tout', () => {
+    // The course as it is served: « situer son profil » is in the family, and no card of the module teaches it.
+    const portes = famille('le-cadre').objectifs.filter((o) => !o.endsWith('.situer-son-profil'));
+    expect(portes).toHaveLength(famille('le-cadre').objectifs.length - 1);
+    const m = moduleDe(portes);
+    const tout = serie(m, D1, 's1');
+    expect(cles(donnees({ modules: [m], tentatives: tout }))).toEqual(['palier:le-cadre:1']);
+    // Its tier II asks for the notions of these alone too.
+    expect(
+      cles(donnees({ modules: [m], tentatives: [...tout, ...revues(m, plus(D1, 21))] })),
+    ).toContain('palier:le-cadre:2');
+    // One right answer less on what is carried: nothing.
+    expect(cles(donnees({ modules: [m], tentatives: tout.slice(1) }))).toEqual([]);
+    // A module that serves no objective of the family gives it to nobody.
+    expect(cles(donnees({ modules: [{ ...m, objectifs: [] }], tentatives: tout }))).toEqual([]);
+  });
+
   it('horloge : une reponse datee apres maintenant ne compte pas', () => {
     const d = donnees({ modules: [CADRE], tentatives: serie(CADRE, D1, 's1') });
     expect(cles(d, new Date(D1.getTime() - 1))).toEqual([]);

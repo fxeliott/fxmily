@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+import { Children } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { acces, dues, redirect } = vi.hoisted(() => ({
+const { acces, dues, ecranSuivi, redirect, signer } = vi.hoisted(() => ({
   acces: vi.fn(),
+  signer: vi.fn(() => 'jeton-de-la-page'),
+  ecranSuivi: vi.fn(async (_userId: string) => false),
   dues: vi.fn(),
   redirect: vi.fn((vers: string) => {
     throw new Error(`NEXT_REDIRECT ${vers}`);
@@ -12,9 +15,14 @@ const { acces, dues, redirect } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ redirect, useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/pedagogie/acces-formation', () => ({ accesFormation: acces }));
 vi.mock('@/lib/pedagogie/revisions-lecture', () => ({ lireRevisionsDues: dues }));
+vi.mock('@/lib/pedagogie/changer-preference', () => ({ ecranSuivi }));
 vi.mock('@/app/(pedagogie)/formation/revoir/actions', () => ({ tenterRevisionAction: vi.fn() }));
 vi.mock('@/app/(pedagogie)/formation/actions', () => ({ declarerVisionnageAction: vi.fn() }));
 vi.mock('@/lib/observability', () => ({ reportError: vi.fn() }));
+vi.mock('@/lib/pedagogie/jeton-affichage', () => ({
+  CIBLES: { revision: (id: string) => id },
+  jetonOuRien: signer,
+}));
 
 import { COPY } from '@/lib/pedagogie/copy';
 
@@ -90,6 +98,23 @@ describe('/formation/revoir : la page des revisions', () => {
     expect(html).not.toContain('il y a');
   });
 
+  it('la question attend derriere une touche : la page n en signe pas l heure', async () => {
+    dues.mockResolvedValue([DUE]);
+    renderToStaticMarkup(await PageRevoir());
+    expect(signer).not.toHaveBeenCalled();
+  });
+
+  it('une question lue sur un graphique : la page le dessine au-dessus de son enonce, jamais posee sans lui', async () => {
+    const graphique = {
+      attributs: { id: 'question', paire: 'EURUSD', unite: 'H4', prix: 'video' },
+      texte: `@bougies ${'5,9,1,6 '.repeat(10)}`,
+    };
+    dues.mockResolvedValue([{ ...DUE, item: { ...DUE.item, graphique } }]);
+    const html = renderToStaticMarkup(await PageRevoir());
+    expect(html.match(/class="fx-bougie"/g)).toHaveLength(10);
+    expect(html.indexOf('fx-graphique')).toBeLessThan(html.indexOf('Enonce fictif servi'));
+  });
+
   it('melange : la page passe l ordre de ses options a la question', async () => {
     const options = ['Option fictive 0', 'Option fictive 1', 'Option fictive 2'];
     dues.mockResolvedValue([
@@ -104,6 +129,20 @@ describe('/formation/revoir : la page des revisions', () => {
     expect(places.every((p) => p > 0)).toBe(true);
     expect(places[2]!).toBeLessThan(places[1]!);
     expect(places[1]!).toBeLessThan(places[0]!);
+  });
+
+  it('suivie sous la cle de son module quand il l a accepte, jamais sinon', async () => {
+    dues.mockResolvedValue([DUE]);
+    const suivi = async () =>
+      (
+        Children.toArray((await PageRevoir()).props.children).at(-1) as {
+          props: { suivi?: string };
+        }
+      ).props.suivi;
+    expect(await suivi()).toBeUndefined();
+    ecranSuivi.mockResolvedValueOnce(true);
+    expect(await suivi()).toBe('independance-education.revision');
+    expect(ecranSuivi).toHaveBeenLastCalledWith('membre-fictif');
   });
 
   it('un point lu et jamais demande : la page s ouvre sans citer de reponse, la question seule', async () => {

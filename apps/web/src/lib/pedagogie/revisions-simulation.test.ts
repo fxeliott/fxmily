@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { ItemBanque, ItemCas } from './banques';
 import type { Certitude } from './etats';
-import { PREFIXE_REVISION, revisionsDues, type LigneRevision } from './revisions';
+import { MODULES } from './parcours';
+import {
+  PREFIXE_REVISION,
+  PROTEGE_TON_COMPTE,
+  revisionsDues,
+  type LigneRevision,
+} from './revisions';
 import { MS_PAR_JOUR } from './seuils';
 
 /**
@@ -112,7 +118,7 @@ const CONTENUS = [
 /** One review as it was asked: its day, its point and its kind. */
 type Posee = { readonly j: number; readonly notionId: string; readonly genre: string };
 
-/** A member who answers the first `parJour` questions of each day ; the points of `rates` are always missed. */
+/** A member who answers the first `parJour` questions of each day ; the points of `rates` are missed, always or by `juste`. */
 function jouer(
   c: Contenu,
   lignes: LigneRevision[],
@@ -121,6 +127,7 @@ function jouer(
     readonly a: number;
     readonly parJour: number;
     readonly rates?: readonly string[];
+    readonly juste?: (notionId: string) => boolean;
   },
 ): readonly Posee[] {
   const posees: Posee[] = [];
@@ -131,7 +138,7 @@ function jouer(
         posees.push({ j, notionId: d.notionId, genre: d.genre });
         lignes.push(
           ligne(question(c, d.itemId), jour(j + 0.1), `${PREFIXE_REVISION}${j}-${k}`, {
-            reussie: !(o.rates ?? []).includes(d.notionId),
+            reussie: o.juste?.(d.notionId) ?? !(o.rates ?? []).includes(d.notionId),
           }),
         );
       });
@@ -314,6 +321,68 @@ describe('simulation des revisions, graine fixe', () => {
         posees.filter((p) => p.genre === 'verification').map((p) => p.j),
         `${parJour} par jour`,
       ).toEqual([7]);
+    }
+  }, 60_000);
+
+  it('cinq modules, deux par jour : le risque par trade dans les dix jours de sa carte, aucun module oublie', () => {
+    // The five modules at their real size, one a week, each card on its day ; the point of the risk, late in the fifth.
+    const TAILLES = [53, 44, 8, 79, 78] as const;
+    const risque = 'analyse-technique-et-gestion.ton-risque-avant-d-entrer';
+    const lus = new Map<string, Date>();
+    TAILLES.forEach((n, m) => {
+      for (let k = 0; k < n; k++) lus.set(`${MODULES[m]}.lu-${k}`, jour(m * 7 + (k * 7) / n));
+    });
+    lus.set(risque, jour(34));
+    const c: Contenu = {
+      questions: [],
+      reserve: [...lus.keys()].flatMap((p) => [0, 1, 2].map((k) => cas(`c${k}-${p}`, p, k))),
+      lues: lus,
+    };
+    // Present every day, then three days a week: the second one never has time for every point in a year.
+    for (const jours of [
+      [0, 1, 2, 3, 4, 5, 6],
+      [0, 2, 4],
+    ] as const) {
+      const lignes: LigneRevision[] = [];
+      const posees: Posee[] = [];
+      for (let j = 0; j < 180; j++)
+        if ((jours as readonly number[]).includes(j % 7))
+          posees.push(...jouer(c, lignes, { de: j, a: j, parJour: 4 }));
+      const nom = `${jours.length} jours par semaine`;
+      const parJour = new Map<number, number>();
+      for (const p of posees) parJour.set(p.j, (parJour.get(p.j) ?? 0) + 1);
+      expect(Math.max(...parJour.values()), nom).toBe(2);
+      expect(premierJour(posees, risque), nom).toBeLessThanOrEqual(44);
+      // Every module with a point left to ask is asked again within three weeks, the first ones included.
+      for (const m of [0, 1, 3, 4]) {
+        const siens = posees.filter((p) => p.notionId.startsWith(`${MODULES[m]}.`)).map((p) => p.j);
+        [...siens.filter((j) => j >= 42), 180].forEach((j, i, t) =>
+          expect(j - (t[i - 1] ?? 42), `${nom}, ${MODULES[m]}`).toBeLessThanOrEqual(21),
+        );
+      }
+    }
+  }, 60_000);
+
+  it('un an, trois jours par semaine, la liste ratee souvent : ses autres erreurs reviennent quand meme', () => {
+    const autres = points('autre', 12);
+    const tous = [...PROTEGE_TON_COMPTE, ...autres];
+    for (const part of [0.4, 0.6]) {
+      const r = hasard(7);
+      const c: Contenu = {
+        questions: tous.map((p) => item(`q-${p}`, p)),
+        reserve: tous.flatMap((p) => [0, 1, 2].map((k) => cas(`c${k}-${p}`, p, k))),
+      };
+      const lignes = c.questions.map((q) => ligne(q, jour(0), 'test', { reussie: false }));
+      const juste = (p: string) => r() < (PROTEGE_TON_COMPTE.has(p) ? part : 0.8);
+      for (let j = 2; j < 365; j++)
+        if ([0, 2, 4].includes(j % 7)) jouer(c, lignes, { de: j, a: j, parJour: 2, juste });
+      // From each miss out of the list to the next time the point is asked, or to the end of the year.
+      const attentes = lignes.flatMap((l, i) => {
+        if (l.reussie || PROTEGE_TON_COMPTE.has(l.notionId)) return [];
+        const retour = lignes.slice(i + 1).find((x) => x.notionId === l.notionId)?.le ?? jour(365);
+        return [Math.round((retour.getTime() - l.le.getTime()) / MS_PAR_JOUR)];
+      });
+      expect(Math.max(...attentes), `${part} de justes sur la liste`).toBeLessThanOrEqual(45);
     }
   }, 60_000);
 

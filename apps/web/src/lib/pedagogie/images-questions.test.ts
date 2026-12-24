@@ -23,6 +23,8 @@ const { findUnique, groupBy, findMany, findFirst, cartesServies, rapporterErreur
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/db', () => ({
   db: {
+    // A version never seen twice: each test reads its own bank, nothing is kept from the one before.
+    $queryRaw: async () => [{ empreinte: crypto.randomUUID() }],
     formationContenu: { findUnique },
     learningQuizAttempt: { groupBy, findMany, findFirst },
   },
@@ -35,7 +37,7 @@ vi.mock('@/lib/pedagogie/faits', () => ({
 }));
 vi.mock('@/lib/pedagogie/controle-lecture', () => ({ lireRappelsDuControle: async () => [] }));
 
-import { itemsDuTest, questionsDeVisionnage } from './banques';
+import { itemsDeLAvantTest, itemsDuTest, lireBanque, questionsDeVisionnage } from './banques';
 import { empreinteItem } from './empreinte';
 import { correctionsDuDernierTest } from './fin-du-module';
 import { lireCarte } from './lecon/schema';
@@ -326,5 +328,113 @@ describe('l image d une question, dans les revisions et les corrections', () => 
     expect(empreinteItem(q)).toBe(avant);
     expect(empreinteItem({ ...q, image: LA })).not.toBe(avant);
     expect(empreinteItem({ ...q, image: LA })).not.toBe(empreinteItem({ ...q, image: ABSENTE }));
+  });
+});
+
+describe('le graphique d une question', () => {
+  const BOUGIES =
+    '@bougies 100,130,90,120 120,160,110,150 150,190,145,180 180,220,170,210 210,260,200,250 ' +
+    '250,255,205,215 215,220,175,180 180,190,140,150 150,155,110,120 120,125,95,100';
+  const attributs = { id: 'nom-secret.', paire: 'EURUSD', unite: 'H4', prix: 'video' };
+  const juste = { graphique: { attributs, lignes: [BOUGIES, `Vois [${VIDEO} 09:14] la fin.`] } };
+  const faux = { graphique: { attributs, lignes: [BOUGIES, '@cercle 4'] } };
+
+  it('il part entier, sans le nom de son auteur, sans minute, et sans rien de la reponse', async () => {
+    banques({
+      'banque-tests': [item('t-1', undefined, juste)],
+      'banque-questions': [item('q-1', undefined, juste)],
+    });
+    const servis = [
+      ...(await itemsDuTest(M, MEMBRE)),
+      ...(await questionsDeVisionnage(M, VIDEO, MEMBRE)),
+    ];
+    expect(servis.map((i) => i.id)).toEqual(['t-1', 'q-1']);
+    for (const i of servis) {
+      expect(Object.keys(i).sort()).toEqual(['enonce', 'graphique', 'id', 'melange', 'options']);
+      expect(i.graphique!.texte).toBe(`${BOUGIES}\nVois la fin.`);
+      expect(i.graphique!.attributs).toMatchObject({ paire: 'EURUSD', unite: 'H4' });
+    }
+    for (const mot of ['"reponse"', 'secrete.', 'nom-secret', 'debutMs', '09:14'])
+      expect(JSON.stringify(servis)).not.toContain(mot);
+    expect(cartesServies).not.toHaveBeenCalled();
+    expect(raisons()).toEqual([]);
+  });
+
+  it('un graphique qui ne se lit pas : sa question n existe plus pour personne, les autres restent, et c est dit', async () => {
+    banques({
+      'banque-tests': [
+        item('t-1', undefined, faux),
+        item('t-2', undefined, { graphique: null }),
+        item('t-3'),
+      ],
+      'banque-questions': [item('q-1', undefined, faux), item('q-2')],
+    });
+    expect((await itemsDuTest(M, MEMBRE)).map((i) => i.id)).toEqual(['t-3']);
+    expect((await questionsDeVisionnage(M, VIDEO, MEMBRE)).map((i) => i.id)).toEqual(['q-2']);
+    // The actions read the same list: the series of the test never waits for it.
+    expect((await lireBanque('banque-tests', M)).map((i) => i.id)).toEqual(['t-3']);
+    expect(new Set(raisons())).toEqual(new Set(['formation.graphiques GraphiqueIllisibleError']));
+  });
+
+  it('les premieres questions d un module n en dessinent pas : une question qui en a un les retire toutes', async () => {
+    banques({ 'banque-tests': [item('t-1', undefined, juste), item('t-2')] });
+    const items = await lireBanque('banque-tests', M);
+    expect(await itemsDeLAvantTest(M, MEMBRE, items)).toEqual([]);
+    expect(await itemsDeLAvantTest(M, MEMBRE, items.slice(1))).toHaveLength(1);
+  });
+
+  it('une revision le porte ; un cas dont le graphique ne se lit pas laisse sa place a un autre', async () => {
+    const cas = (id: string, plus: object) =>
+      item(id, undefined, {
+        ancre: null,
+        difficulte: 1,
+        pieges: ['idee-a', null, 'idee-b'],
+        ...plus,
+      });
+    const jour = new Date('2026-01-20T12:00:00Z');
+    findMany.mockResolvedValue([
+      {
+        itemId: 't-0',
+        notionId: `${M}.notion-fictive`,
+        seriesId: 'serie-fictive',
+        reussie: false,
+        binaire: false,
+        contexteNeuf: false,
+        ordre: 0,
+        answeredAt: new Date(jour.getTime() - 48 * 3_600_000),
+        choix: ['Option fictive 0'],
+        certitude: null,
+        piege: null,
+      },
+    ]);
+    banques({ 'banque-tests': [item('t-0')], 'banque-cas': [cas('c-1', faux), cas('c-2', juste)] });
+    const [due] = await lireRevisionsDues(MEMBRE, jour);
+    expect(due!.itemId).toBe('c-2');
+    expect(due!.item.graphique!.texte).toContain('@bougies');
+  });
+
+  it('une correction du test revient avec lui', async () => {
+    banques({ 'banque-tests': [item('t-1', undefined, juste), item('t-2')] });
+    findFirst.mockResolvedValue({ seriesId: 'serie-fictive' });
+    findMany.mockResolvedValue(
+      ['t-1', 't-2'].map((itemId) => ({
+        itemId,
+        reussie: true,
+        attemptKey: `cle-${itemId}`,
+        certitude: null,
+      })),
+    );
+    const corrections = await correctionsDuDernierTest(MEMBRE, M);
+    expect(corrections.map((c) => c.graphique?.texte.includes('Vois la fin.'))).toEqual([
+      true,
+      undefined,
+    ]);
+  });
+
+  it('l empreinte : le meme enonce sur un autre graphique est une autre question', () => {
+    const q = { enonce: 'Enonce fictif', options: ['a', 'b'], reponse: 1 };
+    const g = (texte: string) => ({ ...q, graphique: { attributs: {}, texte } });
+    expect(empreinteItem(g('un'))).not.toBe(empreinteItem(q));
+    expect(empreinteItem(g('un'))).not.toBe(empreinteItem(g('deux')));
   });
 });

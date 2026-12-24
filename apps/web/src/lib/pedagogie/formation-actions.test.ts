@@ -85,6 +85,18 @@ vi.mock('@/lib/pedagogie/lecons', async (orig) => ({
       hash: hashCarte(lecon.carte),
     })),
 }));
+/** The practice on a real market: the one synthetic exercise the app serves, not a vi.fn (`resetAllMocks`). */
+vi.mock('@/lib/pedagogie/pratique/lecture', async () => {
+  const { bougiesSynthetiques, exerciceSynthetique } =
+    await import('@/lib/pedagogie/pratique/exercice-synthetique');
+  const exercice = exerciceSynthetique();
+  return {
+    lireExercice: async (id: string) =>
+      id === exercice.id
+        ? { id, exercice, bougies: bougiesSynthetiques(), hash: vu('hash-fictif:pratique-fictive') }
+        : null,
+  };
+});
 /** The stored pre-question, read before `step_closed` ; none after a reset. */
 const freeAnswerFindMock = vi.fn();
 /** The gestures of an exercise already kept for a card (the cap of `jouerExerciceAction`) ; none by default. */
@@ -92,7 +104,8 @@ const eventsCountMock = vi.fn();
 vi.mock('@/lib/db', () => ({
   db: {
     formationContenu: { findUnique: findUniqueMock },
-    learningEvent: { createMany: eventsMock, count: eventsCountMock },
+    // The sheets he already filled: none.
+    learningEvent: { createMany: eventsMock, count: eventsCountMock, findMany: async () => [] },
     learningQuizAttempt: { createMany: attemptsMock, findUnique: attemptFindMock },
     formationFreeAnswer: { create: freeAnswerMock, findUnique: freeAnswerFindMock },
     formationPreference: { upsert: preferenceMock },
@@ -154,21 +167,15 @@ const { detectInjection } = await import('@/lib/ai/injection-detector');
 const { OBJECTIFS } = await import('@/lib/pedagogie/objectifs');
 const { CarteRefusee } = await import('@/lib/pedagogie/lecons');
 const { moduleParcours } = await import('@/lib/pedagogie/parcours');
+const { MODULE_PRATIQUE } = await import('@/lib/pedagogie/pratique/pratique');
 const { EvenementSchema, RAISONS_ERREUR } = await import('@/lib/pedagogie/evenements');
 const { enonceStockable, CLE_TEST_DISPARITION } = await import('@/lib/pedagogie/question-libre');
+const { nomDesBrouillons } = await import('@/lib/pedagogie/empreinte');
 /** The stored statement of the link beside card 8, ours, in the copy. */
 const LIEN_LIBELLE = (await import('@/lib/pedagogie/copy')).COPY['carte.lien.question'];
 /** The statement of the sentence « si... alors » is ours, in the copy. */
 const SI_ALORS = (await import('@/lib/pedagogie/copy')).COPY['miroir.si-alors.question'];
 const LETTRE = (await import('@/lib/pedagogie/copy')).COPY['miroir.lettre.question'];
-/** The pre-question of card x as the page sends it: the key, the fingerprint of what it showed, a choice. */
-const preQuestion = (x: string, choix: unknown, champs: Record<string, unknown> = {}) => ({
-  questionKey: `${M}.pre-${x}`,
-  enonceVu: vu(enonceStockable(PRE(x))!),
-  choix,
-  ...champs,
-});
-
 /** Full-width form of an ASCII lower-case word (U+FF41 is the full-width a). */
 const pleineLargeur = (mot: string) =>
   String.fromCodePoint(...[...mot].map((x) => x.charCodeAt(0) - 0x61 + 0xff41));
@@ -188,6 +195,17 @@ const TOUT_OUVERT = {
   comptesRendusDeposes: 0,
   entreeVue: true,
   sousUnites: new Set<string>(),
+};
+/** Module 5 done: the practice on a real market is open. */
+const MODULE_5_FAIT = {
+  ...TOUT_OUVERT,
+  actes: {
+    ...TOUT_OUVERT.actes,
+    [MODULE_PRATIQUE]: {
+      soumis: new Set(moduleParcours(MODULE_PRATIQUE).etapes.map((e) => e.type)),
+      videoValidee: true,
+    },
+  },
 };
 /** Entry seen, no act: only the first step of the first module is open (its proof is `premiere-visite`). */
 const RIEN = { actes: {}, comptesRendusDeposes: 0, entreeVue: true, sousUnites: new Set<string>() };
@@ -398,28 +416,25 @@ const cartesFaites = (...x: string[]) => ({
   entreeVue: true,
   sousUnites: new Set(x.map((y) => `${M}.carte.carte-${y}`)),
 });
-/** A pre-question block, its statement on the first line, one option per line after. */
-const PRE = (x: string) =>
-  `Pre-question inventee ${x} ?\n\n  Option inventee ${x}1  \r\nOption inventee ${x}2\n`;
-const avecPre = (carte: (typeof TROIS)[number], x: string) => ({
-  ...carte,
-  noeuds: [
-    ...carte.noeuds,
-    {
-      nature: 'bloc',
-      bloc: { type: 'question-libre', attributs: { id: `pre-${x}`, moment: 'pre' }, texte: PRE(x) },
-    },
-  ],
-});
-const TROIS_PRE = [avecPre(TROIS[0]!, 'a'), avecPre(TROIS[1]!, 'b'), TROIS[2]!];
-
-/** A served card that carries the three exercises (fictive lines for the four cases, two decisions). */
+/** A served card that carries the four exercises (fictive lines for the four cases, two decisions). */
 const DECISIONS = ['Decision fictive A', 'Decision fictive B'] as const;
 const CASES_FICTIVES = [
   `${DECISIONS[0]}, resultat fictif X : verdict fictif un.`,
   `${DECISIONS[1]}, resultat fictif X : verdict fictif deux.`,
   `${DECISIONS[0]}, resultat fictif Y : verdict fictif trois.`,
   `${DECISIONS[1]}, resultat fictif Y : verdict fictif quatre.`,
+].join('\n');
+/** Two fictive situations: one shut by a gate, one open. */
+const SITUATIONS_FICTIVES = [
+  'Portes : Porte A ; Porte B',
+  'Situation : un trade fictif',
+  '- Un fait fictif.',
+  'Porte : Porte B',
+  'Pourquoi : une raison fictive.',
+  'Situation : un autre trade fictif',
+  '- Un autre fait fictif.',
+  'Porte : aucune',
+  'Pourquoi : une autre raison fictive.',
 ].join('\n');
 const blocExercice = (type: string, attributs: Record<string, string>, texte = '') => ({
   nature: 'bloc',
@@ -432,6 +447,7 @@ const carteExercices = (x = 'a') => ({
     blocExercice('simulateur', { id: 'simulateur-risque', reglage: 'serie' }),
     blocExercice('schema', { id: 'vingt-avenirs' }),
     blocExercice('schema', { id: 'quatre-cases' }, CASES_FICTIVES),
+    blocExercice('schema', { id: 'dire-non' }, SITUATIONS_FICTIVES),
   ],
 });
 const SIMULATEUR = {
@@ -445,6 +461,31 @@ const SIMULATEUR = {
 };
 const VINGT = { exercice: 'vingt-avenirs', prediction: 'stop', version: 1 };
 const QUATRE = { exercice: 'quatre-cases', gagnant: DECISIONS[0], perdant: null, version: 1 };
+const NON = { exercice: 'dire-non', situation: 2, choix: 'passe', version: 1 };
+/** A served card in scene (fictive words): one number to slide, one trace of two sheets at once, one written answer. */
+const SCENE_FICTIVE = [
+  blocExercice(
+    'scene',
+    { acteur: 'lumieres' },
+    'Cent graines.\n@donnees {"etats":{"combien":{},"deux":{},"ecrit":{}},"fiches":{"deux":{"fiche":"regle","sujet":"mienne","champs":["quand"]}}}',
+  ),
+  blocExercice(
+    'moment',
+    { id: 'combien' },
+    '# Combien ?\n@nombre min=0 max=100 depart=10 sur 100 | Ton estimation',
+  ),
+  blocExercice(
+    'moment',
+    { id: 'deux' },
+    "# Quand ?\n@champ Le moment | Avant d'entrer | En position | Après une perte | Avant de fermer",
+  ),
+  blocExercice('moment', { id: 'ecrit' }, '# Écris-la.'),
+];
+const carteEnScene = (x = 'a') => ({
+  ...carteProduction(x),
+  noeuds: [...SCENE_FICTIVE, ...carteProduction(x).noeuds],
+});
+const NOM = nomDesBrouillons(USER);
 const geste = (payload: Record<string, unknown>, x = 'a') => {
   leconsMock.mockResolvedValue([carteExercices('a'), carteProduction('b')]);
   return {
@@ -472,10 +513,6 @@ const ENTREES: Record<string, () => unknown> = {
   deposerProductionAction: () => {
     leconsMock.mockResolvedValue(TROIS);
     return production('a');
-  },
-  deposerPreQuestionAction: () => {
-    leconsMock.mockResolvedValue(TROIS_PRE);
-    return preQuestion('a', 0);
   },
   deposerAutoEvaluationAction: () => {
     // The served card carries exactly OBJ, so its one evaluation completes the step.
@@ -505,6 +542,23 @@ const ENTREES: Record<string, () => unknown> = {
   },
   commencerFormationAction: () => ({ evenement: entree() }),
   jouerExerciceAction: () => geste(VINGT),
+  jouerPratiqueAction: () => {
+    faitsMock.mockResolvedValue(MODULE_5_FAIT);
+    return {
+      evenement: {
+        kind: 'exercice_joue',
+        ...commun(),
+        unitKey: 'pratique',
+        payload: {
+          exercice: 'pratique',
+          id: 'testxy-2019-01-13-temoin',
+          choix: [1, 0, 1, 0],
+          certitudes: ['plutot', 'plutot', 'plutot', 'plutot'],
+          version: 1,
+        },
+      },
+    };
+  },
   refuserAdaptationAction: () => ({
     evenement: {
       kind: 'preference_modifiee',
@@ -580,11 +634,7 @@ beforeEach(() => {
  * returned by it, the statements it cleans included), nor a statement the fictive cards serve ; each one as typed and
  * as JSON writes it.
  */
-const SERVIS = [
-  ENONCE,
-  ...['a', 'b', 'c'].map(PRODUCTION),
-  ...['a', 'b'].map((x) => PRE(x).split('\n')[0]!),
-];
+const SERVIS = [ENONCE, ...['a', 'b', 'c'].map(PRODUCTION)];
 /**
  * The one serializer of both guards (this one and the canary's): each error of a chain of
  * causes (eight at most, `chaineErreurs`) with its name, message, stack and own fields, and a cause
@@ -644,9 +694,13 @@ describe('garde unique (E10)', () => {
     },
   );
 
-  // The gesture of an exercise changes nothing a page shows ; its own test says it revalidates nothing.
-  // Nor the reason of a wrong answer: its own test says so too.
-  it.each(NOMS.filter((nom) => nom !== 'jouerExerciceAction' && nom !== 'expliquerErreurAction'))(
+  // The gesture of an exercise, a play of the practice and the reason of a wrong answer change nothing a page shows.
+  const SANS_RELECTURE = ['jouerExerciceAction', 'jouerPratiqueAction', 'expliquerErreurAction'];
+  it.each(SANS_RELECTURE)('%s : ne revalide rien sous ses mains', async (nom) => {
+    await expect(action(nom)(ENTREES[nom]!())).resolves.toMatchObject({ ok: true });
+    expect(revalidateMock).not.toHaveBeenCalled();
+  });
+  it.each(NOMS.filter((nom) => !SANS_RELECTURE.includes(nom)))(
     '%s : revalide tout le sous-arbre /formation, pages de module et de carte (C12)',
     async (nom) => {
       await action(nom)(ENTREES[nom]!());
@@ -663,6 +717,7 @@ describe('geste d un exercice', () => {
     ['simulateur', SIMULATEUR],
     ['vingt avenirs', VINGT],
     ['quatre cases', QUATRE],
+    ['dire non', NON],
   ])(
     '%s : une ligne du journal, sur la carte, avec ses valeurs et l empreinte de la carte servie',
     async (_nom, payload) => {
@@ -702,6 +757,55 @@ describe('geste d un exercice', () => {
     );
     expect(await jouer(geste({ ...QUATRE, gagnant: 'resultat fictif X' }))).toEqual(INVALIDE);
     expect(ecritures()).toBe(1);
+  });
+
+  it('« Dire non » : une situation que la carte servie n a pas, ou un choix inconnu, est refuse', async () => {
+    expect(await jouer(geste({ ...NON, situation: 3 }))).toEqual(INVALIDE);
+    expect(await jouer(geste({ ...NON, situation: 0 }))).toEqual(INVALIDE);
+    expect(await jouer(geste({ ...NON, choix: 'peut-etre' }))).toEqual(INVALIDE);
+    expect(ecritures()).toBe(0);
+    expect(await jouer(geste({ ...NON, situation: 1 }))).toEqual({ ok: true });
+  });
+
+  it('un moment d une carte en scene : garde sous son nom, une fiche par ses cles ; une valeur inventee, rien', async () => {
+    const envoyer = (m: string, valeurs: unknown, nom: string | undefined = NOM) => {
+      const entree = geste({ exercice: 'scene', moment: m, valeurs, version: 1 });
+      leconsMock.mockResolvedValue([carteEnScene('a')]);
+      return jouer({ ...entree, ...(nom ? { nom } : {}) });
+    };
+    expect(await envoyer('combien', { combien: 40 })).toEqual({ ok: true });
+    expect(await envoyer('deux', { deux: [2] })).toEqual({ ok: true });
+    expect(evenementsEcrits().map((l) => l.payload)).toEqual([
+      { exercice: 'scene', moment: 'combien', valeurs: { combien: 40 }, version: 1 },
+      {
+        exercice: 'fiche',
+        fiche: 'regle',
+        sujet: 'mienne',
+        moment: 'deux',
+        valeurs: { quand: 'perte' },
+        version: 1,
+      },
+    ]);
+    expect(await envoyer('combien', { combien: 400 })).toEqual(INVALIDE);
+    expect(await envoyer('combien', { combien: 'une phrase de lui' })).toEqual(INVALIDE);
+    expect(await envoyer('combien', { combien: 40, solde: 12 })).toEqual(INVALIDE);
+    expect(ecritures()).toBe(2);
+  });
+
+  it('un geste qui a attendu dans le navigateur d un autre : rien n est ecrit, il attend toujours', async () => {
+    const panne = { ok: false, error: 'unknown' };
+    for (const nom of [nomDesBrouillons('usr_fictif_un_autre'), undefined, 'x'.repeat(65)]) {
+      const entree = geste({
+        exercice: 'scene',
+        moment: 'combien',
+        valeurs: { combien: 40 },
+        version: 1,
+      });
+      leconsMock.mockResolvedValue([carteEnScene('a')]);
+      const r = await jouer({ ...entree, ...(nom ? { nom } : {}) });
+      expect(r).toEqual(nom?.length === 65 ? INVALIDE : panne);
+    }
+    expect(ecritures()).toBe(0);
   });
 
   it('une carte qui ne porte pas cet exercice, ou qui n est pas servie : unknown_item, rien n est ecrit', async () => {
@@ -917,7 +1021,6 @@ describe('attendus prives (L1b, etape 9)', () => {
   const RANGES: Record<string, string> = {
     [`${M}.question-fictive`]: ENONCE,
     [`${M}.production-a`]: PRODUCTION('a'),
-    [`${M}.pre-a`]: enonceStockable(PRE('a'))!,
     [`${M}.si-alors`]: enonceStockable(SI_ALORS)!,
   };
   it.each(NOMS)(
@@ -2251,7 +2354,7 @@ describe('auto-évaluation et refus de l adaptation', () => {
     ]);
   });
 
-  it('le premier choix, sur Avant de commencer, garde avant-de-commencer.1 ; un choix plus tard garde tes-choix.1', async () => {
+  it('le premier choix, sur Avant de commencer, garde avant-de-commencer.2 ; un choix plus tard garde tes-choix.1', async () => {
     const choix = (premierChoix: boolean) =>
       action('refuserAdaptationAction')({
         evenement: {
@@ -2264,7 +2367,7 @@ describe('auto-évaluation et refus de l adaptation', () => {
     expect(await choix(true)).toEqual({ ok: true, dejaChoisi: false });
     expect(await choix(false)).toEqual({ ok: true });
     expect(evenementsEcrits().map((e) => (e.payload as { mots?: unknown }).mots)).toEqual([
-      'avant-de-commencer.1',
+      'avant-de-commencer.2',
       'tes-choix.1',
     ]);
   });
@@ -2372,7 +2475,6 @@ describe('étape ouverte (E12) et moment avant', () => {
   const ETAPES = [
     'declarerVisionnageAction',
     'deposerProductionAction',
-    'deposerPreQuestionAction',
     'deposerAutoEvaluationAction',
     'tenterTestAction',
     'deposerQuestionLibreAction',
@@ -2390,15 +2492,7 @@ describe('étape ouverte (E12) et moment avant', () => {
     leconsMock.mockResolvedValue(lecons);
     return question('Réponse inventée.', { moment: 'avant' });
   };
-  /**
-   * A pre-question asks only an open module, so its closed case is a card of
-   * the second module, closed while the first one is not crossed.
-   */
-  const preDe = (module: string) => {
-    leconsMock.mockResolvedValue(TROIS_PRE.map((l) => ({ ...l, module })));
-    return { ...preQuestion('a', 0), questionKey: `${module}.pre-a` };
-  };
-  /** A gesture asks only an open module too, so its closed case is a card of the second module. */
+  /** A gesture asks only an open module, so its closed case is a card of the second module, closed until the first is done. */
   const gesteDe = (module: string) => {
     const entree = geste(VINGT);
     entree.evenement.unitKey = `${module}.carte.carte-a`;
@@ -2406,7 +2500,6 @@ describe('étape ouverte (E12) et moment avant', () => {
   };
   const fermees: Readonly<Record<string, () => unknown>> = {
     declarerVisionnageAction: () => visionnageDe(M2),
-    deposerPreQuestionAction: () => preDe(M2),
     jouerExerciceAction: () => gesteDe(M2),
   };
 
@@ -3109,134 +3202,6 @@ describe('production d une carte et sous-unites (L1b, 6)', () => {
   });
 });
 
-describe('pre-question d une carte (L1b, 7)', () => {
-  beforeEach(() => {
-    leconsMock.mockResolvedValue(TROIS_PRE);
-  });
-
-  it('pre-question : le jeton de sa cle au moment pre pose l heure d affichage, celui du moment avant n en pose pas', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a'));
-    const { jetonAffichage, CIBLES } = await import('@/lib/pedagogie/jeton-affichage');
-    const le = new Date(Date.now() - 60_000);
-    const cle = `${M}.pre-b`;
-    const avec = (moment: string) => ({
-      ...preQuestion('b', 1),
-      affichage: jetonAffichage(USER, CIBLES.ecrit(cle, moment), le),
-    });
-    const rangee = () =>
-      (freeAnswerMock.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
-    expect(await action('deposerPreQuestionAction')(avec('pre'))).toEqual({ ok: true });
-    expect(rangee()).toMatchObject({ questionKey: cle, moment: 'pre', presentedAt: le });
-    freeAnswerMock.mockClear();
-    expect(await action('deposerPreQuestionAction')(avec('avant'))).toEqual({ ok: true });
-    expect(rangee()).toMatchObject({ questionKey: cle, moment: 'pre' });
-    expect(rangee()).not.toHaveProperty('presentedAt');
-  });
-
-  it('le texte stocke est l option servie, relue dans la carte', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a'));
-    expect(await action('deposerPreQuestionAction')(preQuestion('b', 1))).toEqual({ ok: true });
-    expect(freeAnswerMock).toHaveBeenCalledWith({
-      data: {
-        userId: USER,
-        questionKey: `${M}.pre-b`,
-        moment: 'pre',
-        questionText: enonceStockable(PRE('b')),
-        answerText: 'Option inventee b2',
-      },
-    });
-  });
-
-  it('un texte venu du client est refuse, rien n est ecrit', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a'));
-    for (const entree of [
-      preQuestion('b', 0, { reponse: 'Texte du client' }),
-      preQuestion('b', 0, { answerText: 'Texte du client' }),
-      preQuestion('b', 'Option inventee b1'),
-    ])
-      expect(await action('deposerPreQuestionAction')(entree)).toEqual(INVALIDE);
-    expect(ecritures()).toBe(0);
-  });
-
-  it('un indice hors des options rend invalid_input, rien n est ecrit', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a'));
-    for (const choix of [2, -1, 1.5])
-      expect(await action('deposerPreQuestionAction')(preQuestion('b', choix))).toEqual(INVALIDE);
-    expect(ecritures()).toBe(0);
-  });
-
-  it('aucune ligne LearningEvent, aucune etape, aucun reussie', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a'));
-    expect(await action('deposerPreQuestionAction')(preQuestion('b', 0))).toEqual({ ok: true });
-    expect(eventsMock).not.toHaveBeenCalled();
-    expect(transactionMock).not.toHaveBeenCalled();
-    expect(freeAnswerMock).toHaveBeenCalledTimes(1);
-    // No attempt either, so a pre-question never weighs on the state of a notion.
-    expect(attemptsMock).not.toHaveBeenCalled();
-    expect(ecritures()).toBe(1);
-  });
-
-  it('une pre-question est rangee avant video-lue-ou-declaree, des le module ouvert, sans etape (8c)', async () => {
-    // Entry seen, no act: the step `carte` waits for the proof video-lue-ou-declaree (witness: a
-    // production is refused), the module is open. Card b, its previous card a not done.
-    faitsMock.mockResolvedValue(RIEN);
-    expect(await action('deposerProductionAction')(production('a'))).toEqual({
-      ok: false,
-      error: 'step_closed',
-    });
-    expect(await action('deposerPreQuestionAction')(preQuestion('b', 1))).toEqual({ ok: true });
-    expect(freeAnswerMock).toHaveBeenCalledWith({
-      data: expect.objectContaining({ questionKey: `${M}.pre-b`, moment: 'pre' }),
-    });
-    expect(eventsMock).not.toHaveBeenCalled();
-  });
-
-  it('pre-question refusee apres sa carte : step_closed, rien n est ecrit (8c)', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a', 'b'));
-    expect(await action('deposerPreQuestionAction')(preQuestion('b', 0))).toEqual({
-      ok: false,
-      error: 'step_closed',
-    });
-    expect(ecritures()).toBe(0);
-  });
-
-  it('pre-question deja repondue apres sa carte : already_answered d abord, puis step_closed (8c)', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a', 'b'));
-    freeAnswerFindMock.mockResolvedValueOnce({ id: 'reponse-fictive' });
-    expect(await action('deposerPreQuestionAction')(preQuestion('b', 0))).toEqual({
-      ok: false,
-      error: 'already_answered',
-    });
-    expect(freeAnswerFindMock).toHaveBeenCalledWith({
-      where: {
-        userId_questionKey_moment: { userId: USER, questionKey: `${M}.pre-b`, moment: 'pre' },
-      },
-      select: { id: true },
-    });
-    expect(ecritures()).toBe(0);
-  });
-
-  it('second envoi : already_answered, le premier choix tient (index de la base)', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a'));
-    freeAnswerMock.mockImplementationOnce(async () => {
-      throw Object.assign(new Error('unique'), { code: 'P2002' });
-    });
-    expect(await action('deposerPreQuestionAction')(preQuestion('b', 1))).toEqual({
-      ok: false,
-      error: 'already_answered',
-    });
-  });
-
-  it('pre-question : enonce recharge, content_changed sans ecriture', async () => {
-    faitsMock.mockResolvedValue(cartesFaites('a'));
-    const r = await action('deposerPreQuestionAction')(
-      preQuestion('b', 0, { enonceVu: vu('Ancienne pre-question inventee ?') }),
-    );
-    expect(r).toEqual({ ok: false, error: 'content_changed' });
-    expect(ecritures()).toBe(0);
-  });
-});
-
 // ---------------------------------------------------------------------------------------------
 // The fingerprint of the item served on each attempt, and the witness of the
 // events rebuilt by its writing path.
@@ -3413,11 +3378,14 @@ function jugerEcrite(ecrite: unknown, attendu: Record<string, unknown>) {
 }
 /**
  * The form of a written key: a step `<module>.<type>` (the entry is the step key an
- * unlock writes), a card `<module>.carte.<carte>`, a video `<module>.video.<cle>`, or none ; any
- * other key throws, so a new form never passes unseen.
+ * unlock writes), a card `<module>.carte.<carte>`, a video `<module>.video.<cle>`, the practice `pratique`, a place where
+ * a sheet comes back `fiche.<ou>.<module>`, or none ; any other key throws, so a new form never passes unseen.
  */
 function formeDeCle(unitKey: unknown): string {
   if (unitKey === null) return 'sans-cle';
+  if (unitKey === 'pratique') return 'pratique';
+  if (/^fiche\.(?:visite|(?:ouverture|fin|compte-rendu)\.[a-z-]+)$/.test(String(unitKey)))
+    return 'fiche';
   const [, nature, ...reste] = String(unitKey).split('.');
   if (nature && reste.length === 0) return 'etape';
   if ((nature === 'carte' || nature === 'video') && reste.length === 1 && reste[0]) return nature;
@@ -3428,12 +3396,14 @@ const couple = (r: Record<string, unknown>) => {
   // A preference adds its field. The refusal of the tracking is a stored form of its own, its line added at the
   // end of the witness: never judged against the line of the reviews, and never two lines for one form.
   // The choice of the tracking that carries the version of its words is a stored form of its own.
-  const pref = r.payload as { champ?: unknown; mots?: unknown } | null;
+  const pref = r.payload as { champ?: unknown; mots?: unknown; exercice?: unknown } | null;
+  // A card in scene writes two charges of its own, by its ranks and by the keys of a sheet, beside those of an exercise.
+  const charge = ['scene', 'fiche'].find((x) => x === pref?.exercice);
   const champ =
     r.kind === 'preference_modifiee'
       ? ` ${String(pref?.champ)}${pref?.mots === undefined ? '' : ' mots'}`
       : '';
-  return `${String(r.kind)} ${formeDeCle(r.unitKey)}${champ}`;
+  return `${String(r.kind)} ${formeDeCle(r.unitKey)}${champ}${charge ? ` ${charge}` : ''}`;
 };
 /** One witness line per couple the code writes, never two: each row finds its line. */
 function exigerUneLigneParForme(
@@ -3574,6 +3544,42 @@ const CHEMINS: Readonly<Record<string, Chemin>> = {
     async (envoi) => {
       leconsMock.mockResolvedValue([carteExercices('a')]);
       await A.jouerExerciceAction({ evenement: envoi });
+      return evenementsEcrits()[0];
+    },
+  ],
+  // A moment of a card in scene, by its ranks on the card served.
+  exercice_scene: [
+    'jouerExerciceAction',
+    async (envoi) => {
+      leconsMock.mockResolvedValue([carteEnScene('a')]);
+      await A.jouerExerciceAction({ evenement: envoi, nom: NOM });
+      return evenementsEcrits()[0];
+    },
+  ],
+  // Another moment of that card, which fills a sheet: sent by its ranks, written by its keys.
+  exercice_fiche_de_carte: [
+    'jouerExerciceAction',
+    async (envoi) => {
+      leconsMock.mockResolvedValue([carteEnScene('a')]);
+      await A.jouerExerciceAction({ evenement: envoi, nom: NOM });
+      return evenementsEcrits()[0];
+    },
+  ],
+  // A sheet at the end of a module, by the keys of its answers.
+  exercice_fiche: [
+    'jouerExerciceAction',
+    async (envoi) => {
+      faitsMock.mockResolvedValue(FIN_M1);
+      await A.jouerExerciceAction({ evenement: envoi, nom: NOM });
+      return evenementsEcrits()[0];
+    },
+  ],
+  // A play of the practice on a real market, on the one key of the practice.
+  exercice_pratique: [
+    'jouerPratiqueAction',
+    async (envoi) => {
+      faitsMock.mockResolvedValue(MODULE_5_FAIT);
+      await A.jouerPratiqueAction({ evenement: envoi });
       return evenementsEcrits()[0];
     },
   ],
@@ -3747,7 +3753,7 @@ const sansChamp = (nom: TexteLibre, reponse: string) => {
 
 /**
  * The bound of free-text sends. The limiter itself is proved in `limite-textes.test.ts` ; here
- * each of the six actions that carry a free text asks it once, right after `accesFormation` (which gives the id), and a
+ * each of the five actions that carry a free text asks it once, right after `accesFormation` (which gives the id), and a
  * refusal reads nothing, writes nothing, revalidates nothing, and still carries the crisis level of its text.
  */
 const LIMITEES: readonly string[] = [
@@ -3756,7 +3762,6 @@ const LIMITEES: readonly string[] = [
   'deposerSiAlorsAction',
   'deposerLettreAction',
   'deposerProductionAction',
-  'deposerPreQuestionAction',
 ];
 const lectures = () =>
   leconsMock.mock.calls.length +
@@ -3767,7 +3772,7 @@ const lectures = () =>
   eventsCountMock.mock.calls.length;
 
 describe('limite des envois de textes libres', () => {
-  it('les six actions limitees sont des actions de actions.ts (sinon ce banc ne prouve rien)', () => {
+  it('les cinq actions limitees sont des actions de actions.ts (sinon ce banc ne prouve rien)', () => {
     for (const nom of LIMITEES) expect(NOMS).toContain(nom);
   });
 

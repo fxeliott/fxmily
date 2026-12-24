@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { deposerProductionAction } from '@/app/(pedagogie)/formation/actions';
 import type { CapturesServies } from '@/lib/pedagogie/captures';
@@ -9,9 +10,11 @@ import type { DerouleEcrit } from '@/lib/pedagogie/deroule';
 import type { GesteExercice } from '@/lib/pedagogie/evenements';
 import type { MomentDeLaCarte } from '@/lib/pedagogie/illustrations';
 import type { Noeud } from '@/lib/pedagogie/lecon/schema';
-import { ADRESSE_GESTE } from '@/lib/pedagogie/vue-parcours';
+import type { Suivi } from '@/lib/pedagogie/traces';
+import { ADRESSE_GESTE, type ModuleDeLaCarte } from '@/lib/pedagogie/vue-parcours';
 
 import type { EtatQuestion } from './bloc-question-libre';
+import { BrouillonsDuMembre } from '../brouillon-onglet';
 import { CarteLecon, titreDeCarte } from './carte-lecon';
 import { issueDeLEnvoi } from './envoi';
 import { useSuiviLecture } from './suivi-lecture';
@@ -44,17 +47,32 @@ export interface CarteEcranProps {
   /** Never null: the page refuses a card without exactly one production. */
   readonly question: QuestionServie;
   readonly etatQuestion?: EtatQuestion | undefined;
+  /** The sentence he added another day to a card crossed by the hand, in its field again. */
+  readonly texteQuestion?: string | undefined;
+  /** The card is done: in a card crossed by the hand, `etatQuestion` says only whether he added his sentence. */
+  readonly faite?: boolean | undefined;
   /** The card's strong moment, read by the page (`momentDeLaCarte`) ; null on the other cards. */
   readonly moment?: MomentDeLaCarte | null | undefined;
   /** The images of the card's captures, resolved by the page (`lireCaptures`). */
   readonly captures?: CapturesServies | undefined;
   /** Where each passage to see again leads, by the rank of its block (`liensReplay`, built by the page). */
   readonly replays?: Readonly<Record<number, string>> | undefined;
+  /** A card in scene: where the video says each of its moments, by its rank (`liensMoments`). */
+  readonly revoirs?:
+    | Readonly<Record<number, { readonly href: string; readonly temps: string }>>
+    | undefined;
   /**
-   * The reading of this card is measured (`suivi-lecture.ts`). The page passes it ; absent or false, the
+   * The form in which the reading of this card is measured (`suivi-lecture.ts`). The page passes it ; absent or 0, the
    * screen sets no observer, no listener, and sends nothing.
    */
-  readonly suivi?: boolean | undefined;
+  readonly suivi?: Suivi | undefined;
+  /** The owner's answer to his text, or the gesture that asks for it, drawn by the server (reponse-eliott.tsx). */
+  readonly eliott?: ReactNode;
+  /** A card in scene: his taps of another day, and what other cards already asked (`repriseDeLaCarte`). */
+  readonly gestes?: Readonly<Record<string, unknown>> | undefined;
+  readonly ailleurs?: Readonly<Record<string, unknown>> | undefined;
+  /** A card in scene: the list of its module (`moduleDeLaCarte`). */
+  readonly leModule?: ModuleDeLaCarte | undefined;
 }
 
 /** A second try after this long, once: a send lost on its way (the network, a base that answered `unknown`). */
@@ -104,7 +122,7 @@ async function envoyerGeste(evenement: Record<string, unknown>): Promise<void> {
  * of the drawings in the same commit (the test of the real course in schemas/juger-dessins.test.ts, whose tripwire
  * reads this file): the list of the course says what a member reads in each drawing, and the drawings then show a
  * minute more. */
-export function CarteEcran({
+function Ecran({
   numero,
   total,
   cle,
@@ -114,12 +132,21 @@ export function CarteEcran({
   suivante,
   question,
   etatQuestion,
+  texteQuestion,
+  faite,
   moment,
   captures,
   replays,
-  suivi = false,
+  revoirs,
+  suivi = 0,
+  eliott,
+  gestes,
+  ailleurs,
+  leModule,
 }: CarteEcranProps) {
   const corps = useRef<HTMLDivElement>(null);
+  /** Done by his gestures: the page is read again, once. */
+  const [relire, setRelire] = useState(false);
   // The token of the page that first served this field. Every action revalidates the page and the
   // server signs again what is still on screen: a later token would date the field from the last action.
   const [jeton] = useState(question.affichage);
@@ -152,30 +179,59 @@ export function CarteEcran({
     });
   };
   return (
-    <CarteLecon
-      numero={numero}
-      total={total}
-      titre={titreDeCarte(cle)}
-      videoId={videoId}
-      noeuds={noeuds}
-      faites={faites}
-      suivante={
-        suivante.cle === null
-          ? { titre: COPY['carte.fin.retour'], href: suivante.href, fin: true }
-          : { titre: titreDeCarte(suivante.cle), href: suivante.href }
-      }
-      production={{
-        indice: question.indice,
-        cle: question.questionKey,
-        lien: question.lien === true,
-      }}
-      envoyer={envoyer}
-      onGeste={onGeste}
-      etatQuestion={etatQuestion}
-      moment={moment}
-      captures={captures}
-      replays={replays}
-      corpsRef={corps}
-    />
+    <>
+      {relire ? <RelireLaPage /> : null}
+      <CarteLecon
+        numero={numero}
+        total={total}
+        titre={titreDeCarte(cle)}
+        videoId={videoId}
+        noeuds={noeuds}
+        faites={faites}
+        suivante={
+          suivante.cle === null
+            ? { titre: COPY['carte.fin.retour'], href: suivante.href, fin: true }
+            : { titre: titreDeCarte(suivante.cle), href: suivante.href }
+        }
+        production={{
+          indice: question.indice,
+          cle: question.questionKey,
+          lien: question.lien === true,
+        }}
+        envoyer={envoyer}
+        faite={faite}
+        // Done by his gestures, the card is read again from the server: the answer that holds waited there.
+        onFaite={() => setRelire(true)}
+        onGeste={onGeste}
+        etatQuestion={etatQuestion}
+        texteQuestion={texteQuestion}
+        moment={moment}
+        captures={captures}
+        replays={replays}
+        revoirs={revoirs}
+        cleUnite={cleUnite}
+        gestes={gestes}
+        ailleurs={ailleurs}
+        leModule={leModule}
+        corpsRef={corps}
+        eliott={eliott}
+      />
+    </>
+  );
+}
+
+/** Reads the page again from the server, once, when it appears: what waited for the card to be done comes with it. */
+function RelireLaPage() {
+  const routeur = useRouter();
+  useEffect(() => routeur.refresh(), [routeur]);
+  return null;
+}
+
+/** The screen of a card, its drafts kept under the opaque name of the member the page read (`brouillon-onglet.ts`). */
+export function CarteEcran({ membre, ...ecran }: Parameters<typeof Ecran>[0] & { membre: string }) {
+  return (
+    <BrouillonsDuMembre nom={membre}>
+      <Ecran {...ecran} />
+    </BrouillonsDuMembre>
   );
 }

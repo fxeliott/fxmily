@@ -332,6 +332,18 @@ describe('le lecteur au clavier', () => {
     );
     expect(anneau?.corps).toMatch(/outline: 2px solid var\(--fx-anneau\);/);
   });
+
+  it('l anneau du bouton pose sur l image est porte par l image, jamais par le rond qu il contient', () => {
+    const regles = reglesDe(CSS).filter((r) =>
+      r.prelude.includes('.fx-affiche-lecture:focus-visible'),
+    );
+    const portent = regles.filter((r) => /outline: 2px solid var\(--fx-anneau\);/.test(r.corps));
+    // The robot reads the ring on the control, its parents or its neighbours, never on what is inside it.
+    expect(portent.map((r) => r.prelude)).toEqual([
+      '[data-formation] .fx-affiche:has(> .fx-affiche-lecture:focus-visible)',
+    ]);
+    expect(portent[0]!.corps).toMatch(/outline-offset: 3px;/);
+  });
 });
 
 /**
@@ -905,7 +917,7 @@ describe('GRAND-ECRAN (G1) : au-dessus de 1800 px, le module et la fin prennent 
     expect(grille.map(([, v]) => v)).toEqual([`${Number(lecture) + 88}px`]);
   });
 
-  it('seules la page du module et celle de la fin portent ces classes : une carte ne s elargit jamais', () => {
+  it('seules la fin et la page d une minute de la video portent ces classes : une carte ne s elargit jamais', () => {
     // The class token anywhere in the code (a className, cn(), a template), comments set aside.
     const sansCommentaires = (s: string) =>
       s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
@@ -924,7 +936,6 @@ describe('GRAND-ECRAN (G1) : au-dessus de 1800 px, le module et la fin prennent 
     // it is a player page, never a card: the rule « a card never widens » holds.
     expect(porteurs.sort()).toEqual([
       'app/(pedagogie)/formation/fin/[module]/page.tsx',
-      'app/(pedagogie)/formation/page.tsx',
       'app/(pedagogie)/formation/video/[module]/page.tsx',
     ]);
   });
@@ -938,23 +949,21 @@ describe('GRAND-ECRAN (G1) : au-dessus de 1800 px, le module et la fin prennent 
     ).toEqual([]);
     const regle = (prelude: string, contexte: string) =>
       reglesDe(CSS).find((r) => r.prelude === prelude && r.contexte === contexte)?.corps ?? '';
-    // Title, promise, call, then the paragraph. Style A writes them in that order in the markup,
-    // at every width, so no rule of the sheet has to move the paragraph after the call any more.
+    // Title, promise, call, then the first sentence of the risk, in the markup, at every width.
     const PAGE = readFileSync(
       path.join(SRC, 'app', '(pedagogie)', 'formation', 'page.tsx'),
       'utf8',
     );
     const entree = PAGE.slice(PAGE.indexOf('function Entree('));
-    const chapo = entree.indexOf('className="fx-chapo"');
-    expect(chapo).toBeGreaterThan(-1);
+    const risque = entree.indexOf('<RisqueEnVue');
     for (const avant of [
-      'className="fx-titre"',
-      'className="fx-entree-promesse"',
+      'className="fx-ligne-titre"',
+      "COPY['entree.promesse']",
       '<CommencerAvant',
       '<EntreeCommencer',
     ]) {
       expect(entree.indexOf(avant), avant).toBeGreaterThan(-1);
-      expect(entree.indexOf(avant), avant).toBeLessThan(chapo);
+      expect(entree.indexOf(avant), avant).toBeLessThan(risque);
     }
     // The pile fills its column (a pile with auto margins and only absolute content collapses to 0: measured) and is held by
     // the small height ; the text above the call grows with the width (25vw), one line more under 360 px.

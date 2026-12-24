@@ -29,7 +29,10 @@ const { acces, lire, ouMock, choixMock, rapport } = vi.hoisted(() => ({
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/pedagogie/acces-formation', () => ({ accesFormation: acces }));
 vi.mock('@/lib/pedagogie/faits', () => ({ lireOuEnEst: lire, ouEnEst: ouMock }));
-vi.mock('@/lib/pedagogie/changer-preference', () => ({ lireChoix: choixMock }));
+vi.mock('@/lib/pedagogie/changer-preference', () => ({
+  lireChoix: choixMock,
+  suiviDe: async (_u: string, c: { suiviRefuse: boolean }) => (c.suiviRefuse ? 0 : 1),
+}));
 vi.mock('@/lib/pedagogie/rapport-erreur', () => ({ rapporterErreur: rapport }));
 vi.mock('@/app/(pedagogie)/formation/actions', () => ({
   tenterTestAction: vi.fn(),
@@ -157,6 +160,10 @@ describe('la page video du module, donnees fictives', () => {
     render(await page(M1, { v: V, a: '921' }));
     const phrase = COPY['carte.test.revoir-a'].replace('{temps}', '15:21');
     expect(document.querySelector('.fx-chiffre')!.textContent).toBe(phrase);
+    // The screen of light stands at that minute ; a screen reader has the sentence, never the drawing.
+    const affiche = document.querySelector<HTMLElement>('.fx-av-affiche')!;
+    expect([affiche.textContent, affiche.getAttribute('aria-hidden')]).toEqual(['15:21', 'true']);
+    expect(Number(affiche.style.getPropertyValue('--p'))).toBeCloseTo(921 / PRINCIPALE.dureeSec, 5);
   });
 
   it('a vaut -5, abc, 9.5, 99999, vide, absent ou en double : aucun depart ni phrase de minute', async () => {
@@ -173,8 +180,8 @@ describe('la page video du module, donnees fictives', () => {
 
   it('suivi refuse : la video n est pas suivie ; accepte, elle l est, avec sa cle', async () => {
     choixMock.mockResolvedValueOnce({ revisionsArretees: false, suiviRefuse: true });
-    expect((await videoServie({ v: V, a: '921' })).suivi).toBe(false);
-    expect((await videoServie({ v: V, a: '921' })).suivi).toBe(true);
+    expect((await videoServie({ v: V, a: '921' })).suivi).toBe(0);
+    expect((await videoServie({ v: V, a: '921' })).suivi).toBe(1);
     expect(lire).toHaveBeenCalledWith('u-fictif');
     expect(choixMock).toHaveBeenCalledWith('u-fictif');
   });
@@ -185,12 +192,13 @@ describe('la page video du module, donnees fictives', () => {
     const titre = COPY['lecteur.titre'].replace('{n}', '1');
     expect(screen.getByRole('heading', { level: 1, name: titre })).toBeTruthy();
     expect(document.querySelector('iframe')).toBeNull();
-    const bouton = screen.getByRole('button', { name: COPY['lecteur.regarder'] });
-    expect(bouton.className).toBe('fx-btn');
+    const [image, bouton] = screen.getAllByRole('button', { name: COPY['lecteur.regarder'] });
+    expect(image!.closest('.fx-affiche')).not.toBeNull();
+    expect(bouton!.className).toBe('fx-btn');
     expect(screen.getByText(COPY['lecteur.tiers'], { normalizer: (s: string) => s })).toBeTruthy();
     const retour = screen.getByRole('link', { name: COPY['formation.retour'] });
     expect(retour.getAttribute('href')).toBe('/formation');
-    fireEvent.click(bouton);
+    fireEvent.click(bouton!);
     const src = document.querySelector('iframe')!.getAttribute('src')!;
     expect(src.endsWith(`?dnt=1&autoplay=1#t=921s`)).toBe(true);
   });

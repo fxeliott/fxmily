@@ -3,8 +3,10 @@ import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { LumiereVivante } from '@/components/pedagogie/lumiere-vivante';
+import { MaitrisesEnScene } from '@/components/pedagogie/maitrises-en-scene';
 import { COPY } from '@/lib/pedagogie/copy';
 import { PALIERS_FAMILLE } from '@/lib/pedagogie/maitrises';
+import type { SceneDesMaitrises } from '@/lib/pedagogie/maitrises-scene';
 import {
   FIN_DU_COURS,
   miniRelief,
@@ -209,6 +211,21 @@ const EMBLEMES: Record<string, { traits: ReactNode; cx: number; cy: number }> = 
     cx: 13,
     cy: 28,
   },
+  // The badge of the exam: a ring, the strands that meet in him, the one line that leaves.
+  'decide-seul': {
+    traits: (
+      <>
+        <circle className="fx-mt-em-trait" cx="28" cy="28" r="19" />
+        <path
+          className="fx-mt-em-trait fx-mt-em-fin"
+          d="M12 18 C 19 20, 23 27, 28 28 M12 38 C 19 36, 23 29, 28 28"
+        />
+        <path className="fx-mt-em-trait" d="M28 28h25" />
+      </>
+    ),
+    cx: 28,
+    cy: 28,
+  },
 };
 
 function Badge({ b }: { b: VueMaitrises['badges'][number] }) {
@@ -245,7 +262,25 @@ function Badge({ b }: { b: VueMaitrises['badges'][number] }) {
   );
 }
 
-export function TesMaitrises({ vue }: { vue: VueMaitrises }) {
+/** The page, and the scene that takes its place once the app is alive ; without `scene`, the page alone. */
+export function TesMaitrises({
+  vue,
+  scene,
+}: {
+  vue: VueMaitrises;
+  scene?: SceneDesMaitrises | undefined;
+}) {
+  const page = <PageDesMaitrises vue={vue} />;
+  return scene ? (
+    <MaitrisesEnScene vue={vue} scene={scene}>
+      {page}
+    </MaitrisesEnScene>
+  ) : (
+    page
+  );
+}
+
+function PageDesMaitrises({ vue }: { vue: VueMaitrises }) {
   const prochain = vue.route.findIndex((n) => n.etat === 'pas-encore');
   // One light lives on the screen: the family he works next, the first asked for his next level ; none asked, none lives.
   const vivante = vue.familles.findIndex((f) => f.paliers.some((p) => p.etat === 'vise'));

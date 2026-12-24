@@ -29,6 +29,7 @@ export function BlocCapture({
   premiere,
   enAttente = false,
   requise = false,
+  sansGraphique = false,
 }: {
   texte: string;
   videoId: string | null;
@@ -41,6 +42,8 @@ export function BlocCapture({
   enAttente?: boolean | undefined;
   /** A question cannot be answered without it: its form looks for this mark before it sends (image-question.tsx). */
   requise?: boolean | undefined;
+  /** A still of a video that shows no chart: no credit to TradingView. */
+  sansGraphique?: boolean | undefined;
 }) {
   const figure = useRef<HTMLElement>(null);
   const cadre = useRef<HTMLDivElement>(null);
@@ -125,7 +128,13 @@ export function BlocCapture({
           {COPY['carte.question.reessayer']}
         </button>
       ) : null}
-      <figcaption id={idLegende}>{legende}</figcaption>
+      <figcaption>
+        {/* The name of the frame is the legend alone, never the credit under it. */}
+        <div id={idLegende}>{legende}</div>
+        {montree && !sansGraphique ? (
+          <p className="fx-capture-credit">{COPY['carte.capture.credit']}</p>
+        ) : null}
+      </figcaption>
     </figure>
   );
 }

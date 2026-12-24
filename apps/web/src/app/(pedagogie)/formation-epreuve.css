@@ -1,0 +1,634 @@
+/*
+ * The exam at the end of a module (components/pedagogie/epreuve-en-scene.tsx): it stands on the scene of a card
+ * (formation-scene.css), the same screen taken, the same four families of place, the same words and buttons. Here, only what
+ * the exam adds. The image is drawn by scene/acteurs/epreuve.ts on one canvas ; every movement is on its clock.
+ */
+[data-formation] .fx-ep {
+  --fx-ep-touche: rgba(255, 255, 255, 0.11);
+  --fx-ep-touche-vive: rgba(255, 255, 255, 0.18);
+}
+.light [data-formation] .fx-ep {
+  --fx-ep-touche: #ffffff;
+  --fx-ep-touche-vive: #ffffff;
+}
+[data-formation] .fx-ep:not([data-prise]) :is(.fx-ep-toile, .fx-ep-surface, .fx-ep-note) {
+  display: none;
+}
+/* One canvas under everything, in every family of place: it knows by itself where the words stand. */
+[data-formation] .fx-ep[data-prise] > .fx-ep-toile {
+  right: 0;
+  width: 100%;
+}
+/* The questions are a room of their own, laid over the same water: they bring no ground of theirs. */
+[data-formation] .fx-ep[data-prise] .fx-salle[data-prise]:not([role='dialog']) {
+  background: none;
+}
+[data-formation] .fx-ep[data-prise] .fx-salle:not([role='dialog']) > .fx-scene-halo {
+  display: none;
+}
+[data-formation] .fx-ep[data-prise] > .fx-etape-ecran {
+  position: static;
+  margin: 0;
+  padding: 0;
+}
+[data-formation] .fx-ep[data-prise] > .fx-etape-ecran > .fx-h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- The words ---- */
+[data-formation] .fx-ep[data-prise] .fx-ep-mots {
+  max-height: 72cqh;
+}
+[data-formation] .fx-ep-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(12 * var(--fx-scene-e));
+}
+[data-formation] .fx-ep .fx-scene-titre[data-heure] {
+  font-size: calc(46 * var(--fx-scene-t));
+  font-variant-numeric: tabular-nums;
+}
+[data-formation] .fx-ep-rappel {
+  margin: 0;
+}
+[data-formation] .fx-ep-mots[data-lettres='moyen'] {
+  --fx-scene-l: calc(var(--fx-scene-e) * 0.92 + 0.0625rem - 1px);
+  --fx-scene-t: calc(var(--fx-scene-e) * 0.86 + 0.02rem - 0.32px);
+}
+[data-formation] .fx-ep-mots[data-lettres='fin'] {
+  --fx-scene-l: max(0.84px, calc(var(--fx-scene-e) * 0.84 + 0.0625rem - 1px));
+  --fx-scene-t: calc(var(--fx-scene-e) * 0.74 + 0.02rem - 0.32px);
+}
+[data-formation] .fx-ep-fait {
+  min-height: calc(50 * var(--fx-scene-l));
+  margin: calc(8 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t2);
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+[data-formation] :is(.fx-ep-fait, .fx-ep-mots .fx-scene-dit) strong {
+  color: var(--fx-t1);
+  font-weight: 620;
+}
+[data-formation] .fx-ep-echec {
+  margin: calc(12 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-scene-petit);
+}
+[data-formation] .fx-ep-lien {
+  min-height: 44px;
+  margin: -12px -4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--fx-bleu-texte);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* ---- What he touches ---- */
+[data-formation] .fx-ep-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--fx-scene-e));
+  margin-top: calc(18 * var(--fx-scene-e));
+}
+[data-formation] :is(.fx-ep-puces, .fx-ep-gestes) button {
+  min-height: max(44px, calc(50 * var(--fx-scene-e)));
+  padding: calc(4 * var(--fx-scene-e)) calc(18 * var(--fx-scene-e));
+  border: 0;
+  border-radius: calc(27 * var(--fx-scene-e));
+  background: var(--fx-ep-touche);
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: calc(16.5 * var(--fx-scene-l));
+  font-weight: 580;
+  letter-spacing: -0.012em;
+  line-height: 1.15;
+  transition: background-color 150ms var(--fx-reponse);
+}
+.light [data-formation] :is(.fx-ep-puces, .fx-ep-gestes) button {
+  box-shadow:
+    0 1px 2px rgba(20, 30, 60, 0.07),
+    0 6px 18px rgba(20, 30, 60, 0.05);
+}
+[data-formation] .fx-ep-puces button[aria-pressed='true'] {
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+}
+[data-formation] .fx-ep-puces[data-deux] {
+  flex-wrap: nowrap;
+}
+[data-formation] .fx-ep-puces[data-deux] button {
+  flex: 1;
+  min-height: calc(60 * var(--fx-scene-e));
+  padding-inline: calc(8 * var(--fx-scene-e));
+}
+[data-formation] .fx-ep-puces small {
+  display: block;
+  margin-top: 2px;
+  font-size: max(12.5px, calc(12.5 * var(--fx-scene-l)));
+  font-weight: 520;
+  opacity: 0.78;
+}
+[data-formation] .fx-ep .fx-scene-choix button {
+  background: var(--fx-ep-touche);
+}
+[data-formation] .fx-ep .fx-scene-choix button[aria-pressed='true'] {
+  background: var(--fx-scene-choisi);
+}
+[data-formation] .fx-ep-gestes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(8 * var(--fx-scene-e));
+  margin-top: calc(12 * var(--fx-scene-e));
+}
+[data-formation] .fx-ep-gestes button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Waiting is the first of the acts: it takes the whole width, and stays under the same finger. */
+[data-formation] .fx-ep-gestes button:first-child {
+  grid-column: 1 / -1;
+  min-height: calc(58 * var(--fx-scene-e));
+  background: var(--fx-ep-touche-vive);
+  font-size: calc(18 * var(--fx-scene-l));
+}
+[data-formation] .fx-ep-gestes button:nth-child(2):last-child {
+  grid-column: 1 / -1;
+}
+@media (hover: hover) {
+  [data-formation]
+    :is(.fx-ep-puces, .fx-ep-gestes, .fx-ep .fx-scene-choix)
+    button:not([aria-pressed='true']):hover {
+    background: var(--fx-ep-touche-vive);
+  }
+}
+[data-formation] .fx-ep-question {
+  margin: calc(16 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t2);
+  font-size: calc(17 * var(--fx-scene-l));
+  font-weight: 540;
+}
+/* One line of light over the three words: it follows the finger. */
+[data-formation] .fx-ep-tendre {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  height: calc(98 * var(--fx-scene-e));
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+[data-formation] .fx-ep-tendre::before {
+  content: '';
+  position: absolute;
+  inset: calc(34 * var(--fx-scene-e)) 0 auto;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--fx-bleu) calc(var(--p) * 100%), var(--fx-filet) 0);
+}
+[data-formation] .fx-ep-tendre i {
+  position: absolute;
+  top: calc(35 * var(--fx-scene-e));
+  left: calc(var(--p) * 100%);
+  width: calc(26 * var(--fx-scene-e));
+  height: calc(26 * var(--fx-scene-e));
+  margin: calc(-13 * var(--fx-scene-e)) 0 0 calc(-13 * var(--fx-scene-e));
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(59, 130, 246, 0.5),
+    0 0 calc(26 * var(--fx-scene-e)) calc(6 * var(--fx-scene-e)) rgba(59, 130, 246, 0.55);
+}
+[data-formation] .fx-ep-tendre button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fx-scene-t3);
+  font: inherit;
+  font-size: calc(16 * var(--fx-scene-l));
+  font-weight: 560;
+  cursor: inherit;
+}
+[data-formation] .fx-ep-tendre button[data-vif] {
+  color: var(--fx-t1);
+  font-weight: 640;
+}
+
+/* ---- His plan, his objectives, where to go back ---- */
+[data-formation] .fx-ep-plan {
+  margin: calc(12 * var(--fx-scene-e)) 0 0;
+}
+[data-formation] .fx-ep-plan > div {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(18 * var(--fx-scene-e));
+  padding: calc(9 * var(--fx-scene-e)) 0;
+  border-top: 1px solid var(--fx-filet);
+  font-size: calc(15.5 * var(--fx-scene-l));
+  line-height: 1.35;
+}
+[data-formation] .fx-ep-plan > div:first-child {
+  border-top: 0;
+}
+[data-formation] .fx-ep-plan dt {
+  flex: none;
+  color: var(--fx-scene-t3);
+}
+[data-formation] .fx-ep-plan dd {
+  margin: 0;
+  font-weight: 560;
+  text-align: right;
+  text-wrap: pretty;
+}
+[data-formation] :is(.fx-ep-objectifs, .fx-ep-reprises) {
+  margin: calc(12 * var(--fx-scene-e)) 0 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation] .fx-ep-objectifs button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: calc(18 * var(--fx-scene-e));
+  align-items: end;
+  width: 100%;
+  min-height: max(44px, calc(58 * var(--fx-scene-e)));
+  padding: calc(9 * var(--fx-scene-e)) 0 calc(12 * var(--fx-scene-e));
+  border: 0;
+  background: none;
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: calc(15.5 * var(--fx-scene-l));
+  font-weight: 540;
+  line-height: 1.3;
+  text-align: left;
+}
+/* His strings again: held, or still loose. */
+[data-formation] .fx-ep-objectifs button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--fx-filet);
+}
+[data-formation] .fx-ep-objectifs [data-acquis]::after {
+  background: var(--fx-bleu);
+  box-shadow: 0 0 12px 1px rgba(59, 130, 246, 0.55);
+  transform-origin: left;
+  animation: fx-ep-tenu 700ms calc(500ms + var(--i, 0) * 260ms) var(--fx-reponse) backwards;
+}
+[data-formation] .fx-ep-objectifs em {
+  color: var(--fx-scene-t3);
+  font-size: var(--fx-scene-petit);
+  font-style: normal;
+  font-weight: 620;
+  white-space: nowrap;
+}
+[data-formation] .fx-ep-objectifs [data-acquis] em {
+  color: var(--fx-bleu-texte);
+}
+@keyframes fx-ep-tenu {
+  from {
+    transform: scaleX(0);
+  }
+}
+[data-formation] .fx-ep-reprises li {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--fx-scene-e));
+  border-top: 1px solid var(--fx-filet);
+}
+[data-formation] .fx-ep-reprises li:last-child {
+  border-bottom: 1px solid var(--fx-filet);
+}
+[data-formation] .fx-ep-reprises a {
+  flex: 1;
+  min-height: 44px;
+  padding: calc(11 * var(--fx-scene-e)) 0;
+  color: var(--fx-t1);
+  text-decoration: none;
+}
+[data-formation] .fx-ep-reprises :is(b, span) {
+  display: block;
+  font-size: calc(17 * var(--fx-scene-l));
+  font-weight: 620;
+  line-height: 1.25;
+}
+[data-formation] .fx-ep-reprises span {
+  margin-top: 3px;
+  color: var(--fx-t2);
+  font-size: calc(14.5 * var(--fx-scene-l));
+  font-weight: 460;
+}
+[data-formation] .fx-ep-reprises a.fx-ep-minute {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 56px;
+  color: var(--fx-bleu-texte);
+  font-size: calc(15 * var(--fx-scene-l));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+[data-formation] .fx-ep-preuve {
+  margin: 0 0 18px;
+}
+[data-formation] .fx-ep-preuve dt {
+  margin-top: 14px;
+  color: var(--fx-t2);
+  font-size: 14px;
+}
+[data-formation] .fx-ep-preuve dd {
+  margin: 2px 0 0;
+  font-weight: 560;
+}
+
+/* His five objectives stand whole on one screen: here the words take the place of the image. */
+[data-formation] .fx-ep[data-prise][data-ou='fin'] .fx-ep-mots {
+  max-height: 86cqh;
+}
+[data-formation] .fx-ep-objectifs :is(button, em) {
+  font-size: max(13px, calc(15.5 * var(--fx-scene-l)));
+}
+@container fx-scene (max-height: 559.98px) and (min-aspect-ratio: 4 / 3) {
+  [data-formation] .fx-ep-plan > div {
+    padding-block: calc(5 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-ep-objectifs button {
+    min-height: 44px;
+    padding-block: calc(4 * var(--fx-scene-e)) calc(6 * var(--fx-scene-e));
+    font-size: 13px;
+  }
+  [data-formation] .fx-ep-voix {
+    margin-bottom: 6px;
+    padding-block: 6px;
+  }
+  [data-formation] .fx-ep-fait {
+    min-height: 0;
+  }
+  /* The words stand on the right: the line keeps to the image, and leaves once his plan needs the place. */
+  [data-formation] .fx-ep .fx-ep-mots .fx-ep-note {
+    max-width: 44cqw;
+  }
+  [data-formation]
+    .fx-ep:is(
+      [data-ou='plan'],
+      [data-ou='seance'],
+      [data-ou='dit'],
+      [data-ou='instant'],
+      [data-ou='case'],
+      [data-ou='fin']
+    )
+    .fx-ep-note {
+    display: none;
+  }
+}
+
+/* ---- What stands on the image ---- */
+[data-formation] .fx-ep-surface {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+[data-formation] .fx-ep-surface > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+[data-formation] .fx-ep-nom > span {
+  display: block;
+  transform: translateY(-50%);
+}
+[data-formation] .fx-ep-nom {
+  max-width: calc(76 * var(--fx-scene-e));
+  color: var(--fx-t1);
+  font-size: max(13px, calc(13.5 * var(--fx-scene-l)));
+  font-weight: 600;
+  line-height: 1.1;
+}
+[data-formation] .fx-ep-nom[data-bleu] {
+  color: var(--fx-bleu-texte);
+}
+[data-formation] .fx-ep-heure {
+  max-width: none;
+  margin: -1.15em 0 0;
+  color: var(--fx-t2);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+[data-formation] .fx-ep-note {
+  position: fixed;
+  z-index: 4;
+  top: calc(
+    var(--fx-scene-barre, 30px) + min(32 * var(--fx-scene-e), 3.1cqh) + env(safe-area-inset-top)
+  );
+  left: var(--fx-scene-gauche);
+  margin: 0;
+}
+[data-formation] .fx-ep-poignee {
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+[data-formation] .fx-ep-poignee > span {
+  position: absolute;
+  right: 0;
+  top: -22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 15px 0 12px;
+  border-radius: 22px;
+  background: var(--fx-remplir);
+  box-shadow: var(--fx-scene-prise);
+  color: var(--fx-sur-remplir);
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 620;
+  white-space: nowrap;
+  touch-action: none;
+  cursor: ns-resize;
+}
+[data-formation] .fx-ep-poignee[data-nom='poignee-stop'] > span {
+  background: #3a3a41;
+  color: #fff;
+}
+[data-formation] :is(.fx-ep-poignee, .fx-ep-lumiere) svg {
+  width: 14px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-formation] .fx-ep-poignee:focus-visible {
+  outline: none;
+}
+[data-formation] .fx-ep-poignee:focus-visible > span {
+  outline: 2px solid var(--fx-bleu-texte);
+  outline-offset: 3px;
+}
+[data-formation] .fx-ep-lumiere {
+  display: grid;
+  place-items: center;
+  width: calc(56 * var(--fx-scene-e));
+  height: calc(56 * var(--fx-scene-e));
+  margin: calc(-28 * var(--fx-scene-e)) 0 0 calc(-28 * var(--fx-scene-e));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 9px rgba(59, 130, 246, 0.26),
+    var(--fx-scene-prise);
+  color: #111;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+[data-formation] .fx-ep-lumiere svg {
+  width: 24px;
+}
+/* A message of somebody else: never one of ours, never a button. */
+[data-formation] .fx-ep-voix {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: calc(14 * var(--fx-scene-e));
+  padding: calc(11 * var(--fx-scene-e)) calc(18 * var(--fx-scene-e)) calc(12 * var(--fx-scene-e));
+  border-radius: 22px 22px 22px 7px;
+  background: rgba(58, 58, 66, 0.9);
+  box-shadow:
+    0 14px 44px rgba(0, 0, 0, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  animation: fx-ep-voix 520ms var(--fx-reponse);
+}
+.light [data-formation] .fx-ep-voix {
+  background: #ffffff;
+  box-shadow:
+    0 14px 40px rgba(20, 30, 60, 0.16),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+[data-formation] .fx-ep-voix small {
+  display: block;
+  color: var(--fx-t2);
+  font-size: var(--fx-scene-petit);
+  font-weight: 560;
+}
+[data-formation] .fx-ep-voix p {
+  margin: 2px 0 0;
+  font-size: calc(19 * var(--fx-scene-l));
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+@keyframes fx-ep-voix {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+/* A small phone: once said over the market he reads, the line leaves its place to his plan. */
+@container fx-scene (max-height: 700px) and (max-aspect-ratio: 4 / 5) {
+  [data-formation]
+    .fx-ep:is(
+      [data-ou='plan'],
+      [data-ou='seance'],
+      [data-ou='dit'],
+      [data-ou='instant'],
+      [data-ou='case'],
+      [data-ou='fin']
+    )
+    .fx-ep-note {
+    display: none;
+  }
+  [data-formation] .fx-ep-lumiere {
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-formation] :is(.fx-ep-voix, .fx-ep-objectifs [data-acquis]::after) {
+    animation: none;
+  }
+}
+
+@container fx-scene (min-width: 900px) and (min-height: 560px) and (orientation: landscape) {
+  /* Clear of the bar and of its shade. */
+  [data-formation] .fx-ep-note {
+    top: calc(var(--fx-scene-barre) + 58 * var(--fx-scene-e));
+  }
+  /* The name and the day of a market, what his badge is made of: said here too. */
+  [data-formation] .fx-ep[data-prise] .fx-scene-suite > .fx-scene-source {
+    display: block;
+  }
+  [data-formation] .fx-ep-objectifs button {
+    font-size: calc(17 * var(--fx-scene-l));
+  }
+  /* The image takes the top of the screen, whole, from the first question ; what he reads and touches stands at its foot. */
+  [data-formation] .fx-ep .fx-salle[data-prise] .fx-q-question[data-la]:not([data-dessin]) {
+    grid-template-rows: minmax(34cqh, 1fr) repeat(6, auto);
+  }
+  [data-formation]
+    .fx-ep
+    .fx-salle[data-prise]
+    .fx-q-question[data-la]:not([data-dessin], [data-etape='certitude'])
+    > .fx-question-libelle {
+    grid-row: 2 / -1;
+    align-self: start;
+  }
+  [data-formation] .fx-ep .fx-scene-titre[data-heure] {
+    font-size: calc(84 * var(--fx-scene-t)) !important;
+  }
+  [data-formation] .fx-ep-entete {
+    justify-content: flex-start;
+    gap: calc(30 * var(--fx-scene-e));
+  }
+  [data-formation]
+    .fx-ep
+    .fx-scene-suite
+    > :is(.fx-ep-puces, .fx-ep-plan, .fx-ep-objectifs, .fx-ep-reprises, .fx-ep-fait):first-child {
+    margin-top: 0;
+  }
+  [data-formation] .fx-ep-gestes {
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+  [data-formation] .fx-ep-gestes[data-long] {
+    grid-template-columns: 1fr 1.3fr 1.4fr;
+  }
+  [data-formation] .fx-ep-gestes button:first-child {
+    grid-column: auto;
+  }
+  [data-formation] .fx-ep-gestes button:nth-child(2):last-child {
+    grid-column: 2 / -1;
+  }
+  [data-formation] .fx-ep-fait {
+    font-size: calc(20 * var(--fx-scene-l));
+  }
+  [data-formation] .fx-ep-nom {
+    max-width: calc(124 * var(--fx-scene-e));
+    font-size: calc(16 * var(--fx-scene-l));
+  }
+  [data-formation] .fx-ep-voix p {
+    font-size: calc(24 * var(--fx-scene-l));
+  }
+}

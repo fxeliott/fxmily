@@ -44,8 +44,13 @@ function communs(C: string, DESCRIPTION: string, LEGENDE: string) {
     expect(svg.getAttribute('role')).toBe('img');
     expect(svg.getAttribute('aria-label')).toBe(DESCRIPTION);
     expect(c.querySelector(`p.${C}-legende`)!.textContent).toBe(LEGENDE);
+    // A fill that names a gradient of the drawing is no colour ; its stops say how opaque, never which colour.
     expect(
-      c.querySelector('svg')!.querySelectorAll('image, img, [fill], [stroke], [style]').length,
+      c
+        .querySelector('svg')!
+        .querySelectorAll(
+          'image, img, [fill]:not([fill^="url(#"]), [stroke], [style], [stop-color], [stop-opacity=""]',
+        ).length,
     ).toBe(0);
   });
 
@@ -63,20 +68,23 @@ function communs(C: string, DESCRIPTION: string, LEGENDE: string) {
 }
 
 describe('reference : Reminiscences of a Stock Operator et son ruban', () => {
-  it('la couverture est typographique : titre, auteur, annee, aucune image', () => {
+  it('le titre est pose dans la lumiere : titre, auteur, annee, aucune image, aucun cadre', () => {
     const c = poser();
     expect(mots(c, `svg.${C}-dessin > text`)).toEqual([
       'Reminiscences',
-      'of a Stock',
-      'Operator',
-      'Edwin Lefèvre',
-      '1923',
+      'of a Stock Operator',
+      'Edwin Lefèvre, 1923',
     ]);
+    expect(c.querySelectorAll(`svg.${C}-dessin rect:not(mask rect)`).length).toBe(0);
   });
 
   it('le ruban repasse le meme retournement : trois fois la meme forme, a une periode d ecart, sur la ligne des cotations', () => {
     const c = poser();
-    const motifs = [...c.querySelectorAll(`.${C}-motif`)].map(lire);
+    const groupes = [...c.querySelectorAll(`.${C}-motif`)];
+    const motifs = groupes.map((g) => lire(g.querySelector('polyline')!));
+    // The glow under each reversal is the same line, never another shape.
+    for (const [i, g] of groupes.entries())
+      for (const l of g.querySelectorAll('polyline')) expect(lire(l)).toEqual(motifs[i]);
     const cours = lire(c.querySelector(`.${C}-cours`)!);
     expect(motifs.length).toBe(3);
     const forme = (m: number[][]) => m.map(([x, y]) => [x! - m[0]![0]!, y]);

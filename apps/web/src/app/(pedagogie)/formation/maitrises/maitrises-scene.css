@@ -1,0 +1,611 @@
+/*
+ * « Tes maîtrises » in scene (maitrises-en-scene.tsx): the page above is what it says without a script and on paper ;
+ * alive, the threads take its place, between the bars of the app. The stage gives each word its place on the image
+ * (scene/acteurs/fils.ts), this sheet its letters. `--e`: one pixel of the drawing, grown with the scene.
+ */
+@media screen {
+  [data-formation] .fx-mt-page {
+    display: none;
+  }
+}
+@media print {
+  [data-formation] .fx-mt-scene {
+    display: none;
+  }
+}
+/* On a large desk the threads take the room there is, as the modules do. */
+[data-formation] .fx-page:has(> .fx-mt-scene) {
+  width: min(100% - 2 * var(--fx-marge), 1600px);
+}
+[data-formation] .fx-mt-scene {
+  --fx-mt-t3: #7c7c84;
+  --fx-mt-champ: rgba(255, 255, 255, 0.075);
+  --fx-mt-champ-fort: rgba(255, 255, 255, 0.125);
+  --fx-mt-voile: 0, 0, 0;
+  --fx-mt-feuille: #131316;
+  position: relative;
+  container: fx-mt / size;
+  height: max(500px, calc(100svh - 3.5rem - 32px - env(safe-area-inset-bottom)));
+  margin: -16px calc(-1 * var(--fx-marge, 16px)) 0;
+  overflow: hidden;
+  color: var(--fx-t1);
+}
+.light [data-formation] .fx-mt-scene {
+  --fx-mt-t3: #6e6e73;
+  --fx-mt-champ: #ffffff;
+  --fx-mt-champ-fort: #ffffff;
+  --fx-mt-voile: 245, 245, 247;
+  --fx-mt-feuille: #ffffff;
+}
+[data-formation] .fx-mt-scene > * {
+  --e: clamp(0.84px, min(100cqw / 390, 100cqh / 700), 1.12px);
+  --l: calc(var(--e) + 0.0625rem - 1px);
+  --g: calc(22 * var(--e));
+  --petit: max(14px, calc(14 * var(--l)));
+}
+[data-formation] .fx-mt-scene button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+[data-formation] :is(.fx-mt-s-toile, .fx-mt-s-toile canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+[data-formation] .fx-mt-s-tete {
+  position: absolute;
+  z-index: 6;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--e));
+  padding: calc(8 * var(--e)) var(--g) 0;
+}
+[data-formation] .fx-mt-s-retour {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+  border-radius: 50%;
+}
+[data-formation] .fx-mt-scene svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-formation] .fx-mt-s-lieux {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(6 * var(--e));
+  max-width: 420px;
+  margin-left: auto;
+}
+[data-formation] .fx-mt-s-lieux button {
+  min-height: 44px;
+  background: linear-gradient(var(--fx-filet), var(--fx-filet)) 0 calc(100% - 4px) / 100% 3px
+    no-repeat;
+  color: var(--fx-mt-t3);
+  font-size: var(--petit);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+[data-formation] .fx-mt-s-lieux button[aria-current] {
+  background-image: linear-gradient(90deg, var(--fx-bleu), var(--fx-bleu-texte));
+  color: var(--fx-t1);
+}
+[data-formation] .fx-mt-s-surface {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  pointer-events: none;
+}
+[data-formation] .fx-mt-s-surface > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  text-shadow:
+    0 0 10px rgb(var(--fx-mt-voile)),
+    0 0 3px rgb(var(--fx-mt-voile));
+  white-space: nowrap;
+}
+[data-formation] .fx-mt-s-surface > button {
+  border-radius: 14px;
+  pointer-events: auto;
+}
+[data-formation] .fx-mt-scene .fx-mt-s-fam {
+  display: flex;
+  align-items: flex-start;
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--l)));
+  font-weight: 600;
+  letter-spacing: -0.014em;
+  line-height: calc(20 * var(--e));
+  text-align: left;
+}
+[data-formation] .fx-mt-scene[data-vue='famille'] .fx-mt-s-fam {
+  align-items: center;
+}
+[data-formation] .fx-mt-s-fam > span {
+  display: flex;
+  align-items: baseline;
+  gap: calc(9 * var(--e));
+}
+[data-formation] .fx-mt-s-fam b {
+  display: none;
+  color: var(--fx-t2);
+  font-size: var(--petit);
+  font-weight: 520;
+}
+[data-formation]
+  :is(
+    .fx-mt-s-fam[data-rang='1'] b[data-si='1'],
+    .fx-mt-s-fam[data-rang='2'] b[data-si='2'],
+    .fx-mt-s-fam b[data-vise]
+  ) {
+  display: inline;
+}
+[data-formation] .fx-mt-s-fam b[data-vise] {
+  color: var(--fx-bleu-texte);
+  font-weight: 600;
+}
+[data-formation]
+  :is(.fx-mt-scene .fx-mt-s-fam[data-gagne], .fx-mt-scene .fx-mt-s-fam:has(b[data-vise])) {
+  color: var(--fx-t1);
+}
+[data-formation] .fx-mt-s-zone {
+  color: var(--fx-mt-t3);
+  font-size: var(--petit);
+  font-weight: 560;
+}
+[data-formation] .fx-mt-scene .fx-mt-s-pal {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 1px;
+  width: calc(60 * var(--e));
+  height: calc(92 * var(--e));
+  margin: calc(-64 * var(--e)) 0 0 calc(-30 * var(--e));
+  color: var(--fx-mt-t3);
+  /* Five names side by side: as large as the phone lets them stand apart. */
+  font-size: clamp(12.5px, 3.62cqw, 14.5px);
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: calc(17 * var(--e));
+}
+[data-formation] .fx-mt-s-pal b {
+  font-weight: 600;
+}
+[data-formation] .fx-mt-scene .fx-mt-s-pal:is([data-etat='gagne'], [aria-pressed='true']) {
+  color: var(--fx-t1);
+}
+[data-formation] .fx-mt-scene .fx-mt-s-med {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: var(--fx-t2);
+  font-size: var(--petit);
+  font-weight: 580;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+/* Three names side by side on a narrow phone: one word a line, all of them alike (`pied`, scene/acteurs/fils.ts). */
+@container fx-mt (max-width: 419.98px) {
+  [data-formation] .fx-mt-s-med > span {
+    width: min-content;
+  }
+}
+[data-formation] .fx-mt-s-med[data-foyer] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-formation] .fx-mt-s-niv {
+  color: var(--fx-mt-t3);
+  font-size: calc(18 * var(--l));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: calc(23 * var(--e));
+}
+[data-formation] .fx-mt-s-niv small {
+  display: block;
+  color: var(--fx-mt-t3);
+  font-size: var(--petit);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25;
+  white-space: normal;
+}
+[data-formation] .fx-mt-s-niv:is([data-etat='atteint'], [data-etat='actuel']) {
+  color: var(--fx-t1);
+}
+[data-formation] .fx-mt-s-niv[data-etat='pas-encore'] {
+  color: var(--fx-t2);
+}
+[data-formation] .fx-mt-s-niv[data-etat='actuel'] small {
+  color: var(--fx-bleu-texte);
+}
+
+/* The words. */
+[data-formation] .fx-mt-s-mots {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  max-height: 70cqh;
+  padding: 0 var(--g) calc(18 * var(--e));
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: linear-gradient(
+    rgba(var(--fx-mt-voile), 0),
+    rgb(var(--fx-mt-voile)) calc(18 * var(--e))
+  );
+}
+[data-formation] .fx-mt-s-sur {
+  margin: 0;
+  color: var(--fx-bleu-texte);
+  font-size: var(--petit);
+  font-weight: 600;
+}
+[data-formation] .fx-mt-scene :is(.fx-mt-s-nom, .fx-mt-s-titre) {
+  margin: calc(3 * var(--e)) 0 0;
+  font-size: calc(29 * var(--l));
+  font-weight: 660;
+  letter-spacing: -0.026em;
+  line-height: 1.08;
+  outline: none;
+  text-wrap: balance;
+}
+/* The longest name of a level holds on one line, so nothing moves when the time does. */
+[data-formation] .fx-mt-scene .fx-mt-s-nom {
+  font-size: min(calc(39 * var(--l)), calc((100cqw - 2 * var(--g)) / 10.4));
+  white-space: nowrap;
+}
+[data-formation] .fx-mt-s-dit {
+  max-width: 34em;
+  margin: calc(8 * var(--e)) 0 0;
+  color: var(--fx-t2);
+  font-size: max(14px, calc(16 * var(--l)));
+  line-height: 1.46;
+  text-wrap: pretty;
+}
+[data-formation] .fx-mt-s-dit[data-tient] {
+  min-height: 2.92em;
+}
+[data-formation] .fx-mt-s-dit strong {
+  color: var(--fx-t1);
+  font-weight: 620;
+}
+[data-formation] .fx-mt-s-note {
+  max-width: 40em;
+  margin: calc(8 * var(--e)) 0 0;
+  color: var(--fx-mt-t3);
+  font-size: var(--petit);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+[data-formation] .fx-mt-s-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(8 * var(--e));
+  margin-top: calc(18 * var(--e));
+}
+[data-formation] .fx-mt-s-actions:empty {
+  display: none;
+}
+[data-formation] .fx-mt-scene .fx-mt-s-principal {
+  display: inline-flex;
+  flex: 1 1 calc(150 * var(--l));
+  align-items: center;
+  justify-content: center;
+  min-height: calc(56 * var(--e));
+  padding: 0 calc(14 * var(--e));
+  border-radius: 999px;
+  background: var(--fx-remplir);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--fx-sur-remplir);
+  font-size: calc(17 * var(--l));
+  font-weight: 620;
+  letter-spacing: -0.012em;
+  text-align: center;
+  text-decoration: none;
+}
+[data-formation] .fx-mt-scene .fx-mt-s-plus {
+  min-height: 44px;
+  padding: 0 calc(12 * var(--e));
+  border-radius: 22px;
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--l)));
+  font-weight: 560;
+}
+[data-formation] .fx-mt-s-plus:only-child {
+  padding-inline: calc(18 * var(--e));
+  background: var(--fx-mt-champ);
+  color: var(--fx-t1);
+}
+@media (hover: hover) {
+  [data-formation] .fx-mt-scene :is(.fx-mt-s-plus, .fx-mt-s-retour):hover {
+    background: var(--fx-mt-champ-fort);
+  }
+  [data-formation] .fx-mt-scene :is(.fx-mt-s-fam, .fx-mt-s-pal, .fx-mt-s-med):hover {
+    color: var(--fx-t1);
+  }
+}
+
+/* The light that goes back in time. */
+[data-formation] .fx-mt-s-temps {
+  padding: calc(14 * var(--e)) 0 calc(6 * var(--e));
+}
+[data-formation] .fx-mt-s-temps p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--fx-mt-t3);
+  font-size: var(--petit);
+  white-space: nowrap;
+}
+[data-formation] .fx-mt-s-temps p b {
+  color: var(--fx-t1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+[data-formation] .fx-mt-s-temps > div {
+  position: relative;
+}
+[data-formation] .fx-mt-s-temps input {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  border-radius: 22px;
+  background: transparent;
+  cursor: grab;
+}
+[data-formation] .fx-mt-s-temps input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--fx-bleu) calc(17px + (100% - 34px) * var(--v, 1)),
+    var(--fx-filet) 0
+  );
+}
+[data-formation] .fx-mt-s-temps input::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -15.5px;
+  border-radius: 50%;
+  appearance: none;
+  background: radial-gradient(
+    circle,
+    #ffffff 0 8.5px,
+    rgba(138, 184, 255, 0.42) 9.5px,
+    rgba(59, 130, 246, 0.2) 13px,
+    rgba(59, 130, 246, 0) 17px
+  );
+}
+.light [data-formation] .fx-mt-s-temps input::-webkit-slider-thumb {
+  background: radial-gradient(
+    circle,
+    #2563eb 0 8.5px,
+    rgba(37, 99, 235, 0.3) 9.5px,
+    rgba(37, 99, 235, 0.14) 13px,
+    rgba(37, 99, 235, 0) 17px
+  );
+}
+[data-formation] .fx-mt-s-temps input::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--fx-filet);
+}
+[data-formation] .fx-mt-s-temps input::-moz-range-progress {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-mt-s-temps input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fx-bleu-texte);
+}
+[data-formation] .fx-mt-s-temps > div > span {
+  position: absolute;
+  inset: 22px 17px auto;
+}
+[data-formation] .fx-mt-s-temps i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  background: rgb(var(--fx-mt-voile));
+  box-shadow: inset 0 0 0 1.5px var(--fx-mt-t3);
+}
+[data-formation] .fx-mt-s-temps i[data-niveau] {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px;
+}
+[data-formation] .fx-mt-s-temps i[data-passe] {
+  background: var(--fx-bleu-texte);
+  box-shadow: none;
+}
+
+/* The second road: a sheet over the image, read then closed. */
+[data-formation] .fx-mt-s-ombre {
+  position: absolute;
+  z-index: 19;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+[data-formation] .fx-mt-s-feuille {
+  position: absolute;
+  z-index: 20;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  max-height: 88%;
+  padding: 0 calc(24 * var(--e)) calc(26 * var(--e));
+  overflow-y: auto;
+  border-radius: 28px 28px 0 0;
+  background: var(--fx-mt-feuille);
+  font-size: max(14px, calc(16 * var(--l)));
+  line-height: 1.5;
+}
+[data-formation] .fx-mt-s-feuille-tete {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(18 * var(--e)) 0 calc(12 * var(--e));
+  background: var(--fx-mt-feuille);
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--l)));
+  font-weight: 600;
+}
+[data-formation] .fx-mt-s-feuille-tete button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--fx-matiere-2);
+  color: var(--fx-t1);
+}
+[data-formation] .fx-mt-s-feuille :is(p, h3) {
+  margin: 0 0 calc(12 * var(--e));
+}
+[data-formation] .fx-mt-s-feuille h3 {
+  margin-bottom: calc(4 * var(--e));
+  font-size: calc(19 * var(--l));
+  font-weight: 640;
+}
+[data-formation] .fx-mt-s-feuille ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation] .fx-mt-s-feuille li {
+  padding: calc(12 * var(--e)) 0;
+  border-bottom: 1px solid var(--fx-filet);
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+
+/* A short window: the words of a level on one line, the image first ; the sheet « Aller plus loin » says them whole. */
+@container fx-mt ((max-width: 879.98px) and (max-height: 639.98px)) or (max-height: 520px) {
+  [data-formation] .fx-mt-s-niv {
+    font-size: 15px;
+    line-height: 17px;
+  }
+  [data-formation] .fx-mt-s-niv small {
+    overflow: hidden;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-formation] .fx-mt-scene[data-vue='route'] .fx-mt-s-note {
+    display: none;
+  }
+}
+@container fx-mt (min-width: 600px) {
+  [data-formation] .fx-mt-scene > * {
+    --e: clamp(1px, min(100cqw / 560, 100cqh / 860), 1.4px);
+    --g: calc(40 * var(--e));
+  }
+  [data-formation] .fx-mt-scene .fx-mt-s-principal {
+    flex: none;
+    min-width: calc(200 * var(--e));
+  }
+}
+/* A desk: the words on the left, the threads come from there. */
+@container fx-mt (min-width: 880px) {
+  [data-formation] .fx-mt-scene > * {
+    --e: clamp(0.9px, min(100cqw / 1180, 100cqh / 800), 1.9px);
+    --g: calc(48 * var(--e));
+  }
+  [data-formation] .fx-mt-s-mots {
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 45%;
+    max-height: none;
+    padding: calc(60 * var(--e)) 0 calc(40 * var(--e)) var(--g);
+    background: linear-gradient(to right, rgb(var(--fx-mt-voile)) 84%, rgba(var(--fx-mt-voile), 0));
+  }
+  [data-formation] .fx-mt-s-temps {
+    order: 2;
+    max-width: calc(440 * var(--e));
+    margin-top: calc(30 * var(--e));
+  }
+  [data-formation] .fx-mt-scene .fx-mt-s-nom {
+    font-size: min(calc(54 * var(--l)), calc((45cqw - var(--g)) / 10.6));
+  }
+  [data-formation] .fx-mt-scene .fx-mt-s-titre {
+    font-size: calc(42 * var(--l));
+  }
+  [data-formation] .fx-mt-s-dit {
+    max-width: 25em;
+    margin-top: calc(14 * var(--e));
+    font-size: calc(18 * var(--l));
+  }
+  [data-formation] .fx-mt-s-note {
+    max-width: 30em;
+  }
+  [data-formation] .fx-mt-s-actions {
+    margin-top: calc(26 * var(--e));
+  }
+  [data-formation] .fx-mt-scene .fx-mt-s-fam {
+    font-size: calc(17 * var(--l));
+    line-height: calc(24 * var(--e));
+  }
+  [data-formation] .fx-mt-scene .fx-mt-s-pal {
+    width: calc(86 * var(--e));
+    margin-left: calc(-43 * var(--e));
+    font-size: max(14px, calc(15 * var(--l)));
+  }
+  /* The scene is a part of the page here: its edges melt, and the sheet lies on it without a dark plate behind. */
+  [data-formation] .fx-mt-s-toile {
+    mask-image: linear-gradient(to right, #000000 92%, transparent);
+  }
+  [data-formation] .fx-mt-s-ombre {
+    background: none;
+  }
+  [data-formation]
+    .fx-mt-scene:has(.fx-mt-s-feuille)
+    > :is(.fx-mt-s-toile, .fx-mt-s-surface, .fx-mt-s-mots) {
+    opacity: 0.32;
+  }
+  [data-formation] .fx-mt-s-feuille {
+    inset: 8px 8px auto auto;
+    width: 46%;
+    max-height: calc(100% - 16px);
+    border-radius: 28px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+  }
+}

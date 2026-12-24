@@ -219,7 +219,7 @@ export function Schema(props: SchemaProps) {
     <SurfaceSchema
       id={id}
       className="fx-pf"
-      consigne={T['schema.tenue.consigne']}
+      consigne={T['schema.tenue.consigne-point']}
       onRejouer={permis ? rejouer : undefined}
     >
       <div ref={champ}>

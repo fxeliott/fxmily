@@ -11,6 +11,7 @@
  * opening to all waits for no proof of delivery and no date, the owner tells his members himself.
  */
 import { db } from '@/lib/db';
+import { relectureAnnoncee } from '@/lib/legal/preavis-formation';
 import { REGLAGE_ID, runFormationOuverture, writeSwitchOn } from '@/lib/pedagogie/ouverture-core';
 
 const readReglage = () =>
@@ -30,6 +31,7 @@ try {
         select: { id: true, role: true, status: true, deletedAt: true },
       }),
     now: () => new Date(),
+    relectureAnnoncee: () => relectureAnnoncee(),
     log: (line) => console.log(line),
   });
 } finally {

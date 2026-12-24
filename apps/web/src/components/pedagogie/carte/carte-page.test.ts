@@ -35,10 +35,24 @@ vi.mock('@/lib/pedagogie/acces-formation', () => ({
 vi.mock('@/lib/pedagogie/lecons', () => ({
   cartesServies: async () => [{ lecon: { carte: 'carte-fictive', videoId: null } }],
 }));
-vi.mock('@/lib/pedagogie/faits', () => ({
-  faitsDuMembre: async () => ({ sousUnites: new Set<string>() }),
+// He reached the cards of every module: the page's own rule on a step not open yet is judged in its page.test.tsx.
+vi.mock('@/lib/pedagogie/faits', async () => {
+  const { MODULES: tous, moduleParcours } = await import('@/lib/pedagogie/parcours');
+  const actes = Object.fromEntries(
+    tous.map((m) => [
+      m,
+      { soumis: new Set(moduleParcours(m).etapes.map((e) => e.type)), videoValidee: true },
+    ]),
+  );
+  return {
+    faitsDuMembre: async () => ({ entreeVue: true, actes, sousUnites: new Set<string>() }),
+  };
+});
+vi.mock('@/lib/pedagogie/lecon/schema', () => ({
+  assembler: () => [],
+  CHOIX_NEUTRE: {},
+  sansCorriges: (noeuds: unknown[]) => noeuds,
 }));
-vi.mock('@/lib/pedagogie/lecon/schema', () => ({ assembler: () => [], CHOIX_NEUTRE: {} }));
 vi.mock('@/lib/pedagogie/evenements', () => ({
   cleCarte: (m: string, c: string) => `${m}.${c}`,
 }));
@@ -50,9 +64,14 @@ vi.mock('@/lib/pedagogie/traces', () => ({
     return defaut.refuse;
   },
 }));
-// The page reads his choice by `suiviDuMembre` (changer-preference.ts) ; no row here, never the real base, so
+// The page reads his choice by `suiviDuMembre` (changer-preference.ts), in the form his words announce ; no row here, never the real base, so
 // the default above decides, read where `lireChoix` reads it.
-vi.mock('@/lib/db', () => ({ db: { formationPreference: { findUnique: async () => null } } }));
+vi.mock('@/lib/db', () => ({
+  db: {
+    formationPreference: { findUnique: async () => null },
+    learningEvent: { findFirst: async () => null },
+  },
+}));
 // The real module, `productionDeLaCarte` driven: the page reads `lienDemande` from it too.
 vi.mock('@/lib/pedagogie/question-libre', async (orig) => ({
   ...(await orig<typeof import('@/lib/pedagogie/question-libre')>()),
@@ -148,9 +167,9 @@ describe('la page d une carte', () => {
         .children.props.suivi;
     try {
       defaut.refuse = false;
-      expect(await suivi()).toBe(true);
+      expect(await suivi()).toBe(1);
       defaut.refuse = true;
-      expect(await suivi()).toBe(false);
+      expect(await suivi()).toBe(0);
     } finally {
       defaut.refuse = false;
     }

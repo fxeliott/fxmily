@@ -1,0 +1,1875 @@
+/*
+ * A card in scene (components/pedagogie/scene): one stage that owns the screen, the words laid on it, one moment at a time.
+ *
+ * Two states. Without its script, a page like any other: every moment and its whole course, one under the other. Once the
+ * scene has the screen (`data-prise`, set before the first image), the stage fills it, the bars of the app step aside, and
+ * the course of a moment unfolds over the stage.
+ *
+ * Four families of place, by the size of the scene itself and never of the window: a split screen, a fold, a keyboard change
+ * it as a turn of the phone does. This sheet alone says where things stand ; the script reads it there (`mesurer`,
+ * scene-lecon.tsx).
+ *   debout    a phone held upright: the stage, the words at its foot.
+ *   couche    a phone on its side, a low window: the stage on the left, the words on the right.
+ *   tablette  the order of the phone, its letters grown with the screen.
+ *   large     a desk, a tablet on its side: the stage over the whole width, the words under it in two columns.
+ *
+ * Motion belongs to the clock of the scene (horloge.ts), which writes `--p`, opacities and places ; this sheet only answers
+ * the hand. The tokens are those of formation.css ; the few the stage alone needs are named here, once.
+ */
+[data-formation] .fx-scene {
+  --fx-scene-t3: #7c7c84;
+  --fx-scene-champ: rgba(255, 255, 255, 0.075);
+  --fx-scene-champ-fort: rgba(255, 255, 255, 0.125);
+  --fx-scene-choisi: linear-gradient(90deg, rgba(59, 130, 246, 0.26), rgba(59, 130, 246, 0.1));
+  --fx-scene-regle: linear-gradient(160deg, rgba(59, 130, 246, 0.24), rgba(59, 130, 246, 0.07));
+  --fx-scene-halo: rgba(59, 130, 246, 0.2);
+  --fx-scene-voile: 0, 0, 0;
+  --fx-scene-loin: #131316;
+  --fx-scene-prise: 0 6px 24px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  --fx-scene-lueur: #3b82f6;
+  --fx-scene-hausse-haut: #19c2a4;
+  --fx-scene-hausse-bas: #067a67;
+  --fx-scene-baisse-haut: #ff5a66;
+  --fx-scene-baisse-bas: #c9202f;
+  --fx-scene-nuit: #8fa6e0;
+  /* From card to card, the passage of every card (formation.css). */
+  view-transition-class: fx-carte;
+  color: var(--fx-t1);
+}
+.light [data-formation] .fx-scene {
+  --fx-scene-t3: #6e6e73;
+  --fx-scene-champ: #ffffff;
+  --fx-scene-champ-fort: #ffffff;
+  --fx-scene-halo: rgba(37, 99, 235, 0.13);
+  --fx-scene-voile: 245, 245, 247;
+  --fx-scene-loin: #ffffff;
+  --fx-scene-prise: 0 6px 20px rgba(20, 30, 60, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --fx-scene-lueur: #2563eb;
+  --fx-scene-nuit: #4a63a8;
+}
+
+/*
+ * `e`: one pixel of the drawing, grown with the screen. `l`: the same for letters, with what he asks of them (his own size of
+ * text, in rem). `t`: the same for titles, already large: a third of it. The edges keep clear of the notch and of the bar of
+ * the system, on the four sides.
+ */
+[data-formation] .fx-scene > * {
+  --fx-scene-place: debout;
+  --fx-scene-e: clamp(0.86px, min(100cqw / 390, 100cqh / 760), 1.12px);
+  --fx-scene-l: calc(var(--fx-scene-e) + 0.0625rem - 1px);
+  --fx-scene-t: calc(var(--fx-scene-e) + 0.02rem - 0.32px);
+  --fx-scene-petit: max(14px, calc(14 * var(--fx-scene-l)));
+  --fx-scene-doigt: 12px;
+  /* The thread, without the air around it. */
+  --fx-scene-barre: calc(max(44px, 44 * var(--fx-scene-e)) - 16 * var(--fx-scene-e));
+  --fx-scene-rail: 0px;
+  --fx-scene-marge: calc(22 * var(--fx-scene-e));
+  --fx-scene-gauche: max(var(--fx-scene-marge), env(safe-area-inset-left));
+  --fx-scene-droite: max(var(--fx-scene-marge), env(safe-area-inset-right));
+  --fx-scene-pied: calc(22 * var(--fx-scene-e) + env(safe-area-inset-bottom));
+  --fx-scene-col: calc(100cqw - var(--fx-scene-gauche) - var(--fx-scene-droite));
+  /* What the words may take of the height ; where he writes, the question and its field need more, where he touches the image,
+     less. */
+  --fx-scene-part: 70cqh;
+  --fx-scene-part-ecrit: 78cqh;
+  --fx-scene-part-main: 56cqh;
+  /* From the foot of the stage to the top of the words: the veil is whole there, no image shows under a title. */
+  --fx-scene-lisiere: calc(22 * var(--fx-scene-e));
+}
+
+/* ---- The page read without its script ---- */
+[data-formation] .fx-scene:not([data-prise]) {
+  max-width: var(--fx-lecture);
+  margin-inline: auto;
+}
+[data-formation]
+  .fx-scene:not([data-prise])
+  :is(
+    .fx-scene-dessin,
+    .fx-scene-toile,
+    .fx-scene-halo,
+    .fx-scene-voile,
+    .fx-scene-surface,
+    .fx-scene-segs,
+    .fx-scene-ou,
+    .fx-scene-loin-tete,
+    .fx-scene-plus,
+    .fx-scene-avant,
+    .fx-scene-cadre,
+    .fx-scene-note,
+    .fx-scene-module,
+    .fx-scene-ombre,
+    .fx-scene-bord,
+    button.fx-scene-principal
+  ) {
+  display: none;
+}
+[data-formation] .fx-scene:not([data-prise]) .fx-scene-moment {
+  margin-top: 40px;
+}
+[data-formation] .fx-scene-pas + .fx-scene-pas {
+  margin-top: 28px;
+}
+[data-formation] .fx-scene-liste {
+  margin: 14px 0 0;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+/* ---- The scene has the screen ---- */
+[data-formation] .fx-scene[data-prise] {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  container: fx-scene / size;
+  background: var(--fx-sol);
+  visibility: visible;
+}
+/* The keyboard of a phone covers the page without telling it: the scene takes what is left (`suivreLaVue`). */
+[data-formation] .fx-scene[data-prise][data-clavier] {
+  inset: var(--fx-scene-vue-haut, 0) 0 auto;
+  height: var(--fx-scene-vue, 100%);
+}
+/* The edges of the image, never seen: the script reads its box, its foot (`padding-bottom`: the air above the words) and the
+   scale (ten of its pixels). */
+[data-formation] .fx-scene-cadre {
+  position: absolute;
+  inset: calc(min(92 * var(--fx-scene-e), 10.9cqh) + env(safe-area-inset-top))
+    var(--fx-scene-droite) 0 var(--fx-scene-gauche);
+  padding-bottom: calc(26 * var(--fx-scene-e) - var(--fx-scene-doigt));
+  font-size: calc(10 * var(--fx-scene-e)); /* a measure, not a text */
+  visibility: hidden;
+  pointer-events: none;
+}
+/* What stands behind it neither scrolls, nor shows, nor takes the keyboard. The bar of the app stands beside the content, not in
+   it: named here, or it lies over the button of a scene opened from inside the page, whose layer is under its own. */
+html:has([data-formation] .fx-scene[data-prise]) {
+  overflow: hidden;
+}
+html:has([data-formation] .fx-scene[data-prise])
+  :is(
+    [data-slot='app-contenu'],
+    [data-slot='app-sidebar'],
+    [data-slot='app-bottom-nav'],
+    body > footer
+  ) {
+  visibility: hidden;
+}
+/* Outside a scene, the bar of the app is whole: the end of a long page read through its glass looked like a fault. */
+html:has([data-formation]) [data-slot='app-bottom-nav'] {
+  --nav-verre: var(--nav-plein);
+}
+/* The help kept by the tab stands above the card: it takes the top of the screen, the scene the rest, so neither covers the
+   other and he can always go on. */
+[data-formation] :has(> .fx-scene[data-prise]) > .fx-aide {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  height: 38vh;
+  margin: 0;
+  overflow-y: auto;
+  border-radius: 0 0 24px 24px;
+  visibility: visible;
+}
+[data-formation] .fx-aide ~ .fx-scene[data-prise] {
+  inset: 38vh 0 0;
+}
+/* A keyboard open under both: the help keeps its numbers in sight, the field and its button stay under it. */
+[data-formation] :has(> .fx-scene[data-prise][data-clavier]) > .fx-aide {
+  top: var(--fx-scene-vue-haut, 0);
+  height: 20vh;
+}
+[data-formation] .fx-aide ~ .fx-scene[data-prise][data-clavier] {
+  inset: calc(var(--fx-scene-vue-haut, 0px) + 20vh) 0 auto;
+  height: calc(var(--fx-scene-vue, 100vh) - 20vh);
+}
+
+[data-formation] .fx-scene-halo {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 0;
+  width: 900px;
+  height: 620px;
+  margin: -310px 0 0 -450px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--fx-scene-halo), transparent 72%);
+  pointer-events: none;
+}
+/* A canvas stands under the drawing, never over a name. */
+[data-formation] :is(.fx-scene-toile, .fx-scene-toile canvas) {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* The whole stage pulls a handle: the page does not slide under the finger meanwhile. */
+[data-formation] .fx-scene-dessin[data-tire] {
+  cursor: grab;
+  touch-action: none;
+}
+[data-formation] .fx-scene-dessin {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+[data-formation] .fx-scene-voile {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--fx-scene-voile), 0),
+    rgb(var(--fx-scene-voile)) var(--fx-scene-lisiere)
+  );
+  pointer-events: none;
+}
+
+/* The thread: where he is, and the way out. */
+[data-formation] .fx-scene-fil {
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene[data-prise] .fx-scene-fil {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: calc(min(18 * var(--fx-scene-e), 2.1cqh) + env(safe-area-inset-top))
+    max(calc(20 * var(--fx-scene-e)), env(safe-area-inset-right))
+    min(calc(18 * var(--fx-scene-e)), 2.1cqh)
+    max(calc(20 * var(--fx-scene-e)), env(safe-area-inset-left));
+  /* What comes down from the top of the screen is born under the bar: it never crosses the counter. */
+  background: linear-gradient(rgb(var(--fx-scene-voile)) 64%, rgba(var(--fx-scene-voile), 0));
+}
+[data-formation] .fx-scene-sortir {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(44px, calc(44 * var(--fx-scene-e)));
+  height: max(44px, calc(44 * var(--fx-scene-e)));
+  margin: calc(-8 * var(--fx-scene-e));
+  border-radius: 50%;
+  color: var(--fx-t2);
+}
+[data-formation] :is(.fx-scene-sortir, .fx-scene-loin-fermer, .fx-scene-avant) svg {
+  width: calc(20 * var(--fx-scene-e));
+  height: calc(20 * var(--fx-scene-e));
+}
+[data-formation] :is(.fx-scene-sortir, .fx-scene-loin-fermer) svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+[data-formation] .fx-scene-segs {
+  display: flex;
+  flex: 1;
+  gap: calc(5 * var(--fx-scene-e));
+  max-width: calc(420 * var(--fx-scene-e));
+  margin: 0 auto;
+}
+[data-formation] .fx-scene-segs[data-depart] {
+  visibility: hidden;
+}
+/* A moment behind him opens again under the finger: a line of 3 px, a target of 44. */
+[data-formation] .fx-scene-segs > * {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  margin-block: -20px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(var(--fx-filet), var(--fx-filet)) center / 100% 3px no-repeat;
+}
+[data-formation] .fx-scene-segs > *::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 1.5px) 0 auto;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--fx-bleu), var(--fx-bleu-texte));
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+}
+[data-formation] .fx-scene-ou {
+  min-width: max(44px, calc(44 * var(--fx-scene-e)));
+  color: var(--fx-scene-t3);
+  font-size: var(--fx-scene-petit);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+[data-formation] button.fx-scene-ou {
+  min-height: 44px;
+  margin: -8px;
+  padding: 0 calc(8 * var(--fx-scene-e));
+  border: 0;
+  border-radius: calc(22 * var(--fx-scene-e));
+  background: none;
+  font-family: inherit;
+  white-space: nowrap;
+}
+[data-formation] .fx-scene-note {
+  position: absolute;
+  z-index: 5;
+  display: none;
+  margin: 0;
+}
+
+/* The words of a moment. */
+[data-formation] .fx-scene[data-prise] .fx-scene-mots {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 0;
+  max-height: calc(var(--fx-scene-part) + var(--fx-scene-doigt));
+  /* Over the first line, the room a finger needs to touch a word of it: these words are cut at their edge. */
+  padding: var(--fx-scene-doigt) var(--fx-scene-droite) var(--fx-scene-pied) var(--fx-scene-gauche);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+[data-formation] .fx-scene[data-prise] .fx-scene-mots:has([data-la] > .fx-scene-dits .fx-question) {
+  max-height: calc(var(--fx-scene-part-ecrit) + var(--fx-scene-doigt));
+}
+/* His hand works on the image: however long the words, it keeps nearly half of the screen. */
+[data-formation] .fx-scene[data-prise] .fx-scene-mots:has([data-la][data-geste='scene']) {
+  max-height: calc(var(--fx-scene-part-main) + var(--fx-scene-doigt));
+}
+[data-formation] .fx-scene[data-loin] .fx-scene-mots {
+  z-index: 20;
+}
+[data-formation] .fx-scene[data-prise] .fx-scene-moment:not([data-la]) {
+  display: none;
+}
+[data-formation] .fx-scene-hors {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-formation] .fx-scene [data-titre] {
+  outline: none;
+}
+[data-formation] .fx-scene-sur {
+  margin: 0;
+  color: var(--fx-bleu-texte);
+  font-size: var(--fx-scene-petit);
+  font-weight: 600;
+}
+[data-formation] .fx-scene-titre {
+  margin: calc(8 * var(--fx-scene-e)) 0 0;
+  /* The longest word of the title (`--long`, in signs) gives its size its ceiling: no word is ever cut. */
+  font-size: min(calc(31 * var(--fx-scene-t)), calc(var(--fx-scene-col) / (var(--long, 1) * 0.6)));
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+[data-formation] h1.fx-scene-titre {
+  margin-top: 0;
+  font-size: min(calc(46 * var(--fx-scene-t)), calc(var(--fx-scene-col) / (var(--long, 1) * 0.6)));
+}
+[data-formation] .fx-scene-uni {
+  white-space: nowrap;
+}
+[data-formation] .fx-scene-dit {
+  margin: calc(12 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t2);
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: 1.46;
+  text-wrap: pretty;
+}
+[data-formation] .fx-scene :is(.fx-scene-dit, .fx-scene-verdict, .fx-scene-estime) strong {
+  color: var(--fx-t1);
+  font-weight: 620;
+}
+[data-formation] .fx-scene-source {
+  margin: calc(12 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-scene-t3);
+  font-size: var(--fx-scene-petit);
+  line-height: 1.4;
+}
+[data-formation] .fx-scene-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(12 * var(--fx-scene-e));
+  margin-top: calc(24 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-principal {
+  display: inline-flex;
+  flex: 1 1 calc(130 * var(--fx-scene-l));
+  align-items: center;
+  justify-content: center;
+  min-height: calc(56 * var(--fx-scene-e));
+  padding: calc(4 * var(--fx-scene-e)) calc(10 * var(--fx-scene-e));
+  border: 0;
+  border-radius: calc(28 * var(--fx-scene-e));
+  background: var(--fx-remplir);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--fx-sur-remplir);
+  font: inherit;
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: 1.2;
+  font-weight: 620;
+  letter-spacing: -0.012em;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 150ms var(--fx-reponse);
+}
+[data-formation] .fx-scene-principal:active {
+  background: var(--fx-remplir-presse);
+}
+[data-formation] .fx-scene-principal:disabled {
+  background: var(--fx-scene-champ-fort);
+  box-shadow: none;
+  color: var(--fx-scene-t3);
+}
+/* On a light ground a white button would look alive: the one that waits is only a trace of itself. */
+.light [data-formation] .fx-scene-principal:disabled {
+  background: rgba(20, 30, 60, 0.055);
+  color: rgba(20, 30, 60, 0.42);
+}
+/* One question back, in a moment that has several. */
+[data-formation] .fx-scene-avant {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(44px, calc(44 * var(--fx-scene-e)));
+  height: max(44px, calc(44 * var(--fx-scene-e)));
+  border: 0;
+  border-radius: 50%;
+  background: var(--fx-scene-champ);
+  color: var(--fx-t1);
+}
+[data-formation] .fx-scene-avant svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The second road: quiet, always at the same place. */
+[data-formation] .fx-scene-plus {
+  min-height: max(44px, calc(44 * var(--fx-scene-e)));
+  padding: 0 calc(10 * var(--fx-scene-e));
+  border: 0;
+  border-radius: calc(22 * var(--fx-scene-e));
+  background: none;
+  color: var(--fx-t2);
+  font: inherit;
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+/* A choice: a whole line answers, not a small round. */
+[data-formation] .fx-scene-choix {
+  display: grid;
+  gap: calc(8 * var(--fx-scene-e));
+  margin-top: calc(18 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-choix[data-cote] {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(calc(50% - 8 * var(--fx-scene-e)), min(100%, calc(118 * var(--fx-scene-l)))), 1fr)
+  );
+}
+/* The one road out of several that the card points at. */
+[data-formation] .fx-scene-choix button[data-phare]:not([aria-pressed='true']) {
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+}
+[data-formation] .fx-scene-choix button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--fx-scene-e));
+  min-height: calc(58 * var(--fx-scene-e));
+  padding: calc(13 * var(--fx-scene-e)) calc(18 * var(--fx-scene-e));
+  border: 1.5px solid transparent;
+  border-radius: calc(18 * var(--fx-scene-e));
+  background: var(--fx-scene-champ);
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: max(14px, calc(16 * var(--fx-scene-l)));
+  font-weight: 520;
+  line-height: 1.32;
+  text-align: left;
+  transition: background-color 150ms var(--fx-reponse);
+}
+/* White on a ground nearly white: its edge says how far it answers. */
+.light [data-formation] .fx-scene-choix button:not([aria-pressed='true'], [data-phare]) {
+  border-color: rgba(20, 30, 60, 0.1);
+}
+.light [data-formation] .fx-scene-cases button {
+  box-shadow: inset 0 0 0 1.5px rgba(20, 30, 60, 0.1);
+}
+[data-formation] .fx-scene-choix button[aria-pressed='true'] {
+  border-color: var(--fx-bleu);
+  background: var(--fx-scene-choisi);
+}
+[data-formation] .fx-scene-choix[data-juge] button:not([data-juste]) {
+  color: var(--fx-scene-t3);
+}
+[data-formation] .fx-scene-bougie {
+  flex: none;
+  width: calc(34 * var(--fx-scene-e));
+  height: calc(34 * var(--fx-scene-e));
+  fill: var(--fx-baisse);
+  stroke: var(--fx-baisse);
+  stroke-width: 1.6;
+}
+[data-formation] .fx-scene-bougie[data-sens='hausse'] {
+  fill: var(--fx-hausse);
+  stroke: var(--fx-hausse);
+}
+[data-formation] .fx-scene-marque {
+  flex: none;
+  width: calc(22 * var(--fx-scene-e));
+  height: calc(22 * var(--fx-scene-e));
+  margin-left: auto;
+  fill: none;
+  stroke: var(--fx-t2);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-formation] [data-juste] .fx-scene-marque {
+  stroke: var(--fx-bleu-texte);
+}
+
+/* The room of the longest of them, kept from the first image: nothing moves when one is said. */
+[data-formation] .fx-scene-place {
+  display: grid;
+}
+[data-formation] .fx-scene-place > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+[data-formation] .fx-scene-place > [data-texte]::after {
+  content: attr(data-texte);
+  visibility: hidden;
+}
+
+/* Never a line longer than the eye comes back from. */
+[data-formation]
+  :is(
+    .fx-scene-dit,
+    .fx-scene-verdict,
+    .fx-scene-source,
+    .fx-scene-regle span,
+    .fx-scene-place > [data-texte]
+  ) {
+  max-width: 30em;
+}
+
+/* What the hand is worth, at once. */
+[data-formation] :is(.fx-scene-verdict, :where(.fx-scene-verdict ~ [data-texte])) {
+  min-height: max(44px, calc(50 * var(--fx-scene-e)));
+  margin: calc(8 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t2);
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+[data-formation] .fx-scene-mesure {
+  margin: calc(10 * var(--fx-scene-e)) 0 0;
+  font-size: calc(62 * var(--fx-scene-t));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+[data-formation] .fx-scene-mesure small {
+  margin-left: calc(5 * var(--fx-scene-e));
+  color: var(--fx-t2);
+  font-size: calc(28 * var(--fx-scene-t));
+  font-weight: 620;
+}
+[data-formation] .fx-scene-nombre {
+  margin: 0;
+  font-size: calc(92 * var(--fx-scene-t));
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+[data-formation] .fx-scene-nombre small {
+  margin-left: calc(4 * var(--fx-scene-e));
+  color: var(--fx-t2);
+  font-size: calc(26 * var(--fx-scene-t));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+[data-formation] .fx-scene-compteur {
+  margin-top: calc(16 * var(--fx-scene-e));
+}
+/* His own number, still said under the true one. */
+[data-formation] .fx-scene-estime {
+  min-height: max(44px, calc(44 * var(--fx-scene-e)));
+  margin: calc(12 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t2);
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: max(44px, calc(44 * var(--fx-scene-e)));
+}
+[data-formation] .fx-scene-glisse {
+  width: 100%;
+  height: max(44px, calc(44 * var(--fx-scene-e)));
+  margin: calc(12 * var(--fx-scene-e)) 0 0;
+  appearance: none;
+  background: transparent;
+  cursor: grab;
+}
+[data-formation] .fx-scene-glisse::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--fx-bleu) 0 calc(var(--v) * 1%),
+    var(--fx-filet) calc(var(--v) * 1%)
+  );
+}
+[data-formation] .fx-scene-glisse::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -14px;
+  border-radius: 50%;
+  appearance: none;
+  background: #ffffff;
+  box-shadow: var(--fx-scene-prise);
+}
+[data-formation] .fx-scene-glisse::-moz-range-track {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--fx-filet);
+}
+[data-formation] .fx-scene-glisse::-moz-range-progress {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-scene-glisse::-moz-range-thumb {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: var(--fx-scene-prise);
+}
+
+/* The rule he keeps. */
+[data-formation] .fx-scene-regle {
+  margin-top: calc(20 * var(--fx-scene-e));
+  padding: calc(22 * var(--fx-scene-e)) calc(22 * var(--fx-scene-e)) calc(24 * var(--fx-scene-e));
+  border-radius: calc(24 * var(--fx-scene-e));
+  background: var(--fx-scene-regle);
+}
+[data-formation] .fx-scene-regle p {
+  margin: 0;
+  font-size: calc(22 * var(--fx-scene-l));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+  text-wrap: balance;
+}
+[data-formation] .fx-scene-regle p + p {
+  margin-top: calc(14 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-regle span {
+  display: block;
+  margin-top: calc(12 * var(--fx-scene-e));
+  color: var(--fx-t2);
+  font-size: var(--fx-scene-petit);
+}
+
+/* One thing at a time, and two or three places to put it. */
+[data-formation] .fx-scene-ranger {
+  margin-top: calc(18 * var(--fx-scene-e));
+}
+[data-formation] :is(.fx-scene-item, :where(.fx-scene-item ~ [data-texte])) {
+  min-height: calc(58 * var(--fx-scene-e));
+  margin: 0;
+  font-size: calc(22 * var(--fx-scene-l));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+[data-formation] .fx-scene-cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(92 * var(--fx-scene-l))), 1fr));
+  gap: calc(8 * var(--fx-scene-e));
+  margin-top: calc(16 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-cases button {
+  min-height: calc(64 * var(--fx-scene-e));
+  padding: calc(10 * var(--fx-scene-e)) calc(12 * var(--fx-scene-e));
+  border: 0;
+  border-radius: calc(20 * var(--fx-scene-e));
+  background: var(--fx-scene-champ);
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: max(14px, calc(16 * var(--fx-scene-l)));
+  font-weight: 580;
+  line-height: 1.25;
+}
+[data-formation] .fx-scene-cases[data-fini] button {
+  color: var(--fx-scene-t3);
+}
+
+/* A trace: one question at a time ; what he has said stays above it, one touch reopens it. */
+[data-formation] .fx-scene-fiche {
+  margin-top: calc(14 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-dites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--fx-scene-e));
+  min-height: max(44px, calc(44 * var(--fx-scene-e)));
+}
+[data-formation] .fx-scene-fiche .fx-scene-place > * {
+  margin: calc(14 * var(--fx-scene-e)) 0 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+}
+[data-formation] .fx-scene-fiche .fx-scene-place > :not([data-ici]) {
+  visibility: hidden;
+}
+[data-formation] .fx-scene-fiche legend {
+  display: block;
+  margin-bottom: calc(8 * var(--fx-scene-e));
+  padding: 0;
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 560;
+}
+[data-formation] .fx-scene-fiche fieldset > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-fiche button {
+  min-height: max(44px, calc(44 * var(--fx-scene-e)));
+  padding: 0 calc(16 * var(--fx-scene-e));
+  border: 0;
+  border-radius: calc(22 * var(--fx-scene-e));
+  background: var(--fx-scene-champ);
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 560;
+}
+[data-formation] .fx-scene-dites button {
+  box-shadow: inset 0 0 0 1.5px var(--fx-bleu);
+}
+[data-formation] .fx-scene-fiche button[aria-pressed='true'] {
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+}
+/* Whole, a trace is read again: each answer beside its question, a line for each ; under them, what he may still add. */
+[data-formation] .fx-scene-dites[data-ici] {
+  display: grid;
+  gap: calc(6 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-dites[data-ici] > button:not(.fx-scene-ajouter) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--fx-scene-e));
+  padding-block: calc(6 * var(--fx-scene-e));
+  line-height: 1.25;
+  text-align: left;
+}
+[data-formation] .fx-scene-dites[data-ici] span {
+  color: var(--fx-t2);
+  font-weight: 520;
+}
+[data-formation] .fx-scene-dites b {
+  font-weight: inherit;
+}
+[data-formation] .fx-scene-dites[data-ici] b {
+  color: var(--fx-t1);
+  font-weight: 640;
+  text-align: right;
+}
+
+/* The sentence he may add to what his hand has said: a quiet line, its room kept from the start. */
+[data-formation] .fx-scene .fx-scene-ajouter {
+  justify-self: start;
+  min-height: max(44px, calc(16 * var(--fx-scene-e) + 2em));
+  /* Its ground, under the mouse, breathes on both sides ; its first letter stays on the edge of the lines above. */
+  margin-inline: calc(-12 * var(--fx-scene-e));
+  padding: 0 calc(14 * var(--fx-scene-e));
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--fx-bleu-texte);
+  font: inherit;
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 560;
+  text-align: left;
+}
+[data-formation] .fx-scene-ajouter[data-attend] {
+  visibility: hidden;
+}
+
+/* One line, in turn: the words he may not know, then the sentence he may add. Its targets keep 44 px and take less than that from
+   the image: the air of the line above and of the buttons under it is theirs too. */
+/* Its words take their 44 px from the air around them, never from the button above nor from the one under. */
+[data-formation] .fx-scene-bas {
+  display: grid;
+  margin-block: calc(-6 * var(--fx-scene-e)) calc(-20 * var(--fx-scene-e));
+}
+[data-formation] .fx-scene-bas:empty {
+  display: none;
+}
+[data-formation] .fx-scene-bas > * {
+  grid-area: 1 / 1;
+}
+[data-formation] .fx-scene-bas:has(> .fx-scene-ajouter:not([data-attend])) > .fx-scene-termes {
+  visibility: hidden;
+}
+/* Its name is long: on a small phone it goes on two lines rather than under the button. */
+[data-formation] .fx-scene-plus[data-tient] {
+  flex: 0 1 auto;
+  max-width: clamp(7em, 34cqw, 11em);
+  line-height: 1.2;
+  text-align: left;
+  white-space: normal;
+}
+/* A word of the trade: a dotted line under it, the finger has 44 px both ways. A short word takes its width from the word before
+   it, never from the space after: neither the sentence nor its comma moves. It lies over the lines around it, which would
+   take the finger from it ; two of them one above the other share what is between, and the letters of each are its own. */
+[data-formation] .fx-mot {
+  position: relative;
+  display: inline-block;
+  min-width: 44px;
+  margin: calc((1.3em - 44px) / 2) 0 calc((1.3em - 44px) / 2) max(-1.1em, -18px);
+  padding: calc((44px - 1.3em) / 2) 0 calc((44px - 1.3em) / 2) min(1.1em, 18px);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1.3em;
+  text-decoration: underline dotted from-font;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 0.22em;
+  text-align: right;
+  cursor: help;
+}
+[data-formation] .fx-mot > span {
+  position: relative;
+  z-index: 1;
+}
+/* In a title it takes the height of a line of the title, no more: 1.3 of so large a letter moved the two lines apart. */
+[data-formation] .fx-scene-titre .fx-mot {
+  margin-block: calc((1em - 44px) / 2);
+  padding-block: calc((44px - 1em) / 2);
+  line-height: 1em;
+}
+/* Those that stand in a button, on the stage, in the course: named under the words. */
+[data-formation] .fx-scene-termes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: var(--fx-scene-petit);
+}
+[data-formation] .fx-scene-termes .fx-mot {
+  margin: 0;
+  /* 44 px, grown with the screen and with his letters: the line above and the buttons under it come over its edges. */
+  padding: max(calc((44px - 1.3em) / 2), calc(13 * var(--fx-scene-e))) 0.28em;
+  color: var(--fx-t1);
+  text-align: center;
+}
+/* What it means, over the scene: nothing under it moves. */
+[data-formation] .fx-scene-terme {
+  position: absolute;
+  z-index: 30;
+  inset: auto var(--fx-scene-droite) var(--fx-scene-pied) var(--fx-scene-gauche);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: calc(12 * var(--fx-scene-e));
+  box-sizing: border-box;
+  max-width: calc(460 * var(--fx-scene-l));
+  margin-inline: auto;
+  padding: calc(18 * var(--fx-scene-e)) calc(20 * var(--fx-scene-e));
+  border-radius: calc(24 * var(--fx-scene-e));
+  background: var(--fx-scene-loin);
+  box-shadow: var(--fx-scene-prise);
+  outline: none;
+}
+[data-formation] .fx-scene-terme p {
+  margin: 0;
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: 1.42;
+}
+[data-formation] .fx-scene-terme strong {
+  display: block;
+  color: var(--fx-t1);
+  font-weight: 640;
+}
+[data-formation] .fx-scene-terme strong::first-letter {
+  text-transform: uppercase;
+}
+[data-formation] .fx-scene-terme span {
+  color: var(--fx-t2);
+}
+[data-formation] .fx-scene-terme .fx-scene-loin-fermer {
+  flex: none;
+}
+/* Where his answers are, at the last moment of a card crossed by the hand. */
+[data-formation] .fx-scene-etat {
+  flex: 1 1 calc(180 * var(--fx-scene-l));
+  max-width: 26em;
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  line-height: 1.4;
+}
+
+/* His sentence did not leave: one calm row over the buttons, its way back the only blue in it. Its target keeps 44 px and takes
+   less than that from the image: the air above it and the gap under it are its own. */
+[data-formation] .fx-scene-attente {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: calc(14 * var(--fx-scene-e));
+  margin: calc(-12 * var(--fx-scene-e)) 0 calc(-8 * var(--fx-scene-e));
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  line-height: 1.4;
+}
+[data-formation] .fx-scene-attente > :is(a, button) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: max(44px, calc(44 * var(--fx-scene-e)));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fx-bleu-texte);
+  font: inherit;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+/* Names and handles laid on the stage: placed from its top left corner by the actor. */
+[data-formation] .fx-scene-surface {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+[data-formation] .fx-scene-etiquette {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+}
+[data-formation] .fx-scene-etiquette[data-genre='bleu'] {
+  color: var(--fx-bleu-texte);
+}
+[data-formation] .fx-scene-etiquette[data-genre='gris'] {
+  color: var(--fx-scene-t3);
+}
+[data-formation] .fx-scene-etiquette[data-taille='grande'] {
+  font-size: 22px;
+  font-weight: 660;
+  letter-spacing: -0.015em;
+}
+[data-formation] .fx-scene-etiquette strong {
+  color: var(--fx-t1);
+}
+[data-formation] .fx-scene-poignee {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fx-remplir);
+  box-shadow: var(--fx-scene-prise);
+  color: #ffffff;
+  cursor: grab;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 640;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  white-space: nowrap;
+}
+[data-formation] .fx-scene-poignee[hidden] {
+  display: none;
+}
+/* It stays in sight and answers nothing: no longer the colour of what one touches. */
+[data-formation] .fx-scene-poignee[aria-disabled='true'] {
+  background: var(--fx-scene-champ-fort);
+  box-shadow: none;
+  color: var(--fx-t2);
+  cursor: default;
+}
+[data-formation] .fx-scene-poignee[data-genre='stop'] {
+  background: #d92b3a;
+}
+[data-formation] .fx-scene-poignee svg {
+  width: 14px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-formation] .fx-scene-poignee[data-petite] {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+[data-formation] .fx-scene-poignee[data-petite] span {
+  display: none;
+}
+
+/* A round handle: nothing to read, its arrows say which way it goes. */
+[data-formation] .fx-scene-poignee[data-genre='rond'] {
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1d1d1f;
+}
+[data-formation] .fx-scene-poignee[data-genre='rond'] svg {
+  width: 20px;
+  height: 24px;
+}
+/* A button on the stage: a pill with its words, a small round one, a light, or nothing but what the actor draws there. */
+[data-formation] .fx-scene-bouton {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid transparent;
+  border-radius: 22px;
+  background: var(--fx-matiere-2);
+  color: var(--fx-t1);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: auto;
+  user-select: none;
+  white-space: nowrap;
+  -webkit-touch-callout: none;
+}
+[data-formation] .fx-scene-bouton[hidden] {
+  display: none;
+}
+[data-formation] .fx-scene-bouton[aria-pressed='true'] {
+  border-color: var(--fx-bleu);
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+}
+[data-formation] .fx-scene-bouton[data-genre='pastille'] {
+  padding: 0 8px;
+}
+[data-formation] .fx-scene-bouton[data-genre='lampe'] {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+}
+[data-formation] .fx-scene-bouton[data-genre='lampe'][aria-pressed='true'] {
+  border-color: transparent;
+  background: radial-gradient(circle at 50% 42%, #ffffff, var(--fx-bleu-texte) 58%, var(--fx-bleu));
+  box-shadow: 0 0 34px 6px var(--fx-scene-halo);
+  color: #0b1220;
+}
+[data-formation] .fx-scene-bouton[aria-disabled='true'] {
+  border-color: transparent;
+  background: var(--fx-scene-champ);
+  box-shadow: none;
+  color: var(--fx-scene-t3);
+  cursor: default;
+}
+/* On a light ground, what answers is white and raised ; what does not is flat and pale. */
+.light
+  [data-formation]
+  .fx-scene-bouton:not([aria-disabled], [aria-pressed='true'], [data-genre='zone']) {
+  background: #ffffff;
+  box-shadow: var(--fx-scene-prise);
+}
+.light [data-formation] .fx-scene-bouton[aria-disabled='true'] {
+  background: rgba(20, 30, 60, 0.055);
+  color: rgba(20, 30, 60, 0.42);
+}
+[data-formation] .fx-scene .fx-scene-bouton[data-genre='zone'] {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+/* What the actors draw: the colours of the stage, one class each, so a change of theme needs no new drawing. */
+[data-formation] .fx-scene-lueur {
+  stop-color: var(--fx-scene-lueur);
+}
+[data-formation] .fx-scene-hausse-haut {
+  stop-color: var(--fx-scene-hausse-haut);
+}
+[data-formation] .fx-scene-hausse-bas {
+  stop-color: var(--fx-scene-hausse-bas);
+}
+[data-formation] .fx-scene-baisse-haut {
+  stop-color: var(--fx-scene-baisse-haut);
+}
+[data-formation] .fx-scene-baisse-bas {
+  stop-color: var(--fx-scene-baisse-bas);
+}
+[data-formation] .fx-scene-teinte-bleu {
+  stop-color: var(--fx-bleu);
+}
+[data-formation] .fx-scene-teinte-risque {
+  stop-color: var(--fx-baisse);
+}
+[data-formation] .fx-scene-teinte-nuit {
+  stop-color: var(--fx-scene-nuit);
+}
+[data-formation] .fx-scene-meche {
+  stroke: var(--fx-hausse);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+[data-formation] .fx-scene-meche[data-sens='baisse'] {
+  stroke: var(--fx-baisse);
+}
+[data-formation] .fx-scene-trait {
+  fill: none;
+  stroke: var(--fx-t1);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-formation] .fx-scene-trait:is([data-trait='zone'], [data-trait='but']) {
+  stroke: var(--fx-bleu);
+}
+[data-formation] .fx-scene-trait[data-trait='niveau'] {
+  stroke: var(--fx-scene-t3);
+  stroke-dasharray: 2 6;
+}
+[data-formation] .fx-scene-trait[data-trait='lui'] {
+  stroke-dasharray: 1 6;
+}
+[data-formation]
+  .fx-scene-trait:is([data-trait='mouvement'], [data-trait='but'], [data-trait='stop']) {
+  stroke-width: 2;
+}
+[data-formation] .fx-scene-trait[data-trait='stop'] {
+  stroke: var(--fx-baisse);
+}
+[data-formation] .fx-scene-trait:is([data-trait='mouvement-bleu'], [data-trait='chemin']) {
+  stroke: var(--fx-bleu-texte);
+  stroke-width: 2.5;
+}
+[data-formation] .fx-scene-tete {
+  fill: var(--fx-t1);
+}
+
+/* A device that is slow to paint (`mesurerLaVitesse`): the light around the stage goes first, then what is only air. */
+[data-formation] .fx-scene[data-leger] .fx-scene-halo {
+  display: none;
+}
+[data-formation] .fx-scene[data-leger='2'] .fx-scene-dessin {
+  shape-rendering: optimizeSpeed;
+}
+
+/* A drawing of before in the sheet: on a phone the sign of a profile gives its width to its name, column and all. */
+[data-formation] .fx-scene[data-prise] .fx-scene-loin .fx-profil .fx-profil-signature {
+  width: clamp(72px, 20cqw, 120px);
+}
+[data-formation] .fx-scene[data-prise] .fx-scene-loin .fx-profil-bouton {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+/* The whole written course of the moment: over the stage, the same blocks as any card. A drawing of before lays the ground of
+   the page behind its words: here the ground is the sheet itself. */
+[data-formation] .fx-scene[data-prise] .fx-scene-loin {
+  --fx-sol: var(--fx-scene-loin);
+}
+[data-formation] .fx-scene[data-prise] .fx-scene-loin {
+  position: fixed;
+  z-index: 20;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  /* A keyboard has taken half of the screen: the sheet he writes in has all that is left. */
+  height: max(88%, min(100%, 480px));
+  padding: 0 calc(24 * var(--fx-scene-e)) calc(28px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: calc(30 * var(--fx-scene-e)) calc(30 * var(--fx-scene-e)) 0 0;
+  background: var(--fx-scene-loin);
+  transform: translateY(104%);
+  visibility: hidden;
+  transition:
+    transform 240ms var(--fx-reponse),
+    visibility 0s 240ms;
+}
+[data-formation] .fx-scene[data-prise] .fx-scene-loin[data-ouvert] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 400ms var(--fx-ressort-contenu),
+    visibility 0s;
+}
+[data-formation] .fx-scene-loin-tete {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(20 * var(--fx-scene-e)) 0 calc(14 * var(--fx-scene-e));
+  background: linear-gradient(var(--fx-scene-loin) 72%, transparent);
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 600;
+}
+[data-formation] .fx-scene-loin-fermer {
+  display: grid;
+  place-items: center;
+  width: max(44px, calc(44 * var(--fx-scene-e)));
+  height: max(44px, calc(44 * var(--fx-scene-e)));
+  margin-right: calc(-10 * var(--fx-scene-e));
+  border: 0;
+  border-radius: 50%;
+  background: var(--fx-scene-champ-fort);
+  color: var(--fx-t1);
+}
+.light [data-formation] .fx-scene-loin-fermer {
+  background: var(--fx-matiere-2);
+}
+/* The tokens of a card, without its column: the panel, or the moment, already holds the width. */
+[data-formation] .fx-scene-cours {
+  max-width: none;
+  padding: 0;
+  zoom: var(--fx-scene-z, 1);
+}
+/* The question he answers grows with his letters too, in its moment as in the sheet he opens to add a sentence. */
+[data-formation] :is(.fx-scene-dits .fx-scene-cours, .fx-scene-cours:has(.fx-question)) {
+  zoom: calc(var(--fx-scene-z, 1) * var(--fx-scene-r, 1));
+}
+[data-formation] .fx-scene-loin-corps {
+  margin-top: 0;
+}
+/* The breaths of a page are holes in a sheet (up to 200 px on a computer): the same two steps, at its own size. */
+[data-formation] .fx-scene[data-prise] .fx-scene-loin .fx-scene-cours {
+  --fx-rythme-texte: 18px;
+  --fx-rythme-section: 32px;
+}
+/* The ruler held under the thumb: no bar of the app under a sheet, so it stands at its very foot, and the words that pass
+   under it fade instead of being cut. */
+[data-formation]
+  .fx-scene[data-prise]
+  .fx-scene-loin
+  :is(.fx-juger, .fx-recul-temps)
+  > .fx-tenue-regle {
+  bottom: calc(-28px - env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 14px 6px var(--fx-sol);
+}
+[data-formation] .fx-scene-loin-corps > :first-child {
+  margin-top: 0;
+}
+[data-formation] .fx-scene-revoir {
+  align-self: flex-start;
+  height: auto;
+  white-space: normal;
+}
+/* A line of the question is never longer than a line of the course. */
+[data-formation] .fx-scene-dits .fx-question :is(p, li) {
+  max-width: 32em;
+}
+/* The writing of the card, in its moment: its own surface steps back, its button is the button of the moment. */
+[data-formation] .fx-scene[data-prise] .fx-scene-dits .fx-question {
+  margin: calc(14 * var(--fx-scene-e)) 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* The module: its name, the video, its cards, its last step ; done, here, to come. On a phone it opens from the foot. */
+[data-formation] .fx-scene[data-prise] .fx-scene-module {
+  position: absolute;
+  z-index: 21;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  max-height: 88%;
+  padding: calc(24 * var(--fx-scene-e)) var(--fx-scene-droite) var(--fx-scene-pied)
+    var(--fx-scene-gauche);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 30px 30px 0 0;
+  background: var(--fx-scene-loin);
+  transform: translateY(104%);
+  visibility: hidden;
+  transition:
+    transform 240ms var(--fx-reponse),
+    visibility 0s 240ms;
+}
+[data-formation] .fx-scene[data-prise] .fx-scene-module[data-ouvert] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 400ms var(--fx-ressort-contenu),
+    visibility 0s;
+}
+[data-formation] .fx-scene-module p {
+  margin: 0 calc(12 * var(--fx-scene-e));
+  color: var(--fx-t2);
+  font-size: var(--fx-scene-petit);
+  font-weight: 560;
+}
+[data-formation] .fx-scene-module p + p {
+  margin: calc(4 * var(--fx-scene-e)) calc(12 * var(--fx-scene-e)) calc(16 * var(--fx-scene-e));
+  color: var(--fx-t1);
+  font-size: calc(21 * var(--fx-scene-l));
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+[data-formation] .fx-scene-module ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation]
+  .fx-scene-module
+  li:is([data-type='carte'], [data-type='epreuve']):not([data-type='carte'] + [data-type='carte']) {
+  margin-top: calc(9 * var(--fx-scene-e));
+  padding-top: calc(9 * var(--fx-scene-e));
+  border-top: 1px solid var(--fx-filet);
+}
+[data-formation] .fx-scene-module li > * {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: calc(6 * var(--fx-scene-e)) calc(12 * var(--fx-scene-e)) calc(6 * var(--fx-scene-e))
+    calc(34 * var(--fx-scene-e));
+  border-radius: calc(14 * var(--fx-scene-e));
+  color: var(--fx-t2);
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 540;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-decoration: none;
+}
+[data-formation] .fx-scene-module li > *::before {
+  content: '';
+  position: absolute;
+  left: calc(13 * var(--fx-scene-e));
+  width: calc(9 * var(--fx-scene-e));
+  height: calc(9 * var(--fx-scene-e));
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--fx-scene-t3);
+}
+[data-formation] .fx-scene-module [data-etat='faite'] > *::before {
+  background: var(--fx-t1);
+  box-shadow: none;
+}
+[data-formation] .fx-scene-module [data-etat='ici'] > * {
+  background: var(--fx-scene-champ);
+  color: var(--fx-t1);
+}
+[data-formation] .fx-scene-module [data-etat='ici'] > *::before {
+  background: var(--fx-bleu);
+  box-shadow: none;
+}
+[data-formation] .fx-scene-module [data-etat='a-venir'] > * {
+  color: var(--fx-scene-t3);
+}
+[data-formation] .fx-scene-module-fermer {
+  position: absolute;
+  top: calc(16 * var(--fx-scene-e));
+  right: var(--fx-scene-droite);
+}
+/* Behind the open list: one touch puts it away, and nothing under it answers meanwhile. */
+[data-formation] .fx-scene-ombre {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  display: none;
+  background: rgba(0, 0, 0, 0.5);
+}
+[data-formation] .fx-scene-module[data-ouvert] ~ .fx-scene-ombre {
+  display: block;
+}
+/* The edge of a desk, where the list waits: a mouse that comes near, a finger that slides from there. */
+[data-formation] .fx-scene-bord {
+  position: absolute;
+  z-index: 7;
+  inset: 0 auto 0 0;
+  display: none;
+  width: calc(24 * var(--fx-scene-e));
+  touch-action: none;
+}
+
+@media (hover: hover) {
+  [data-formation]
+    :is(.fx-scene-sortir, .fx-scene-plus, button.fx-scene-ou, .fx-scene-module a):hover {
+    background: var(--fx-scene-champ);
+    color: var(--fx-t1);
+  }
+  [data-formation]
+    :is(.fx-scene-choix, .fx-scene-cases, .fx-scene-fiche)
+    button:not([aria-pressed='true']):hover {
+    background: var(--fx-scene-champ-fort);
+  }
+  [data-formation]
+    :is(.fx-scene-principal:not(:disabled), .fx-scene-fiche button[aria-pressed='true']):hover {
+    background: var(--fx-remplir-presse);
+  }
+  [data-formation] .fx-scene-avant:hover {
+    background: var(--fx-scene-champ-fort);
+  }
+}
+/* ---- Four families of place ---- */
+/* A tablet held upright, half a large screen: the order of the phone, its letters grown with the room. */
+@container fx-scene (min-width: 600px) and (min-height: 560px) {
+  [data-formation] .fx-scene > * {
+    --fx-scene-place: tablette;
+    --fx-scene-e: clamp(1px, min(100cqw / 560, 100cqh / 860), 1.7px);
+    --fx-scene-marge: max(
+      calc(40 * var(--fx-scene-e)),
+      calc((100cqw - 640 * var(--fx-scene-e)) / 2)
+    );
+    --fx-scene-pied: calc(34 * var(--fx-scene-e) + env(safe-area-inset-bottom));
+  }
+  [data-formation] .fx-scene-principal {
+    flex: none;
+    min-width: calc(220 * var(--fx-scene-e));
+  }
+}
+
+/* A phone on its side, a low window: the stage on the left, the words on the right, over the whole height. */
+@container fx-scene (max-height: 559.98px) and (min-aspect-ratio: 4 / 3) {
+  [data-formation] .fx-scene > * {
+    --fx-scene-place: couche;
+    --fx-scene-e: clamp(0.86px, min(100cqw / 844, 100cqh / 390), 1.3px);
+    --fx-scene-marge: calc(20 * var(--fx-scene-e));
+    --fx-scene-pied: calc(16 * var(--fx-scene-e) + env(safe-area-inset-bottom));
+    /* Where the stage ends and the words begin. */
+    --fx-scene-mi: 50cqw;
+    --fx-scene-col: calc(100cqw - var(--fx-scene-mi) - var(--fx-scene-droite));
+    --fx-scene-part: 100cqh;
+    --fx-scene-part-ecrit: 100cqh;
+    --fx-scene-part-main: 100cqh;
+  }
+  [data-formation] .fx-scene[data-prise] :is(.fx-scene-dessin, .fx-scene-toile, .fx-scene-fil) {
+    right: auto;
+    width: var(--fx-scene-mi);
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-fil {
+    box-sizing: border-box;
+    gap: calc(10 * var(--fx-scene-e));
+    padding: calc(10 * var(--fx-scene-e) + env(safe-area-inset-top)) calc(12 * var(--fx-scene-e))
+      calc(10 * var(--fx-scene-e)) var(--fx-scene-gauche);
+  }
+  [data-formation] .fx-scene-cadre {
+    inset: calc(var(--fx-scene-barre) + 34 * var(--fx-scene-e) + env(safe-area-inset-top))
+      calc(100cqw - var(--fx-scene-mi) + 14 * var(--fx-scene-e))
+      calc(14 * var(--fx-scene-e) + env(safe-area-inset-bottom)) var(--fx-scene-gauche);
+    padding-bottom: 0;
+  }
+  [data-formation] .fx-scene-voile {
+    inset: 0 auto 0 calc(var(--fx-scene-mi) - 26 * var(--fx-scene-e));
+    width: calc(26 * var(--fx-scene-e));
+    background: linear-gradient(
+      to right,
+      rgba(var(--fx-scene-voile), 0),
+      rgb(var(--fx-scene-voile))
+    );
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-mots {
+    display: flex;
+    flex-direction: column;
+    inset: 0 0 0 var(--fx-scene-mi);
+    padding: calc(16 * var(--fx-scene-e) + env(safe-area-inset-top)) var(--fx-scene-droite)
+      var(--fx-scene-pied) calc(18 * var(--fx-scene-e));
+  }
+  /* Centred while it fits, read from its top once it does not. */
+  [data-formation] .fx-scene[data-prise] .fx-scene-moment {
+    margin-block: auto;
+  }
+  [data-formation] .fx-scene[data-prise] h1.fx-scene-titre {
+    font-size: min(
+      calc(40 * var(--fx-scene-t)),
+      calc(var(--fx-scene-col) / (var(--long, 1) * 0.6))
+    );
+  }
+  [data-formation] .fx-scene[data-prise] h2.fx-scene-titre {
+    margin-top: calc(4 * var(--fx-scene-e));
+    font-size: min(
+      calc(25 * var(--fx-scene-t)),
+      calc(var(--fx-scene-col) / (var(--long, 1) * 0.6))
+    );
+  }
+  [data-formation] .fx-scene-choix button {
+    min-height: max(44px, calc(46 * var(--fx-scene-e)));
+    padding: calc(8 * var(--fx-scene-e)) calc(14 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene-actions {
+    margin-top: calc(14 * var(--fx-scene-e));
+  }
+  /* The words to know come down no lower than the air over the buttons: each keeps its own place for the finger. */
+  [data-formation] .fx-scene-bas {
+    margin-bottom: calc(-14 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene-principal {
+    min-height: max(44px, calc(48 * var(--fx-scene-e)));
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-loin {
+    inset: 0 0 0 auto;
+    width: min(calc(560 * var(--fx-scene-e)), 70cqw);
+    height: auto;
+    padding-right: max(24px, env(safe-area-inset-right));
+    border-radius: 28px 0 0 28px;
+    transform: translateX(104%);
+  }
+}
+
+/* A desk, a tablet on its side: the image has the whole width, the words lie under it in two columns ; the title on the left, what
+   he reads and touches on the right. */
+@container fx-scene (min-width: 900px) and (min-height: 560px) and (orientation: landscape) {
+  [data-formation] .fx-scene > * {
+    --fx-scene-place: large;
+    --fx-scene-e: clamp(0.84px, min(100cqw / 1440, 100cqh / 900), 2.6px);
+    --fx-scene-petit: max(14px, calc(15 * var(--fx-scene-l)));
+    /* Past 2200 px the words and the image stay in the middle of the screen, under the eyes. */
+    --fx-scene-marge: max(
+      calc(72 * var(--fx-scene-e)),
+      calc((100cqw - max(2200px, 1320 * var(--fx-scene-e))) / 2)
+    );
+    --fx-scene-gauche: max(
+      var(--fx-scene-marge),
+      calc(var(--fx-scene-rail) + 56 * var(--fx-scene-e)),
+      env(safe-area-inset-left)
+    );
+    --fx-scene-pied: calc(40 * var(--fx-scene-e) + env(safe-area-inset-bottom));
+    --fx-scene-gouttiere: calc(64 * var(--fx-scene-e));
+    --fx-scene-part: 55cqh;
+    --fx-scene-part-ecrit: 74cqh;
+    --fx-scene-part-main: 50cqh;
+    --fx-scene-col: calc(
+      (100cqw - var(--fx-scene-gauche) - var(--fx-scene-droite) - var(--fx-scene-gouttiere)) / 2
+    );
+  }
+  /* The module in its place, at the first and at the last moment: the image and the words take the rest. */
+  [data-formation] .fx-scene[data-module] > * {
+    --fx-scene-rail: calc(264 * var(--fx-scene-e) + env(safe-area-inset-left));
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-fil {
+    padding: calc(26 * var(--fx-scene-e)) calc(34 * var(--fx-scene-e));
+    padding-left: calc(var(--fx-scene-rail) + 34 * var(--fx-scene-e));
+    transition: padding-left 420ms var(--fx-reponse);
+  }
+  [data-formation] .fx-scene-segs {
+    max-width: calc(520 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene-cadre {
+    top: calc(var(--fx-scene-barre) + 88 * var(--fx-scene-e));
+    padding-bottom: calc(34 * var(--fx-scene-e));
+  }
+  /* Where a number comes from: small, under the thread, never against the buttons. */
+  [data-formation] .fx-scene[data-prise] .fx-scene-note {
+    display: block;
+    /* On the very line of the name an actor lays there (`cadre().h - 26`). */
+    top: calc(var(--fx-scene-barre) + 88 * var(--fx-scene-e) - max(26px, 26 * var(--fx-scene-e)));
+    left: var(--fx-scene-gauche);
+    /* One line of some 65 signs ; a longer note goes on a second one, never across the screen. */
+    width: max-content;
+    max-width: 31em;
+    margin: 0;
+    line-height: 1.35;
+    translate: 0 -50%;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-suite > .fx-scene-source {
+    display: none;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-dits {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--fx-scene-gouttiere);
+    align-items: start;
+  }
+  /* The first image: its title takes the wider side, its button stands at its foot. */
+  [data-formation] .fx-scene[data-prise] .fx-scene-dits:has(h1) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  /* He writes: the question is long, the field takes the wider side. */
+  [data-formation] .fx-scene[data-prise] .fx-scene-dits:has(.fx-question) {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  }
+  [data-formation] .fx-scene[data-prise] h1.fx-scene-titre {
+    font-size: min(
+      calc(72 * var(--fx-scene-t)),
+      calc(var(--fx-scene-col) / (var(--long, 1) * 0.6))
+    );
+    line-height: 1;
+  }
+  [data-formation] .fx-scene[data-prise] h2.fx-scene-titre {
+    margin-top: calc(6 * var(--fx-scene-e));
+    font-size: min(
+      calc(52 * var(--fx-scene-t)),
+      calc(var(--fx-scene-col) / (var(--long, 1) * 0.6))
+    );
+    line-height: 1.04;
+  }
+  [data-formation] .fx-scene[data-prise] h2.fx-scene-titre[data-phrase] {
+    font-size: min(
+      calc(42 * var(--fx-scene-t)),
+      calc(var(--fx-scene-col) / (var(--long, 1) * 0.6))
+    );
+  }
+  [data-formation] .fx-scene-sur {
+    font-size: max(14px, calc(16 * var(--fx-scene-l)));
+  }
+  [data-formation] :is(.fx-scene-dit, .fx-scene-verdict, :where(.fx-scene-verdict ~ [data-texte])) {
+    font-size: calc(20 * var(--fx-scene-l));
+    line-height: 1.42;
+  }
+  [data-formation] .fx-scene-tete > .fx-scene-dit {
+    margin-top: calc(18 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-suite > :first-child {
+    margin-top: 0;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-tete > :first-child {
+    margin-top: 0;
+  }
+  [data-formation] .fx-scene-choix button {
+    min-height: calc(58 * var(--fx-scene-e));
+    padding: calc(12 * var(--fx-scene-e)) calc(20 * var(--fx-scene-e));
+    font-size: calc(17.5 * var(--fx-scene-l));
+  }
+  /* Three answers and more never climb over the image: two by two. */
+  [data-formation] .fx-scene-choix:has(> :nth-child(3)) {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(max(calc(50% - 8 * var(--fx-scene-e)), min(100%, calc(200 * var(--fx-scene-l)))), 1fr)
+    );
+  }
+  [data-formation] .fx-scene-actions {
+    margin-top: calc(22 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene-principal {
+    flex: none;
+    min-width: calc(210 * var(--fx-scene-e));
+    padding-inline: calc(30 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene-plus {
+    font-size: calc(17 * var(--fx-scene-l));
+  }
+  /* Here its long name has its room, on one line. */
+  [data-formation] .fx-scene-plus[data-tient] {
+    max-width: none;
+    white-space: nowrap;
+  }
+  [data-formation] .fx-scene-mesure {
+    font-size: calc(60 * var(--fx-scene-t));
+  }
+  /* The number that opens a moment stands where its title would ; the one he sets, beside what sets it. */
+  [data-formation] .fx-scene[data-prise] .fx-scene-tete .fx-scene-nombre {
+    font-size: calc(140 * var(--fx-scene-t));
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-tete .fx-scene-nombre small {
+    font-size: calc(38 * var(--fx-scene-t));
+  }
+  [data-formation] .fx-scene-compteur {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: calc(28 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene-compteur > :is(.fx-scene-glisse, .fx-scene-estime) {
+    flex: 1 1 calc(200 * var(--fx-scene-e));
+    margin-top: 0;
+  }
+  [data-formation] .fx-scene-regle {
+    padding: calc(24 * var(--fx-scene-e)) calc(28 * var(--fx-scene-e));
+  }
+  [data-formation] :is(.fx-scene-regle p, .fx-scene-item, :where(.fx-scene-item ~ [data-texte])) {
+    font-size: calc(25 * var(--fx-scene-l));
+  }
+  [data-formation] .fx-scene-cases button,
+  [data-formation] .fx-scene-fiche button {
+    font-size: calc(17 * var(--fx-scene-l));
+  }
+  [data-formation] .fx-scene-fiche legend {
+    font-size: calc(17 * var(--fx-scene-l));
+  }
+  [data-formation] .fx-scene-etiquette {
+    font-size: 16px;
+  }
+  [data-formation] .fx-scene-bouton {
+    font-size: 17px;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-loin {
+    inset: 0 0 0 auto;
+    width: calc(620 * var(--fx-scene-e));
+    height: auto;
+    padding: 0 calc(56 * var(--fx-scene-e)) calc(48 * var(--fx-scene-e));
+    border-radius: 36px 0 0 36px;
+    transform: translateX(104%);
+  }
+  [data-formation] .fx-scene-loin-tete {
+    padding: calc(34 * var(--fx-scene-e)) 0 calc(18 * var(--fx-scene-e));
+  }
+
+  /* The module beside the image. Put away, it still stands at the edge: the mouse that comes near, a finger that slides from
+     there, the keyboard that enters it bring it back, over a stage that does not move. */
+  [data-formation] .fx-scene[data-prise] .fx-scene-module {
+    z-index: 9;
+    inset: 0 auto 0 0;
+    width: calc(264 * var(--fx-scene-e) + env(safe-area-inset-left));
+    max-height: none;
+    padding: calc(30 * var(--fx-scene-e)) calc(14 * var(--fx-scene-e)) calc(30 * var(--fx-scene-e))
+      calc(14 * var(--fx-scene-e) + env(safe-area-inset-left));
+    border-right: 1px solid var(--fx-filet);
+    border-radius: 0;
+    background: rgb(var(--fx-scene-voile));
+    transform: translateX(-102%);
+    visibility: visible;
+    transition: transform 420ms var(--fx-reponse);
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-module:is([data-pose], [data-ouvert]) {
+    transform: none;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-module[data-ouvert]:not([data-pose]) {
+    box-shadow: 24px 0 80px rgba(0, 0, 0, 0.5);
+  }
+  [data-formation] .fx-scene-module-fermer {
+    display: none;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-ombre {
+    background: none;
+  }
+  [data-formation] .fx-scene-module[data-pose] ~ .fx-scene-ombre {
+    display: none;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-bord {
+    display: block;
+  }
+}
+
+/* A screen that folds: nothing stands on the hinge. Held like a book, the stage has one page and the words the other ; put down
+   half open, the stage stands and the words lie under the hand. */
+@media (horizontal-viewport-segments: 2) {
+  [data-formation] .fx-scene[data-prise] > * {
+    --fx-scene-place: couche;
+    --fx-scene-e: clamp(0.86px, min(100cqw / 780, 100cqh / 760), 1.5px);
+    --fx-scene-marge: calc(26 * var(--fx-scene-e));
+    --fx-scene-gauche: max(var(--fx-scene-marge), env(safe-area-inset-left));
+    --fx-scene-mi: env(viewport-segment-right 0 0, 50cqw);
+    --fx-scene-rail: 0px;
+    --fx-scene-part: 100cqh;
+    --fx-scene-part-ecrit: 100cqh;
+    --fx-scene-part-main: 100cqh;
+    --fx-scene-col: calc(
+      100cqw - env(viewport-segment-left 1 0, 50cqw) - var(--fx-scene-marge) -
+        var(--fx-scene-droite)
+    );
+  }
+  [data-formation] .fx-scene[data-prise] :is(.fx-scene-dessin, .fx-scene-toile, .fx-scene-fil) {
+    box-sizing: border-box;
+    right: auto;
+    width: var(--fx-scene-mi);
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-cadre {
+    inset: calc(var(--fx-scene-barre) + 64 * var(--fx-scene-e) + env(safe-area-inset-top))
+      calc(100cqw - var(--fx-scene-mi) + var(--fx-scene-marge)) var(--fx-scene-pied)
+      var(--fx-scene-gauche);
+    padding-bottom: 0;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-voile {
+    display: none;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-mots {
+    display: flex;
+    flex-direction: column;
+    inset: 0 0 0 env(viewport-segment-left 1 0, 50cqw);
+    padding: calc(24 * var(--fx-scene-e) + env(safe-area-inset-top)) var(--fx-scene-droite)
+      var(--fx-scene-pied) var(--fx-scene-marge);
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-moment {
+    margin-block: auto;
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-dits {
+    display: block;
+  }
+}
+@media (vertical-viewport-segments: 2) {
+  [data-formation] .fx-scene[data-prise] .fx-scene-mots {
+    top: env(viewport-segment-top 0 1, 50cqh);
+    max-height: none;
+    padding-top: calc(20 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-scene[data-prise] .fx-scene-cadre {
+    padding-bottom: calc(
+      100cqh - env(viewport-segment-bottom 0 0, 50cqh) -
+        (100cqh - env(viewport-segment-top 0 1, 50cqh)) + 12 * var(--fx-scene-e)
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-formation] .fx-scene * {
+    transition: none;
+  }
+}
+/* Forced colours: the state of an answer is a real edge, the candle that rises is hollow. */
+@media (forced-colors: active) {
+  [data-formation] .fx-scene :is(button, .fx-scene-principal, .fx-scene-regle) {
+    border: 1px solid ButtonBorder;
+  }
+  [data-formation] .fx-scene button[aria-pressed='true'] {
+    border: 3px solid Highlight;
+  }
+  [data-formation] .fx-scene button[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

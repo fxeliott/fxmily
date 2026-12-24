@@ -1,51 +1,78 @@
 import { AvantTest } from '@/components/pedagogie/avant-test';
 import { avantTestAPoser, type AvantTestAPoser } from '@/lib/pedagogie/avant-test';
-import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import {
-  AfficheVideo,
   BoutonRegarder,
   LecteurDuModule,
   LienDeLEtape,
   LigneAvantVideo,
+  MinuteGardee,
   ModuleAuGabarit,
   type VideoAffiche,
 } from '@/components/pedagogie/affiche-video';
 import { BlocARevoir } from '@/components/pedagogie/bloc-a-revoir';
 import { EcranRetenu } from '@/components/pedagogie/ecran-retenu';
 import { EntreeCommencer } from '@/components/pedagogie/entree-commencer';
-import { LumiereVivante } from '@/components/pedagogie/lumiere-vivante';
+import { RappelDeLEpreuve } from '@/components/pedagogie/epreuve-qui-revient';
+import { Feuille, OuvreFeuille } from '@/components/pedagogie/feuille';
+import { DoigtSurLaLigne, LigneEnScene, MotsDuPoint } from '@/components/pedagogie/ligne-en-scene';
 import { NiveauEntree } from '@/components/pedagogie/maitrises-ecran';
 import { MethodeVue } from '@/components/pedagogie/methode-vue';
-import { BandeDesSept, ModuleSuivantVue } from '@/components/pedagogie/module-suivant';
 import { QuestionAvant, RetourDeSeanceRetenu } from '@/components/pedagogie/ouverture-module';
 import {
   EtapesDuModuleVue,
   ParcoursVue,
   ProgressionModule,
 } from '@/components/pedagogie/parcours-vue';
+import { PhraseEnAttente } from '@/components/pedagogie/phrase-en-attente';
 import { PorteVideo, type QuestionDeLaPorte } from '@/components/pedagogie/porte-video';
+import { BrouillonsDuMembre } from '@/components/pedagogie/brouillon-onglet';
 import { QuestionApres } from '@/components/pedagogie/question-apres';
 import { AutoEvaluationEtape } from '@/components/pedagogie/auto-evaluation';
-import { LumiereDePlaque, PlaqueQuiVoyage, PlaqueVivante } from '@/components/pedagogie/plaques';
 import { PromesseVue } from '@/components/pedagogie/promesse-entree';
+import { RefusAccueil } from '@/components/pedagogie/refus';
+import { ReponseEliottAccueil } from '@/components/pedagogie/reponse-eliott';
+import {
+  ReprendsIci,
+  RevisionDuRetour,
+  TitreDuRetour,
+} from '@/components/pedagogie/retour-absence';
+import {
+  FeuilleDuRisque,
+  RetourALaVue,
+  RisqueEnVue,
+} from '@/components/pedagogie/risque-et-retour';
 import { SchemaModule } from '@/components/pedagogie/schema-module';
 import { TesChoix } from '@/components/pedagogie/tes-choix';
 import { TitreQuiPrendLeFocus } from '@/components/pedagogie/titre-qui-prend-le-focus';
 import { db } from '@/lib/db';
 import { accesFormation, lireTextesLegaux } from '@/lib/pedagogie/acces-formation';
+import { adresseCompteRendu } from '@/lib/pedagogie/compte-rendu';
 import { questionsDeVisionnage } from '@/lib/pedagogie/banques';
 import type { GesteDeLEtape } from '@/lib/pedagogie/bouton-plein';
-import { lireChoix, suiviDejaChoisi, type Choix } from '@/lib/pedagogie/changer-preference';
+import {
+  lireChoix,
+  suiviDe,
+  suiviDejaChoisi,
+  type Choix,
+} from '@/lib/pedagogie/changer-preference';
 import { COPY } from '@/lib/pedagogie/copy';
-import { empreinteEnonce } from '@/lib/pedagogie/empreinte';
-import { perleDesEtapes } from '@/lib/pedagogie/gravure/lumiere';
+import { empreinteEnonce, nomDesBrouillons } from '@/lib/pedagogie/empreinte';
+import { epreuveQuiRevient, type EpreuveQuiRevient } from '@/lib/pedagogie/epreuve/questions';
+import { COPY_PRATIQUE } from '@/lib/pedagogie/pratique/copy-pratique';
+import { pratiqueOuverte } from '@/lib/pedagogie/pratique/pratique';
 import { CLE_ENTREE, cleEtape, cleSeance, cleVideo } from '@/lib/pedagogie/evenements';
 import { faitsDepuisJournal, lireOuEnEst, ouEnEst, type OuEnEst } from '@/lib/pedagogie/faits';
 import { MOMENT_SEANCE, phraseARelire } from '@/lib/pedagogie/fin-du-module';
+import {
+  arretsDuModule,
+  arretsDuModuleFait,
+  titreDeCarte,
+} from '@/lib/pedagogie/ligne-du-parcours';
 import { CIBLES, jetonOuRien } from '@/lib/pedagogie/jeton-affichage';
-import { lireCouvertures, miniaturesDu, type Couvertures } from '@/lib/pedagogie/illustrations';
+import { niveauAlerte, type NiveauAlerte } from '@/lib/pedagogie/detection';
 import { lireLigneDuree } from '@/lib/pedagogie/controle-lecture';
 import { cartesServies, type CarteServie } from '@/lib/pedagogie/lecons';
 import { lireGains } from '@/lib/pedagogie/maitrises-lecture';
@@ -72,10 +99,13 @@ import {
 } from '@/lib/pedagogie/parcours';
 import { enonceStockable } from '@/lib/pedagogie/question-libre';
 import { rapporterErreur } from '@/lib/pedagogie/rapport-erreur';
-import { MesureVideoSchema } from '@/lib/pedagogie/traces';
+import { estUnRetour, retourAllume, revisionDuRetour } from '@/lib/pedagogie/retour';
+import type { RevisionLue } from '@/lib/pedagogie/revisions-lecture';
+import { MesureVideoSchema, type Suivi } from '@/lib/pedagogie/traces';
+import { ordreAVenir, videosAVenir } from '@/lib/pedagogie/videos-a-venir';
 import {
   adresseCarte,
-  adresseFin,
+  adresseEpreuve,
   etapesDuModule,
   panneauDuModule,
   methodeDuParcours,
@@ -83,21 +113,21 @@ import {
   resumeParcours,
   stationsDuParcours,
   videosPrincipales,
+  type EtapeVue,
+  type Station,
 } from '@/lib/pedagogie/vue-parcours';
 
 import './maitrises/maitrises.css';
 
 /**
- * The formation home. Before « Commencer »: the entry,
- * the pile of his covers receding toward the one light (the front one travels), the one action, the
- * method in five nodes, then the path drawn from its data. A member who has made no tracking choice yet gets, in place of
- * the action, a link to « Avant de commencer » (the sentence on who reads, the link to what
- * the app keeps and his two choices live there, before any answer) ; « Tes choix » sits at the foot of the two other
- * states. After it: the module in progress, its poster a real control that puts its Vimeo player, its steps
- * and their progress with their real state, the next module, the band of seven at its head ; the list of the path only when
- * all is done (« Revoir tes modules »). The one step with a screen, the written course, is a link once it is open
- * (to the card he is on) or done (to the first card, to read again), never while closed ; the player is the
- * other control, no control is dead. The risk statement is in every state.
+ * The formation home, one line of light (ligne-en-scene.tsx): the first screen says where he is and gives one gesture ; the
+ * rest is one touch away, whole. Three states: the entry (« Commencer », through « Avant de commencer » while he has made no
+ * tracking choice), the module in progress (its steps along the line, the gesture and the forms of the open one), every
+ * module done. In each: « Ton parcours », the same line seen from far, opened by its address ; the sheets, his choices, what
+ * the module teaches and its steps in words, the method, the risk statement, whose first sentence stays on the screen.
+ *
+ * The one step with a screen, the written course, is a link once it is open (to the card he is on) or done (to the first
+ * card, to read again), never while closed: no control is dead.
  *
  * Gate first: a closed formation does not exist for a member (`notFound()`). No metadata here: a
  * title would name the formation on the 404 a member gets (same reason as the layout).
@@ -107,6 +137,8 @@ export default async function FormationPage() {
   let ou: OuEnEst;
   let noms: readonly string[] = [];
   let ouverture: OuvertureModule = OUVERTURE_VIDE;
+  // What the module teaches, for its sheet, at every step: from the cards already read, never a read of its own.
+  let objectifs: readonly string[] = [];
   let porte: Porte | null = null;
   let autoEvaluation: readonly ObjectifPorte[] = [];
   let apres: QuestionDuMiroir | null = null;
@@ -116,6 +148,9 @@ export default async function FormationPage() {
   let lienTextes = false;
   let reprises: ReadonlyMap<string, number> = new Map();
   let aRevoir = false;
+  // He comes back to his module after an absence (retour.ts) ; off, never.
+  let revient = false;
+  let pratique = false;
   let duree: string | null = null;
   // A1 (« Tes choix »): his two choices, ONE read for the three states ; the block shows them, and the videos of his
   // module are measured and resumed only while he has not refused (`suivi`). A failed read fails the page by its
@@ -124,7 +159,7 @@ export default async function FormationPage() {
   // Article 82: whether he has ever chosen the tracking ; until he has, « Commencer » leads to
   // the screen « Avant de commencer » and « Tes choix » says the tracking was never accepted. Read with his choices.
   let suiviJamaisChoisi: boolean;
-  let suivi = false;
+  let suivi: Suivi = 0;
   try {
     const [lu, lus, deja] = await Promise.all([
       lireOuEnEst(userId),
@@ -133,12 +168,10 @@ export default async function FormationPage() {
     ]);
     choix = lus;
     suiviJamaisChoisi = !deja;
-    suivi = !choix.suiviRefuse;
+    suivi = await suiviDe(userId, choix);
     const maintenant = new Date();
     ou = ouEnEst(lu, maintenant);
-    // Product decision: his module waits for his return on his sentence ; it is read only then. A failed read fails the
-    // page by its barrier, never a module screen whose every step is closed and no control is left.
-    if (ou.entreeVue && ou.module && ou.seance) seance = await seanceLue(userId, ou.module);
+    pratique = pratiqueOuverte(faitsDepuisJournal(lu.journal).actes);
     // Every published module done, the waiting screen. His return is
     // due on the module to come (`retourAttendu`) and shown only when his sentence is stored ; the first card of the
     // module done is read for the way back to it (none served, no link).
@@ -160,16 +193,16 @@ export default async function FormationPage() {
       const etapes = etapesDuModule(sien, ou);
       const cartesOuvertes = etapes.some((e) => e.type === 'carte' && e.etat !== 'fermee');
       const aLOuverture = etapes[0]?.etat === 'ouverte';
-      const cartes = cartesOuvertes || aLOuverture ? await cartesDuModule(sien) : [];
+      // Product decision: his module waits for his return on his sentence ; it is read only then, with his cards. A
+      // failed read fails the page by its barrier, never a module screen whose every step is closed and no control is left.
+      const [cartes, lueSeance] = await Promise.all([
+        cartesOuvertes || aLOuverture ? cartesDuModule(sien) : [],
+        ou.seance ? seanceLue(userId, sien) : null,
+      ]);
+      seance = lueSeance;
       if (cartesOuvertes) {
         noms = cartes.map((c) => c.lecon.carte);
         if (noms.length > 0) ou = ouEnEst(lu, maintenant, { module: sien, noms });
-      }
-      if (aLOuverture) {
-        ouverture = await ouvertureLue(userId, sien, cartes);
-        // The note's link to the formation section of the privacy page only once the legal
-        // texts are open ; before (a tester), or on a failed read, the sentence stays without it, the page never fails.
-        lienTextes = await lienDesTextes();
       }
       // L4C-2 and L4C-4: the screens of steps 3 and 4 while each is open, read from the same served cards (the card
       // step is then done, so they were read above): the objectives they carry (D3), the block « après ».
@@ -178,17 +211,27 @@ export default async function FormationPage() {
       const lecons = cartes.map((c) => c.lecon);
       if (ouverteIci('auto-evaluation')) autoEvaluation = objectifsPortes(sien, lecons);
       if (ouverteIci('question-libre')) apres = questionDuMiroir(sien, lecons, 'apres');
-      // L4C-1: the gate of the video step while it is open, on the first principal video he has not validated.
-      if (etapes.some((e) => e.type === 'video' && e.etat === 'ouverte'))
-        porte = await porteDuModule(userId, sien, faitsDepuisJournal(lu.journal).sousUnites);
-      // Where he left each video of his module, one read for all of them ; none for a member not followed.
-      if (suivi) reprises = await reprisesLues(userId, sien);
+      objectifs = objectifsSansPanne(sien, lecons);
+      // The reads below depend on none of the others: they leave together, each one only in the state that asks it.
+      [ouverture, lienTextes, porte, reprises, duree] = await Promise.all([
+        aLOuverture ? ouvertureLue(userId, sien, cartes) : ouverture,
+        // The note's link to the formation section of the privacy page only once the legal
+        // texts are open ; before (a tester), or on a failed read, the sentence stays without it, the page never fails.
+        aLOuverture ? lienDesTextes() : lienTextes,
+        // L4C-1: the gate of the video step while it is open, on the first principal video he has not validated.
+        etapes.some((e) => e.type === 'video' && e.etat === 'ouverte')
+          ? porteDuModule(userId, sien, faitsDepuisJournal(lu.journal).sousUnites)
+          : porte,
+        // Where he left each video of his module, one read for all of them ; none for a member not followed.
+        suivi ? reprisesLues(userId, sien) : reprises,
+        // The estimated length under the module's promise ; a failed read shows no line.
+        dureeLue(sien, cartes),
+      ]);
       // The block « À revoir » under his module, never once he stopped them. The block computes
       // the reviews due and shows nothing when none is: ONE computation per load, never the page and then the block.
       // It takes his `userId` from here, the gate: it never reads his session nor the decision again.
       aRevoir = !choix.revisionsArretees;
-      // The estimated length under the module's promise ; a failed read shows no line.
-      duree = await dureeLue(sien, cartes);
+      revient = retourAllume() && estUnRetour(ou, faitsDepuisJournal(lu.journal));
     }
   } catch (err) {
     // 9c-G2b: Next prints an error it did not catch to its journal, which no filter of Sentry reads.
@@ -197,50 +240,68 @@ export default async function FormationPage() {
     rapporterErreur('formation.page', err);
     throw new Error('formation.page');
   }
-  const couvertures = await lireCouvertures(ou);
-  // The before-test while his video step is open ; its read never fails the page (no block).
-  const avantTest =
-    ou.entreeVue && ou.module ? await avantTestSansPanne(userId, ou.module, ou) : null;
-  // « Ton niveau » once the formation has begun, never before ; its read never fails the page.
-  const niveau = ou.entreeVue ? await niveauSansPanne(userId) : null;
+  const [avantTest, niveau, dueAuRetour, epreuve] = await Promise.all([
+    // The before-test while his video step is open ; its read never fails the page (no block).
+    ou.entreeVue && ou.module ? avantTestSansPanne(userId, ou.module, ou) : null,
+    // « Ton niveau » once the formation has begun, never before ; its read never fails the page.
+    ou.entreeVue ? niveauSansPanne(userId) : null,
+    revient && aRevoir ? revisionSansPanne(userId) : null,
+    // The exam that comes back the day after ; its read never fails the page.
+    ou.entreeVue ? epreuveSansPanne(userId) : null,
+  ]);
+  // « J'ai dit non »: one place, right under his module or, every module done, under the head of the screen.
+  const refus = ou.entreeVue ? await RefusAccueil({ userId }) : null;
   return (
     <main className="fx-page">
-      {!ou.entreeVue ? (
-        <Entree ou={ou} couvertures={couvertures} avant={suiviJamaisChoisi} />
-      ) : ou.module ? (
-        <ModuleEnCours
-          ou={ou}
-          moduleId={ou.module}
-          couvertures={couvertures}
-          noms={noms}
-          ouverture={ouverture}
-          lienTextes={lienTextes}
-          porte={porte}
-          autoEvaluation={autoEvaluation}
-          apres={apres}
-          seance={seance}
-          reprises={reprises}
-          suivi={suivi}
-          aRevoir={aRevoir}
-          duree={duree}
-          userId={userId}
-          choix={choix}
-          suiviJamaisChoisi={suiviJamaisChoisi}
-          niveau={niveau}
-          avantTest={avantTest}
-        />
-      ) : (
-        <Revoir
-          ou={ou}
-          couvertures={couvertures}
-          attente={attente}
-          attendu={ou.retourAttendu ?? null}
-          revoir={revoir}
-          choix={choix}
-          suiviJamaisChoisi={suiviJamaisChoisi}
-          niveau={niveau}
-        />
-      )}
+      {await ReponseEliottAccueil({ userId })}
+      <BrouillonsDuMembre nom={nomDesBrouillons(userId)}>
+        <PhraseEnAttente />
+        {!ou.entreeVue ? (
+          <Entree ou={ou} avant={suiviJamaisChoisi} />
+        ) : ou.module ? (
+          <ModuleEnCours
+            ou={ou}
+            moduleId={ou.module}
+            noms={noms}
+            objectifs={objectifs}
+            ouverture={ouverture}
+            lienTextes={lienTextes}
+            porte={porte}
+            autoEvaluation={autoEvaluation}
+            apres={apres}
+            seance={seance}
+            reprises={reprises}
+            suivi={suivi}
+            aRevoir={aRevoir}
+            duree={duree}
+            userId={userId}
+            choix={choix}
+            suiviJamaisChoisi={suiviJamaisChoisi}
+            niveau={niveau}
+            pratique={pratique}
+            avantTest={avantTest}
+            refus={refus}
+            revient={revient}
+            dueAuRetour={dueAuRetour}
+            epreuve={epreuve}
+          />
+        ) : (
+          <Revoir
+            ou={ou}
+            attente={attente}
+            attendu={ou.retourAttendu ?? null}
+            revoir={revoir}
+            choix={choix}
+            suiviJamaisChoisi={suiviJamaisChoisi}
+            niveau={niveau}
+            pratique={pratique}
+            refus={refus}
+            epreuve={epreuve}
+            aRevoir={!choix.revisionsArretees}
+            userId={userId}
+          />
+        )}
+      </BrouillonsDuMembre>
     </main>
   );
 }
@@ -255,9 +316,31 @@ async function niveauSansPanne(userId: string): Promise<VueNiveau | null> {
   }
 }
 
+/** The exam that waits for him ; a failed read shows no reminder, reported, and never fails the page. */
+async function epreuveSansPanne(userId: string): Promise<EpreuveQuiRevient | null> {
+  try {
+    return await epreuveQuiRevient(userId, [...PUBLICATION]);
+  } catch (err) {
+    rapporterErreur('formation.epreuve', err);
+    return null;
+  }
+}
+
+/** The question of his return ; a failed read shows none, reported, and never fails the page. */
+async function revisionSansPanne(userId: string): Promise<RevisionLue | null> {
+  try {
+    return await revisionDuRetour(userId, new Date());
+  } catch (err) {
+    rapporterErreur('formation.retour', err);
+    return null;
+  }
+}
+
 /** His return on his sentence: the sentence to read again, the statement and its fingerprint. */
 type Seance = {
   readonly phrase: string | null;
+  /** The crisis level of that sentence, shown again: the help comes with it. */
+  readonly niveau: NiveauAlerte | null;
   readonly enonce: string;
   readonly enonceVu: string;
   /** The token of its display (A6.1b): the question shows with this page. */
@@ -275,8 +358,10 @@ async function seanceLue(
 ): Promise<Seance> {
   const enonce = enonceStockable(COPY[cle]);
   if (!enonce) throw new Error('formation.seance');
+  const phrase = await phraseARelire(userId, module);
   return {
-    phrase: await phraseARelire(userId, module),
+    phrase,
+    niveau: phrase === null ? null : niveauAlerte(phrase),
     enonce,
     enonceVu: empreinteEnonce(enonce),
     affichage: jetonOuRien(userId, CIBLES.ecrit(cleSeance(module), MOMENT_SEANCE)),
@@ -331,6 +416,18 @@ async function ouvertureLue(
   } catch (err) {
     rapporterErreur('formation.page.ouverture', err);
     return OUVERTURE_VIDE;
+  }
+}
+
+/** What the module teaches ; cards that cannot be read as an opening show none, reported by the opening itself. */
+function objectifsSansPanne(
+  module: ModuleId,
+  lecons: readonly CarteServie['lecon'][],
+): readonly string[] {
+  try {
+    return ouvertureDuModule(module, lecons).objectifs;
+  } catch {
+    return [];
   }
 }
 
@@ -418,7 +515,7 @@ async function reprisesLues(
 function videosDuModule(
   module: ModuleId,
   reprises: ReadonlyMap<string, number>,
-  suivi: boolean,
+  suivi: Suivi,
 ): readonly VideoAffiche[] {
   // The key is the number carried by the video itself: never looked up again by its Vimeo id,
   // which a remade video may keep, and never a fallback number that the contract of the traces would refuse.
@@ -428,8 +525,8 @@ function videosDuModule(
   });
 }
 
-/** The opening of the module (L4C-3): what he will know how to do, his quoted sentence and its minute, the question « avant ». */
-function OuvertureVue({
+/** The question « avant » of the opening (L4C-3), and its own words: what he will know is in the sheet of the module. */
+function QuestionDeLOuverture({
   ouverture,
   cleQuestion,
   lienTextes,
@@ -441,10 +538,10 @@ function OuvertureVue({
   /** The token of the question « avant » (A6.1b), signed by the server with this page. */
   affichage?: string | undefined;
 }) {
-  const { objectifs, citation, avant } = ouverture;
+  const { avant } = ouverture;
   // The question sits in a boundary whose place never depends on it, so its outcome and its crisis
   // help stay mounted once his answer is stored and the revalidated page no longer poses it.
-  const question = (
+  return (
     <EcranRetenu>
       {avant ? (
         <QuestionAvant
@@ -458,109 +555,187 @@ function OuvertureVue({
       ) : null}
     </EcranRetenu>
   );
-  if (objectifs.length === 0 && !citation) return question;
+}
+
+/* ---- What every state shares ---- */
+
+/** The views opened by their address, whatever the state: the sheet of the style does it with no script. */
+const VUES = { 'ton-parcours': 'parcours' } as const;
+const F_METHODE = 'feuille-methode';
+const F_CHOIX = 'feuille-choix';
+const F_MODULE = 'feuille-module';
+
+function VersLeParcours() {
   return (
-    <div className="fx-module-ouverture">
-      {objectifs.length > 0 ? (
-        <section className="fx-ouverture-objectifs" aria-labelledby="ouverture-titre">
-          <h2 id="ouverture-titre" className="fx-h2">
-            {COPY['ouverture.objectifs']}
-          </h2>
-          <ul>
-            {objectifs.map((o) => (
-              <li key={o}>{o}</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {citation ? (
-        <figure className="fx-citation fx-ouverture-citation" data-source="video">
-          <blockquote>
-            <p className="fx-citation-texte">{citation.parole}</p>
-          </blockquote>
-          <figcaption className="fx-citation-source">
-            <span>{COPY['carte.citation.auteur']}</span>
-            <span className="fx-chiffre">
-              {COPY['ouverture.citation.temps'].replace('{temps}', () => citation.temps)}
-            </span>
-          </figcaption>
-        </figure>
-      ) : null}
-      {question}
+    <a href="#ton-parcours" className="fx-ligne-second">
+      {COPY['rail.titre']}
+    </a>
+  );
+}
+
+/** « Module 1 sur 7 », and the seven at a glance ; one touch opens the path. */
+function FilDuModule({ stations, numero }: { stations: readonly Station[]; numero: number }) {
+  const position = COPY['module.position']
+    .replace('{n}', () => String(numero))
+    .replace('{t}', () => String(stations.length));
+  return (
+    <div className="fx-ligne-fil" data-ligne-fil="">
+      <a
+        href="#ton-parcours"
+        className="fx-ligne-fil-lien"
+        aria-label={`${position}. ${COPY['rail.titre']}`}
+      >
+        {position}
+        <span className="fx-ligne-sept" aria-hidden="true">
+          {stations.map((s) => (
+            <span key={s.id} data-etat={s.etat} />
+          ))}
+        </span>
+      </a>
+      <OuvreFeuille id={F_CHOIX} className="fx-ligne-fil-lien">
+        {COPY['choix.titre']}
+      </OuvreFeuille>
     </div>
   );
 }
 
-/** The risk statement, the same in every state: a calm note. */
-function Risque() {
+/**
+ * « Ton parcours »: the same line, seen from far. The seven modules, one open at a time ; under them the order of the
+ * modules, the way back to where he is, and the method behind « Aller plus loin ».
+ */
+function VueDuParcours({
+  ou,
+  retour,
+  niveau,
+  geste,
+}: {
+  ou: OuEnEst;
+  /** The id of the title of the first view, and what the way back to it says. */
+  retour: { readonly vers: string; readonly mot: string };
+  /** His level, once the formation has begun ; null before, or when it could not be read. */
+  niveau: VueNiveau | null;
+  /** The one gesture of the view. */
+  geste: ReactNode;
+}) {
+  const ordre = ordreAVenir();
   return (
-    <section className="fx-risque" aria-labelledby="risque-titre">
-      <h2 id="risque-titre" className="fx-risque-titre">
-        {COPY['entree.risque.titre']}
-      </h2>
-      <div className="fx-risque-texte">
-        <p>{COPY['entree.risque.texte']}</p>
-        <p>{COPY['entree.risque.date']}</p>
+    <section
+      id="ton-parcours"
+      tabIndex={-1}
+      className="fx-ligne-vue fx-ligne-parcours"
+      data-ligne-vue="parcours"
+      aria-labelledby="parcours-titre"
+    >
+      <div className="fx-ligne-fil" data-ligne-fil="">
+        <RetourALaVue vers={retour.vers}>{retour.mot}</RetourALaVue>
+        {niveau ? (
+          <Link href="/formation/maitrises" className="fx-ligne-fil-lien">
+            {COPY['maitrises.entree.lien']}
+          </Link>
+        ) : null}
+      </div>
+      <ParcoursVue stations={stationsDuParcours(ou)} aVenir={videosAVenir()} />
+      <div className="fx-ligne-mots" data-ligne-mots="">
+        <h2 id="parcours-titre" className="fx-ligne-titre">
+          {COPY['rail.titre']}
+        </h2>
+        <div className="fx-ligne-corps">
+          <p className="fx-ligne-dit">{phraseDesModules()}</p>
+          {ordre ? <p className="fx-ligne-source">{ordre}</p> : null}
+          <div className="fx-ligne-gestes">
+            {geste}
+            <OuvreFeuille id={F_METHODE} className="fx-ligne-second">
+              {COPY['scene.loin']}
+            </OuvreFeuille>
+          </div>
+          <RisqueEnVue />
+        </div>
       </div>
     </section>
   );
 }
 
-/** The light of the entry, as the prototype he chose draws it (visuel/direction.html, the hero). */
-const LUMIERE_ENTREE = { horizon: 0.3, chute: 0.52, perle: 0.27 } as const;
-/** The smaller light of the card of the module in progress, under « Ton parcours » (the prototype's second drawing). */
-const LUMIERE_PARCOURS = { horizon: 0.34, chute: 0.46, perle: 0.2, lignes: 64, halo: 0.8 } as const;
+/** « Aller plus loin » of the path: the way every module goes, what he learns to do, where he stands. */
+function FeuilleDeLaMethode({ ou, niveau }: { ou: OuEnEst; niveau: VueNiveau | null }) {
+  const { ouverts, total, duree } = resumeParcours(ou);
+  return (
+    <Feuille id={F_METHODE} titre={COPY['methode.titre']}>
+      <MethodeVue methode={methodeDuParcours()} />
+      <p>{COPY['entree.texte']}</p>
+      <PromesseVue />
+      <p className="fx-ligne-source fx-chiffre">
+        {COPY[ouverts === 1 ? 'rail.resume.un' : 'rail.resume.plusieurs']
+          .replace('{ouverts}', () => String(ouverts))
+          .replace('{total}', () => String(total))
+          .replace('{duree}', () => duree)}
+      </p>
+      {niveau ? <NiveauEntree vue={niveau} /> : null}
+    </Feuille>
+  );
+}
+
+/** « Tes choix », who reads, and what the app keeps once the legal texts say it. */
+function FeuilleDesChoix({
+  choix,
+  suiviJamaisChoisi,
+  lienTextes = false,
+}: {
+  choix: Choix;
+  suiviJamaisChoisi: boolean;
+  lienTextes?: boolean;
+}) {
+  return (
+    <Feuille id={F_CHOIX} titre={COPY['choix.titre']}>
+      <TesChoix choix={choix} suiviJamaisChoisi={suiviJamaisChoisi} />
+      <p className="fx-ligne-source">{COPY['qui-lit.phrase']}</p>
+      {lienTextes ? (
+        <p className="fx-choix-garde">
+          <a href="/legal/privacy#formation">{COPY['ouverture.avant.garde-lien']}</a>
+        </p>
+      ) : null}
+    </Feuille>
+  );
+}
 
 /** The entry. `avant`: he has never chosen the tracking, so « Commencer » leads to « Avant de commencer » first. */
-function Entree({
-  ou,
-  couvertures,
-  avant,
-}: {
-  ou: OuEnEst;
-  couvertures: Couvertures;
-  avant: boolean;
-}) {
-  // The chip on the drawing says what the first open module is, read from the stations (the one reader of the
-  // publication, visuel p9 §4): « Module 1 · 19 min ».
-  const stations = stationsDuParcours(ou);
-  const devant = stations.find((s) => s.etat !== 'a-venir');
-  const puce = devant
-    ? [COPY['rail.module'].replace('{n}', () => String(devant.numero)), devant.meta].join(
-        COPY['meta.separateur'],
-      )
-    : undefined;
-  // Style A: the living light across the top replaces the pile of plates and the relief of the
-  // sessions. A decor: the chip is said again under « Ton parcours », so the whole scene is hidden from a reader. No
-  // plate leaves this screen any more: « Commencer » reaches the module by the default cross-fade of the page.
+function Entree({ ou, avant }: { ou: OuEnEst; avant: boolean }) {
   return (
     <>
-      <section className="fx-heros fx-entree" aria-labelledby="entree-titre">
-        <div className="fx-entree-scene" aria-hidden="true">
-          <LumiereVivante reglages={LUMIERE_ENTREE} className="fx-entree-dessin" />
-          {puce ? <span className="fx-entree-puce">{puce}</span> : null}
-        </div>
-        <div className="fx-heros-texte">
-          <p className="fx-surtitre">{COPY['entree.surtitre']}</p>
-          <h1 id="entree-titre" className="fx-titre">
-            {COPY['entree.titre']}
-          </h1>
-          <p className="fx-entree-promesse">
-            {COPY['entree.promesse']} {phraseDesModules()}
-          </p>
-          {avant ? <CommencerAvant /> : <EntreeCommencer cle={CLE_ENTREE} />}
-          <p className="fx-chapo">{COPY['entree.texte']}</p>
-        </div>
-      </section>
-      <PromesseVue />
-      <MethodeVue methode={methodeDuParcours()} />
-      <ParcoursVue
-        stations={stationsDuParcours(ou)}
-        resume={resumeParcours(ou)}
-        couvertures={couvertures.modules}
-        lumiere={LUMIERE_PARCOURS}
-      />
-      <Risque />
+      <LigneEnScene vue="entree" vues={VUES}>
+        <section className="fx-ligne-vue" data-ligne-vue="" aria-labelledby="entree-titre">
+          <div className="fx-ligne-fil" data-ligne-fil="" />
+          <div className="fx-ligne-mots" data-ligne-mots="">
+            <div className="fx-ligne-tete">
+              <p className="fx-ligne-sur">{COPY['entree.surtitre']}</p>
+              <h1 id="entree-titre" className="fx-ligne-titre" tabIndex={-1}>
+                {COPY['entree.titre']}
+              </h1>
+            </div>
+            <div className="fx-ligne-corps">
+              <p className="fx-ligne-dit">{COPY['entree.promesse']}</p>
+              <div className="fx-ligne-gestes">
+                {avant ? <CommencerAvant /> : <EntreeCommencer cle={CLE_ENTREE} />}
+                <VersLeParcours />
+              </div>
+              <RisqueEnVue />
+            </div>
+          </div>
+        </section>
+        <VueDuParcours
+          ou={ou}
+          retour={{ vers: 'entree-titre', mot: COPY['entree.surtitre'] }}
+          niveau={null}
+          geste={
+            avant ? (
+              <Link href="/formation/avant-de-commencer" className="fx-ligne-principal">
+                {COPY['entree.commencer']}
+              </Link>
+            ) : null
+          }
+        />
+      </LigneEnScene>
+      <FeuilleDeLaMethode ou={ou} niveau={null} />
+      <FeuilleDuRisque />
     </>
   );
 }
@@ -568,31 +743,55 @@ function Entree({
 /**
  * « Commencer » for a member who has never chosen the tracking (off until he accepts it): a
  * link to the screen « Avant de commencer », which asks it once and then does what « Commencer » does. A link, never a
- * form: it writes nothing, works with no script, and keeps the place and the dress of the button
- * (`.fx-entree .fx-action .fx-btn`).
+ * form: it writes nothing, works with no script, and keeps the place and the dress of the button.
  */
 function CommencerAvant() {
   return (
-    <div className="fx-action">
-      <Link href="/formation/avant-de-commencer" className="fx-btn">
-        {COPY['entree.commencer']}
-        <ArrowRight aria-hidden />
-      </Link>
-    </div>
+    <Link href="/formation/avant-de-commencer" className="fx-btn">
+      {COPY['entree.commencer']}
+    </Link>
   );
 }
 
 /**
  * The steps he passes without the drawing of the module: it is drawn from the module's objectives, so it could help him
- * while he judges himself.
+ * while he judges himself. The video step asks twice (its before-test, then its gate): the grid of module 1 wrote the
+ * answers of both on the same page.
  */
-const SANS_DESSIN: readonly TypeEtape[] = ['auto-evaluation', 'question-libre', 'test-de-notion'];
+const SANS_DESSIN: readonly TypeEtape[] = [
+  'video',
+  'auto-evaluation',
+  'question-libre',
+  'test-de-notion',
+];
+
+/** Where he is, in one line: the card he is on by its title, the length of the module before its video, his step else. */
+function OuIlEnEst({
+  ouverte,
+  carte,
+  duree,
+}: {
+  ouverte: EtapeVue | undefined;
+  carte: string | null;
+  duree: string | null;
+}) {
+  if (!ouverte || ouverte.type === 'video')
+    return duree ? <p className="fx-ligne-source">{duree}</p> : null;
+  // Its form is on this very screen and says its name.
+  if (ouverte.type === 'auto-evaluation' || ouverte.type === 'question-libre') return null;
+  const titre = ouverte.type === 'carte' && carte ? titreDeCarte(carte) : null;
+  return (
+    <p className="fx-ligne-la">
+      {[ouverte.libelle, titre].filter(Boolean).join(COPY['meta.separateur'])}
+    </p>
+  );
+}
 
 function ModuleEnCours({
   ou,
   moduleId,
-  couvertures,
   noms,
+  objectifs,
   ouverture,
   lienTextes,
   porte,
@@ -607,17 +806,32 @@ function ModuleEnCours({
   choix,
   suiviJamaisChoisi,
   niveau,
+  pratique,
   avantTest,
+  refus,
+  revient,
+  dueAuRetour,
+  epreuve,
 }: {
   ou: OuEnEst;
   moduleId: ModuleId;
+  /** « J'ai dit non » ; null: not for him. */
+  refus: ReactNode;
+  /** He comes back after an absence: his place is the title, and « Reprends ici » the gesture. */
+  revient: boolean;
+  /** The one review of his return, on the last card he finished ; null when none is due. */
+  dueAuRetour: RevisionLue | null;
+  /** The exam of a module before, not won, that waits for him ; null: no reminder. */
+  epreuve: EpreuveQuiRevient | null;
   /** The before-test still to ask before the video ; null: no block. */
   avantTest: AvantTestAPoser | null;
   /** His level for the block « Ton niveau » ; null when it could not be read. */
   niveau: VueNiveau | null;
+  /** Module 5 is done: the practice is open. */
+  pratique: boolean;
   /** Where he left each video, by its key ; and whether he is followed. */
   reprises: ReadonlyMap<string, number>;
-  suivi: boolean;
+  suivi: Suivi;
   /** A review is due: the block « À revoir » under the module. */
   aRevoir: boolean;
   /** « Environ {durée} en tout : la vidéo, la lecture et les questions. », or null. */
@@ -626,13 +840,14 @@ function ModuleEnCours({
   userId: string;
   choix: Choix;
   suiviJamaisChoisi: boolean;
-  couvertures: Couvertures;
   /** The legal texts are open: the note of the first free field carries its link (A9). */
   lienTextes: boolean;
   /** His return on his sentence is due: its screen comes first ; null otherwise. */
   seance: Seance | null;
   /** The served cards of this module, in their order (empty when not read). */
   noms: readonly string[];
+  /** What the module teaches, for its sheet (empty when not read). */
+  objectifs: readonly string[];
   ouverture: OuvertureModule;
   porte: Porte | null;
   /** Step 3 open: the objectives his cards carry (empty: no screen, no link). */
@@ -650,34 +865,31 @@ function ModuleEnCours({
   const affichageApres = apres
     ? jetonOuRien(userId, CIBLES.ecrit(apres.questionKey, 'apres'))
     : undefined;
-  // D26 (PORT-b): the poster is the module's cover at his step (its ground, then its layers 1 to k), the facade of the
-  // video laid on it at every step (« Regarder » before the video, « Revoir » after) ; the thumbnail of each video,
-  // small, in the line of its step. L4C-2 and L4C-4: an open step 3 or 4 whose screen is rendered leads to it.
-  // L4C-5: the open notion test leads to the end of the module (its own screen, which turns into the mirror after the
-  // attempt, D2): the link is there whatever its bank holds, the screen says `test.indisponible` when it is empty.
+  // L4C-2 and L4C-4: an open step 3 or 4 whose screen is rendered leads to it.
+  // L4C-5: the open notion test leads to the exam of the module, on its own screen ; a module without one is sent by that
+  // page to its end, which says `test.indisponible` when its bank is empty: the link is there whatever the course holds.
   const ecrans: Partial<Record<string, string>> = {
     ...(autoEvaluation.length > 0 ? { 'auto-evaluation': '#etape-auto-evaluation' } : {}),
     ...(apres ? { 'question-libre': '#etape-question-libre' } : {}),
-    'test-de-notion': adresseFin(moduleId),
+    'test-de-notion': adresseEpreuve(moduleId),
+    // The report of modules 4 and 5 lives on its own page.
+    'compte-rendu': adresseCompteRendu(moduleId),
   };
   const etapes = etapesDuModule(moduleId, ou, noms).map((e) => {
     const href = e.etat === 'ouverte' ? ecrans[e.type] : undefined;
     return href ? { ...e, href } : e;
   });
-  const suivantId = moduleSuivant(moduleId);
-  const suivant = suivantId ? stations.find((s) => s.id === suivantId) : undefined;
-  // The head names the screen first (its place, its name, its promise), then the
-  // poster and the steps under it, the column of the one call beside them on a wide screen ; under both,
-  // the drawing across the whole width (no void beside the steps any more), placed by its class
-  // (a module without a drawing never moves the column). Each datum said once: the length on the poster, the
-  // count at the head of the steps.
   // The video seen, an open step that lives on another page (the written course,
   // the test) is the screen's next gesture: a filled link « Continuer » to the address its line already gives.
   const ailleurs = etapes.find(
-    (e) => e.etat === 'ouverte' && (e.type === 'carte' || e.type === 'test-de-notion'),
+    (e) =>
+      e.etat === 'ouverte' &&
+      (e.type === 'carte' || e.type === 'test-de-notion' || e.type === 'compte-rendu'),
   );
   const videoVue = etapes.some((e) => e.type === 'video' && e.etat === 'faite');
-  const seJuge = etapes.some((e) => e.etat === 'ouverte' && SANS_DESSIN.includes(e.type));
+  // While his return on his sentence is due no step is open, and the before-test comes right after it.
+  const seJuge =
+    seance !== null || etapes.some((e) => e.etat === 'ouverte' && SANS_DESSIN.includes(e.type));
   // The open step's own gesture, in the panel or on another page ; nothing when its screen
   // is not served (no objective, no question, no card, the report), so `boutonPlein` names nothing for it.
   const geste: GesteDeLEtape | null =
@@ -688,123 +900,243 @@ function ModuleEnCours({
         : ailleurs?.href
           ? 'lien'
           : null;
+  const ouverte = etapes.find((e) => e.etat === 'ouverte');
+  // Coming back, « Reprends ici » leads to the open step: it takes the place of « Continuer », same address, and is then
+  // the one filled button, unless the question « avant » is posed ; a step done on this page keeps its own.
+  const retour = revient ? ouverte : undefined;
+  const reprend = retour !== undefined && geste === 'lien' && !ouverture.avant;
+  const arrets = arretsDuModule(moduleId, etapes, { cartes: noms, carte: ou.carte });
+  // The question of his return is on the last card he finished: that point lights again.
+  const surSaCarte = arrets.findIndex((a) => a.petit && a.etat === 'ici');
+  const rappel = seance ? null : <RappelDeLEpreuve attend={epreuve} />;
+  const nomDeLaFeuille = COPY[objectifs.length > 0 ? 'ouverture.objectifs' : 'formation.etapes'];
   return (
     <>
       <LecteurDuModule
         videos={videosDuModule(moduleId, reprises, suivi)}
         numero={ici.numero}
         apresQuestion={Boolean(ouverture.avant)}
+        avantTest={Boolean(avantTest && !seance)}
         seance={seance !== null}
         videoVue={videoVue}
-        etape={geste}
+        etape={reprend ? null : geste}
       >
-        {/* The desktop template follows the step open, written by
-            the server, so no gesture moves it ; a screen held that waits for its « Continuer » keeps the one it had. */}
+        {/* The template follows the step open, written by the server, so no gesture moves it ; a screen held that waits
+            for its « Continuer » keeps the one it had. */}
         <ModuleAuGabarit
           panneau={panneauDuModule(etapes, seance !== null)}
-          className="fx-module"
+          className="fx-ligne-module"
           titre="module-en-cours-titre"
         >
-          <div className="fx-module-tete">
-            <BandeDesSept stations={stations} />
-            <TitreQuiPrendLeFocus id="module-en-cours-titre" className="fx-titre">
-              {ici.nom}
-            </TitreQuiPrendLeFocus>
-            {ici.promesse ? <p className="fx-chapo fx-module-promesse">{ici.promesse}</p> : null}
-            {duree ? <p className="fx-module-duree">{duree}</p> : null}
-            {/* B9: right above the poster, in the head so the grid of the screen never moves. */}
-            <LigneAvantVideo />
-          </div>
-          {/* Style A (the cover drawn live): the poster draws the very light of the plate of
-              « Avant de commencer », its bead at the step he reached. */}
-          <PlaqueQuiVoyage>
-            <AfficheVideo couverture={<LumiereDePlaque perle={perleDesEtapes(ici.etapes)} />} />
-          </PlaqueQuiVoyage>
-          <div className="fx-module-cote">
-            <div className="fx-module-action">
-              {/* Product decision: before everything, his return ; kept mounted after its write until « Continuer ». */}
-              <RetourDeSeanceRetenu module={moduleId} seance={seance} />
-              <OuvertureVue
-                ouverture={ouverture}
-                cleQuestion={cleEtape(moduleId, 'question-libre')}
-                lienTextes={lienTextes}
-                affichage={affichageAvant}
-              />
-              {/* While his return is due, the video is not offered (the module opens after it). */}
-              {/* Before « Revoir la vidéo », which stays discreet ; its name says the step (WCAG 2.5.3). */}
-              {/* Rendered only while it is the one filled button (`boutonPlein`, rank (e)). */}
-              {ailleurs?.href ? (
-                <LienDeLEtape
-                  href={ailleurs.href}
-                  nom={COPY['etape.continuer-vers'].replace('{etape}', () => ailleurs.libelle)}
-                >
-                  {COPY['etape.continuer']}
-                </LienDeLEtape>
-              ) : null}
-              {/* The before-test comes before the video, never in its way: « Regarder » stays below. Held in its
-                  boundary like the screens below: after his last choice the revalidated page serves no before-test,
-                  and its closing sentence stays until he leaves the page. */}
-              <EcranRetenu>
-                {avantTest && !seance ? (
-                  <AvantTest module={moduleId} avantTest={avantTest} />
-                ) : null}
-              </EcranRetenu>
-              {seance ? null : <BoutonRegarder revoir={videoVue} />}
-              {/* Each screen in a boundary always rendered at its place, which
-                  keeps it mounted after its own write (the revalidated page no longer renders a done step) until
-                  « Continuer ». The gate has no `key`: one part of a two-video step validated, it keeps its message and
-                  takes the next video from these props at « Continuer ». */}
-              <EcranRetenu gabarit>
-                {porte ? (
-                  <PorteVideo
-                    cleVideo={porte.cleVideo}
-                    cleEtape={porte.cleEtape}
-                    questions={porte.questions}
-                    revisionsActives={aRevoir}
-                  />
-                ) : null}
-              </EcranRetenu>
-              <EcranRetenu gabarit>
-                {autoEvaluation.length > 0 ? (
-                  <AutoEvaluationEtape
-                    objectifs={autoEvaluation}
-                    cleEtape={cleEtape(moduleId, 'auto-evaluation')}
-                  />
-                ) : null}
-              </EcranRetenu>
-              <EcranRetenu gabarit>
-                {apres ? (
-                  <QuestionApres
-                    questionKey={apres.questionKey}
-                    enonce={apres.enonce}
-                    enonceVu={apres.enonceVu}
-                    cleEtape={cleEtape(moduleId, 'question-libre')}
-                    affichage={affichageApres}
-                  />
-                ) : null}
-              </EcranRetenu>
+          <LigneEnScene
+            vue="module"
+            vues={VUES}
+            arrets={arrets}
+            due={dueAuRetour && surSaCarte > 0 ? surSaCarte - 1 : null}
+            lent={retour !== undefined}
+          >
+            <div className="fx-ligne-vue" data-ligne-vue="" data-retour={retour ? '' : undefined}>
+              <FilDuModule stations={stations} numero={ici.numero} />
+              <DoigtSurLaLigne />
+              <div className="fx-ligne-mots" data-ligne-mots="">
+                <div className="fx-ligne-tete">
+                  {retour ? (
+                    <>
+                      <h1 id="module-en-cours-titre" className="fx-ligne-sur" tabIndex={-1}>
+                        {ici.nom}
+                      </h1>
+                      <TitreDuRetour carte={ou.carte} etape={retour.libelle} />
+                    </>
+                  ) : (
+                    <TitreQuiPrendLeFocus id="module-en-cours-titre" className="fx-ligne-titre">
+                      {ici.nom}
+                    </TitreQuiPrendLeFocus>
+                  )}
+                </div>
+                <div className="fx-ligne-corps">
+                  {seance ? null : (
+                    <MotsDuPoint>
+                      {retour ? null : (
+                        <>
+                          {ici.promesse ? <p className="fx-ligne-dit">{ici.promesse}</p> : null}
+                          <OuIlEnEst ouverte={ouverte} carte={ou.carte} duree={duree} />
+                          <MinuteGardee />
+                        </>
+                      )}
+                    </MotsDuPoint>
+                  )}
+                  {/* B9: right above the video, never far from what it speaks of. */}
+                  {seance ? null : <LigneAvantVideo />}
+                  <div className="fx-ligne-liens">
+                    <OuvreFeuille id={F_MODULE}>{nomDeLaFeuille}</OuvreFeuille>
+                    {/* Seen, the video stays one touch away, discreet: the open step has the one gesture. */}
+                    {seance || !videoVue ? null : <BoutonRegarder revoir />}
+                  </div>
+                  <RevisionDuRetour due={dueAuRetour} />
+                  {/* The question of his return is one of the two of the day: never offered twice on the screen. */}
+                  {/* One line at a time: his review of the day, else the exam that waits for him. */}
+                  {dueAuRetour ? null : aRevoir ? (
+                    <BlocARevoir userId={userId} sinon={rappel} />
+                  ) : (
+                    rappel
+                  )}
+                  <div className="fx-ligne-gestes fx-module-action">
+                    {/* Product decision: before everything, his return ; kept mounted after its write until « Continuer ». */}
+                    <RetourDeSeanceRetenu module={moduleId} seance={seance} />
+                    <QuestionDeLOuverture
+                      ouverture={ouverture}
+                      cleQuestion={cleEtape(moduleId, 'question-libre')}
+                      lienTextes={lienTextes}
+                      affichage={affichageAvant}
+                    />
+                    {retour?.href ? (
+                      <ReprendsIci
+                        carte={ou.carte}
+                        etape={retour.libelle}
+                        href={retour.href}
+                        plein={reprend}
+                      />
+                    ) : null}
+                    {/* Its name says the step (WCAG 2.5.3) ; rendered only while it is the one filled button (`boutonPlein`). */}
+                    {ailleurs?.href ? (
+                      <LienDeLEtape
+                        href={ailleurs.href}
+                        nom={COPY['etape.continuer-vers'].replace(
+                          '{etape}',
+                          () => ailleurs.libelle,
+                        )}
+                      >
+                        {COPY['etape.continuer']}
+                      </LienDeLEtape>
+                    ) : null}
+                    {/* The before-test comes before the video, never in its way: « Regarder » stays below. Held in its
+                        boundary like the screens below: after his last choice the revalidated page serves no before-test,
+                        and its closing sentence stays until he leaves the page. */}
+                    <EcranRetenu>
+                      {avantTest && !seance ? (
+                        <AvantTest module={moduleId} avantTest={avantTest} />
+                      ) : null}
+                    </EcranRetenu>
+                    {/* While his return is due, the video is not offered (the module opens after it). */}
+                    {seance || videoVue ? null : <BoutonRegarder />}
+                    {/* A form to answer takes the screen: the path stays behind the thread. */}
+                    {autoEvaluation.length > 0 || apres ? null : <VersLeParcours />}
+                    {/* Each screen in a boundary always rendered at its place, which
+                        keeps it mounted after its own write (the revalidated page no longer renders a done step) until
+                        « Continuer ». The gate has no `key`: one part of a two-video step validated, it keeps its message and
+                        takes the next video from these props at « Continuer ». */}
+                    <EcranRetenu gabarit>
+                      {porte ? (
+                        <PorteVideo
+                          cleVideo={porte.cleVideo}
+                          cleEtape={porte.cleEtape}
+                          questions={porte.questions}
+                          revisionsActives={aRevoir}
+                        />
+                      ) : null}
+                    </EcranRetenu>
+                    <EcranRetenu gabarit>
+                      {autoEvaluation.length > 0 ? (
+                        <AutoEvaluationEtape
+                          objectifs={autoEvaluation}
+                          cleEtape={cleEtape(moduleId, 'auto-evaluation')}
+                        />
+                      ) : null}
+                    </EcranRetenu>
+                    <EcranRetenu gabarit>
+                      {apres ? (
+                        <QuestionApres
+                          questionKey={apres.questionKey}
+                          enonce={apres.enonce}
+                          enonceVu={apres.enonceVu}
+                          cleEtape={cleEtape(moduleId, 'question-libre')}
+                          affichage={affichageApres}
+                        />
+                      ) : null}
+                    </EcranRetenu>
+                  </div>
+                  <RisqueEnVue />
+                </div>
+              </div>
             </div>
-            <section className="fx-bloc fx-module-etapes" aria-labelledby="etapes-titre">
+            <VueDuParcours
+              ou={ou}
+              retour={{ vers: 'module-en-cours-titre', mot: COPY['formation.retour-module'] }}
+              niveau={niveau}
+              geste={
+                <a href="#module-en-cours-titre" className="fx-ligne-principal">
+                  {COPY['formation.retour-module']}
+                </a>
+              }
+            />
+          </LigneEnScene>
+          <Feuille id={F_MODULE} titre={nomDeLaFeuille}>
+            {objectifs.length > 0 ? (
+              <section aria-labelledby="ouverture-titre">
+                <h2 id="ouverture-titre">{COPY['ouverture.objectifs']}</h2>
+                <ul className="fx-ligne-objectifs">
+                  {objectifs.map((o) => (
+                    <li key={o}>{o}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {ouverture.citation ? (
+              <figure className="fx-citation fx-ouverture-citation" data-source="video">
+                <blockquote>
+                  <p className="fx-citation-texte">{ouverture.citation.parole}</p>
+                </blockquote>
+                <figcaption className="fx-citation-source">
+                  <span>{COPY['carte.citation.auteur']}</span>
+                  <span className="fx-chiffre">
+                    {COPY['ouverture.citation.temps'].replace(
+                      '{temps}',
+                      () => ouverture.citation!.temps,
+                    )}
+                  </span>
+                </figcaption>
+              </figure>
+            ) : null}
+            <section aria-labelledby="etapes-titre">
               <div className="fx-etapes-tete">
-                <h2 id="etapes-titre" className="fx-h2">
-                  {COPY['formation.etapes']}
-                </h2>
+                <h2 id="etapes-titre">{COPY['formation.etapes']}</h2>
                 <ProgressionModule etapes={ici.etapes} />
               </div>
-              <EtapesDuModuleVue etapes={etapes} miniatures={miniaturesDu(couvertures, moduleId)} />
+              <EtapesDuModuleVue etapes={etapes} />
+              {duree ? <p className="fx-ligne-source">{duree}</p> : null}
+              {/* The video seen, the sentence on what Vimeo loads no longer stands beside « Revoir »: it is kept here. */}
+              {videoVue ? <p className="fx-ligne-source">{COPY['lecteur.tiers']}</p> : null}
             </section>
-          </div>
-          {seJuge ? null : <SchemaModule id={moduleId} taille="grand" />}
+            {seJuge ? null : <SchemaModule id={moduleId} taille="grand" />}
+          </Feuille>
         </ModuleAuGabarit>
       </LecteurDuModule>
-      {aRevoir ? <BlocARevoir userId={userId} /> : null}
-      {suivant ? (
-        <ModuleSuivantVue station={suivant} couverture={couvertures.modules[suivant.id]} />
-      ) : null}
-      {niveau ? <NiveauEntree vue={niveau} /> : null}
-      <TesChoix choix={choix} suiviJamaisChoisi={suiviJamaisChoisi} />
-      <Risque />
+      {refus}
+      {pratique ? <PorteDeLaPratique /> : null}
+      <FeuilleDeLaMethode ou={ou} niveau={niveau} />
+      <FeuilleDesChoix
+        choix={choix}
+        suiviJamaisChoisi={suiviJamaisChoisi}
+        lienTextes={lienTextes}
+      />
+      <FeuilleDuRisque />
     </>
+  );
+}
+
+/** The door of the practice on a real market, once module 5 is done: before that its page only says when it opens. */
+function PorteDeLaPratique() {
+  return (
+    <section className="fx-bloc fx-mt-entree" aria-labelledby="pratique-entree-titre">
+      <div className="fx-mt-entree-texte">
+        <h2 id="pratique-entree-titre" className="fx-mt-entree-titre">
+          <Link href="/formation/pratique" className="fx-mt-lien">
+            {COPY_PRATIQUE['pratique.liste.titre']}
+          </Link>
+        </h2>
+        <p className="fx-mt-entree-prochaine">{COPY_PRATIQUE['pratique.liste.intro']}</p>
+      </div>
+    </section>
   );
 }
 
@@ -814,77 +1146,115 @@ function ModuleEnCours({
  * gesture, his line ; then the next one comes (no promise to tell him: nothing writes to a member when a module is
  * published) and the way back to the module done. Its numbers come from the data. One filled control at most, his
  * line's: the way back is always calm and after it, acting on his sentence comes before reading again. The order is
- * the same with or without his return, so nothing moves while its boundary holds it. His first cover, and his path.
+ * the same with or without his return, so nothing moves while its boundary holds it. On the line every step of his module
+ * is lit, and the next one stands ahead, open.
  */
 function Revoir({
   ou,
-  couvertures,
   attente,
   attendu,
   revoir,
   choix,
   suiviJamaisChoisi,
   niveau,
+  pratique,
+  refus,
+  epreuve,
+  aRevoir,
+  userId,
 }: {
   ou: OuEnEst;
-  couvertures: Couvertures;
+  /** « J'ai dit non » ; null: not for him. */
+  refus: ReactNode;
   attente: Seance | null;
   niveau: VueNiveau | null;
+  /** Module 5 is done: the practice is open. */
+  pratique: boolean;
   attendu: ModuleId | null;
   revoir: string | null;
   choix: Choix;
   suiviJamaisChoisi: boolean;
+  /** The exam not won that waits for him: what he can do today, said before what is to come ; null: no reminder. */
+  epreuve: EpreuveQuiRevient | null;
+  /** He has not stopped his reviews: they go on between two modules, where nothing else is left to do. */
+  aRevoir: boolean;
+  userId: string;
 }) {
   const fait = dernierPublie();
   const n = String(numeroAffiche(fait));
   const prochain = moduleSuivant(fait);
   const retour = attendu !== null && attente !== null;
-  const etapes = moduleParcours(fait).etapes.length;
   return (
     <>
-      <section className="fx-heros" aria-labelledby="module-en-cours-titre">
-        <PlaqueQuiVoyage>
-          {/* Style A: the very light of the module's poster, its bead at the end of the line (the module is done). */}
-          <PlaqueVivante perle={perleDesEtapes({ faites: etapes, total: etapes })} />
-        </PlaqueQuiVoyage>
-        <div className="fx-heros-texte">
-          <TitreQuiPrendLeFocus id="module-en-cours-titre" className="fx-titre">
-            {COPY['attente.titre'].replace('{n}', () => n)}
-          </TitreQuiPrendLeFocus>
-          {/* Always rendered at its place, like the module's: his line stored, the
-              revalidated page no longer serves his return, and the boundary keeps « C'est noté. », its focus and its
-              crisis help until « Continuer ». */}
-          <RetourDeSeanceRetenu
-            module={attendu ?? fait}
-            seance={retour ? attente : null}
-            sansModule={{ fait: numeroAffiche(fait) }}
-          />
-          {prochain || revoir ? (
-            <div>
-              {prochain ? (
-                <p className="fx-attente-ligne">
-                  {COPY['attente.ligne']
-                    .replace('{m}', () => String(numeroAffiche(prochain)))
-                    .replace('{n}', () => n)}
-                </p>
-              ) : null}
-              {revoir ? (
-                <Link href={revoir} className="fx-btn fx-btn-calme">
-                  {COPY['nav.formation.revoir.un'].replace('{n}', () => n)}
-                </Link>
-              ) : null}
+      <LigneEnScene
+        vue="fini"
+        vues={VUES}
+        arrets={arretsDuModuleFait(
+          etapesDuModule(fait, ou),
+          prochain ? numeroAffiche(prochain) : null,
+          // While it waits for him, the reminder leads to it: his answers corrected are not its first page then.
+          epreuve ? null : fait,
+        )}
+      >
+        <section className="fx-ligne-vue" data-ligne-vue="" aria-labelledby="module-en-cours-titre">
+          <FilDuModule stations={stationsDuParcours(ou)} numero={numeroAffiche(fait)} />
+          <DoigtSurLaLigne />
+          <div className="fx-ligne-mots" data-ligne-mots="">
+            <div className="fx-ligne-tete">
+              <TitreQuiPrendLeFocus id="module-en-cours-titre" className="fx-ligne-titre">
+                {COPY['attente.titre'].replace('{n}', () => n)}
+              </TitreQuiPrendLeFocus>
             </div>
-          ) : null}
-        </div>
-      </section>
-      <ParcoursVue
-        stations={stationsDuParcours(ou)}
-        resume={resumeParcours(ou)}
-        couvertures={couvertures.modules}
-      />
-      {niveau ? <NiveauEntree vue={niveau} /> : null}
-      <TesChoix choix={choix} suiviJamaisChoisi={suiviJamaisChoisi} />
-      <Risque />
+            <div className="fx-ligne-corps">
+              {/* Always rendered at its place, like the module's: his line stored, the
+                  revalidated page no longer serves his return, and the boundary keeps « C'est noté. », its focus and its
+                  crisis help until « Continuer ». */}
+              <RetourDeSeanceRetenu
+                module={attendu ?? fait}
+                seance={retour ? attente : null}
+                sansModule={{ fait: numeroAffiche(fait) }}
+              />
+              {/* What he can do today comes before what is to come ; his line, while it is due, stands alone. */}
+              {retour ? null : (
+                <>
+                  <RappelDeLEpreuve attend={epreuve} />
+                  {aRevoir ? <BlocARevoir userId={userId} /> : null}
+                </>
+              )}
+              {/* The point he touches says itself here ; the exam, the way back to his answers. */}
+              <MotsDuPoint>
+                {prochain ? (
+                  <p className="fx-ligne-dit fx-attente-ligne">
+                    {COPY['attente.ligne']
+                      .replace('{m}', () => String(numeroAffiche(prochain)))
+                      .replace('{n}', () => n)}
+                  </p>
+                ) : null}
+              </MotsDuPoint>
+              <div className="fx-ligne-gestes">
+                {revoir ? (
+                  <Link href={revoir} className="fx-btn fx-btn-calme">
+                    {COPY['nav.formation.revoir.un'].replace('{n}', () => n)}
+                  </Link>
+                ) : null}
+                <VersLeParcours />
+              </div>
+              <RisqueEnVue />
+            </div>
+          </div>
+        </section>
+        <VueDuParcours
+          ou={ou}
+          retour={{ vers: 'module-en-cours-titre', mot: COPY['entree.surtitre'] }}
+          niveau={niveau}
+          geste={null}
+        />
+      </LigneEnScene>
+      {refus}
+      {pratique ? <PorteDeLaPratique /> : null}
+      <FeuilleDeLaMethode ou={ou} niveau={niveau} />
+      <FeuilleDesChoix choix={choix} suiviJamaisChoisi={suiviJamaisChoisi} />
+      <FeuilleDuRisque />
     </>
   );
 }

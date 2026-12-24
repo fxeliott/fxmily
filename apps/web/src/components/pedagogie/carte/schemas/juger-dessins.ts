@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { lireCarte, type Noeud } from '@/lib/pedagogie/lecon/schema';
 
+import { BlocGraphique } from '../bloc-graphique';
+
 import { lignesDuBloc, type SchemaProps } from './commun';
 import { REGISTRE, idDuDessin, type RegistreSchemas } from './index';
 
@@ -33,7 +35,7 @@ import { REGISTRE, idDuDessin, type RegistreSchemas } from './index';
  * a colour), and what a gesture reveals, are judged by no control: each drawing's own tests, and the eyes on the
  * captures of every change that touches a drawing or the stylesheet.
  */
-const DESSINES = new Set(['schema', 'simulateur', 'analogie']);
+const DESSINES = new Set(['schema', 'simulateur', 'analogie', 'graphique']);
 
 export type RaisonRefus = 'id-absent' | 'remplacement' | 'rien';
 
@@ -92,15 +94,17 @@ export function jugerNoeuds(
     }
     // An own key only: `constructor` or `toString` are no drawings (the screen asks the same question).
     const Dessin = Object.hasOwn(registre, id) ? registre[id] : undefined;
+    // A chart has one component and no place in the registry: its candles are its own.
+    const Rendu = type === 'graphique' ? BlocGraphique : Dessin;
     // The props are those the SCREEN gives a drawing, and the screen is carte-ecran.tsx, the one caller of the card: it
     // hands no `onRevoir` today (no reader opens the video at an instant), so none is handed here unless the caller of
     // this guard says so. Handed here, this guard would draw « watch again » minutes no
     // member sees, and the list of the course would be rewritten on them. The
     // day carte-ecran.tsx hands `onRevoir`, the test of the real course hands it too, in the same commit. `carte`
     // names a key of the tab (quatre-cases), never a text.
-    const html = Dessin
+    const html = Rendu
       ? renderToStaticMarkup(
-          createElement(Dessin, {
+          createElement(Rendu, {
             id,
             lignes,
             texte: corps,
@@ -112,7 +116,7 @@ export function jugerNoeuds(
         )
       : '';
     dessins.push({ type, attributs, lignes, rendu: texteVisible(html) });
-    if (!Dessin) refus.push({ id, raison: 'id-absent' });
+    if (!Rendu) refus.push({ id, raison: 'id-absent' });
     else if (html.includes('data-stub')) refus.push({ id, raison: 'remplacement' });
     else if (!html.includes(`data-schema="${id}"`)) refus.push({ id, raison: 'rien' });
   }

@@ -1,0 +1,128 @@
+/* The owner's answers (components/pedagogie/reponse-eliott.tsx): under the member's own at the end of a card, and the
+   line of the home. Calm: the one filled control of each screen stays its own. */
+[data-formation] .fx-eliott {
+  box-sizing: border-box;
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  max-width: var(--fx-carte-colonne, var(--fx-lecture));
+  margin: 40px auto 0;
+  scroll-margin-top: 24px;
+}
+[data-formation] .fx-eliott-accueil {
+  gap: 12px;
+  margin: 0;
+}
+/* The help of this page state is already on the screen, above: said once. */
+[data-formation] .fx-carte:has(.fx-aide:not([data-rangee])) .fx-eliott .fx-aide {
+  display: none;
+}
+[data-formation] .fx-eliott-demande {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+[data-formation]
+  .fx-eliott
+  :is(.fx-eliott-etat, .fx-eliott-libelle, .fx-eliott-date, .fx-eliott-question) {
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: 15px;
+  line-height: 21px;
+}
+[data-formation] .fx-eliott-etat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+[data-formation] .fx-eliott-etat:focus:not(:focus-visible) {
+  outline: none;
+}
+[data-formation] .fx-eliott-etat svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--fx-bleu);
+}
+[data-formation] .fx-eliott-sienne {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+[data-formation] .fx-eliott-mot {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--fx-carte-bord);
+  border-radius: var(--fx-r-carte);
+  background: var(--fx-carte-fond);
+  box-shadow: var(--fx-carte-ombre);
+}
+[data-formation] .fx-eliott-titre {
+  margin: 0;
+  color: var(--fx-t1);
+  font: 600 17px/22px var(--fx-police);
+}
+[data-formation] .fx-eliott-texte {
+  margin: 0;
+  color: var(--fx-t1);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+[data-formation] .fx-eliott-sienne .fx-eliott-texte {
+  color: var(--fx-t2);
+}
+[data-formation] .fx-eliott-repere {
+  display: block;
+  height: 1px;
+  margin-top: -9px;
+}
+[data-formation] .fx-eliott-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 12px 20px;
+  border: 1px solid var(--fx-carte-bord);
+  border-radius: var(--fx-r-carte);
+  background: var(--fx-carte-fond);
+  box-shadow: var(--fx-carte-ombre);
+  color: var(--fx-t1);
+  text-decoration: none;
+  cursor: pointer;
+}
+[data-formation] .fx-eliott-ligne strong {
+  display: block;
+  font-weight: 600;
+}
+[data-formation] .fx-eliott-ligne svg {
+  flex: none;
+  color: var(--fx-bleu);
+}
+[data-formation] .fx-eliott-ou {
+  color: var(--fx-t2);
+  font-size: 15px;
+}
+[data-formation] .fx-eliott-relire {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--fx-t2);
+  font-size: 15px;
+  cursor: pointer;
+}
+[data-formation] .fx-eliott-pli[open] {
+  display: grid;
+  gap: 16px;
+}
+[data-formation] :is(.fx-eliott-ligne, .fx-eliott-relire):focus-visible {
+  outline: 2px solid var(--fx-anneau);
+  outline-offset: 2px;
+}

@@ -2,12 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
-import {
-  declarerVisionnageAction,
-  type ResultatFormation,
-} from '@/app/(pedagogie)/formation/actions';
+import { declarerVisionnageAction } from '@/app/(pedagogie)/formation/actions';
 import { jetonDeQuestionAction } from '@/app/(pedagogie)/formation/jeton-question';
 import { useEstPlein, useSignalerPorte } from '@/components/pedagogie/affiche-video';
 import {
@@ -18,12 +16,23 @@ import {
 } from '@/components/pedagogie/certitude';
 import { ecrireRetenu, useRetenue } from '@/components/pedagogie/ecran-retenu';
 import { useFiletDuContinuer } from '@/components/pedagogie/filet-ecran';
-import { ImageDeLaQuestion, imageManque } from '@/components/pedagogie/image-question';
-import { COPY, type CleCopy } from '@/lib/pedagogie/copy';
+import {
+  GraphiqueDeLaQuestion,
+  ImageDeLaQuestion,
+  imageManque,
+} from '@/components/pedagogie/image-question';
+import { erreurDe, pagePerimee, RechargerLaPage } from '@/components/pedagogie/page-perimee';
+import { Demande, Mots, useLumiere, useMoment, useSalle } from '@/components/pedagogie/salle-avant';
+import { COPY, typographier, type CleCopy } from '@/lib/pedagogie/copy';
 import { mesurerChoix, type MesureChoix } from '@/lib/pedagogie/deroule-mesure';
+import { recitEtDemande, titreEtReste } from '@/lib/pedagogie/enonce-en-salle';
 import type { Certitude } from '@/lib/pedagogie/etats';
+import type { GraphiqueServi } from '@/lib/pedagogie/graphique';
 import type { ImageServie } from '@/lib/pedagogie/images-questions';
 import { ordreMontre, type Melange } from '@/lib/pedagogie/melange-options';
+import { minutage } from '@/lib/pedagogie/minutage';
+
+export { minutage };
 
 /** One served question, the fields of the projection (`questionsDeVisionnage`): never an answer, never an explanation. */
 export type QuestionDeLaPorte = {
@@ -42,6 +51,8 @@ export type QuestionDeLaPorte = {
   readonly image?: ImageServie | undefined;
   /** With its image only: the statement stands without it, its answer never waits for it. */
   readonly imageFacultative?: boolean | undefined;
+  /** The chart drawn above the statement ; none, no chart. */
+  readonly graphique?: GraphiqueServi | undefined;
 };
 
 type Envoi = {
@@ -71,7 +82,13 @@ type Envoi = {
 type Issue =
   | { readonly type: 'aucune' }
   | { readonly type: 'choix-vide' }
-  | { readonly type: 'erreur'; readonly cle: CleCopy }
+  | {
+      readonly type: 'erreur';
+      readonly cle: CleCopy;
+      readonly perime?: boolean;
+      /** The answer that was sent and lost ; none, nothing had left (its image missing). */
+      readonly envoi?: Envoi['question'];
+    }
   | {
       readonly type: 'a-revoir';
       readonly debutMs: number | null;
@@ -83,15 +100,6 @@ type Issue =
       readonly certitude: Certitude | undefined;
       readonly compte: boolean;
     };
-
-/** The minute of an anchor, `m:ss` (or `h:mm:ss`), as the cards write theirs. */
-export function minutage(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
-}
 
 /**
  * « À revoir dans la vidéo, à 12:38. », the minute of an anchor. With the address of its video page (the
@@ -116,13 +124,6 @@ export function MinuteARevoir({
   );
 }
 
-/** What a refused send says, by the error the server named ; null when the call itself failed. */
-export function erreurDe(r: ResultatFormation | null): CleCopy {
-  if (r && !r.ok && r.error === 'unknown_item') return 'carte.erreur.item-inconnu';
-  if (r && !r.ok && r.error !== 'unknown') return 'carte.erreur.invalide';
-  return 'carte.erreur.inconnue';
-}
-
 /**
  * The gate of the video step (the declared viewing validated by a notion question answered right):
  * « J'ai déjà vu cette vidéo » shows ONE question of the bank anchored in this video, its options as radio choices,
@@ -135,6 +136,9 @@ export function erreurDe(r: ResultatFormation | null): CleCopy {
  * revalidated page no longer serves it (the step done): its message takes the focus, and « Continuer » releases it and
  * refreshes, the screen never moves by itself. One part of a two-video step validated (module 5), the page serves the
  * gate of the next video in these same props: « Continuer » brings back the declaration, for that video.
+ * In the module's page the declaration opens the room (salle-avant.tsx), where the same form shows one thing at a time: the
+ * question, then how sure he is, under his hand ; missed, the minute first, then the next question when he asks for it.
+ * Its state, its keys and its writes stay here, whatever the room shows. Alone, the whole form stands in its page.
  */
 export function PorteVideo({
   cleVideo,
@@ -152,7 +156,13 @@ export function PorteVideo({
   const retenue = useRetenue();
   const filet = useFiletDuContinuer();
   const base = useId();
-  const [ouverte, setOuverte] = useState(false);
+  const salle = useSalle();
+  const [ouverteIci, setOuverteIci] = useState(false);
+  const ouverte = salle ? salle.vue === 'porte' : ouverteIci;
+  /** What the room shows of the form. In its page the form shows whole, and this stays « question ». */
+  const [temps, setTemps] = useState<Temps>('question');
+  /** His choice did not come from his hand (the keyboard walks over the answers, a screen reader ticks one): « Continuer » waits. */
+  const [auClavier, setAuClavier] = useState(false);
   const [rang, setRang] = useState(0);
   // The answers kept for each question, as served when the gate opened, then counted here: a page read again (each action
   // does it) never moves the options on screen, and a question missed then asked again is drawn anew.
@@ -162,6 +172,20 @@ export function PorteVideo({
     null,
   );
   const [issue, setIssue] = useState<Issue>({ type: 'aucune' });
+  // The gate opens, by any road (its button, the room, the end of the video): the counts of the answers as served now.
+  const [etaitOuverte, setEtaitOuverte] = useState(false);
+  if (ouverte !== etaitOuverte) {
+    setEtaitOuverte(ouverte);
+    if (ouverte) {
+      setEssais((x) =>
+        Object.fromEntries(
+          questions.map((q) => [q.id, Math.max(q.melange?.essai ?? 0, x[q.id] ?? 0)]),
+        ),
+      );
+      // Missed while the room was closed (the cross during the send), or closed on it: its minute is still the first thing said.
+      setTemps(salle && issue.type === 'a-revoir' ? 'faux' : 'question');
+    }
+  }
   const [envoi, setEnvoi] = useState(false);
   const enCours = useRef<Envoi | null>(null);
   const occupe = useRef(false);
@@ -170,6 +194,8 @@ export function PorteVideo({
   const declarer = useRef<HTMLButtonElement>(null);
   const indisponible = useRef<HTMLParagraphElement>(null);
   const partieSuivante = useRef(false);
+  const formulaire = useRef<HTMLFormElement>(null);
+  const parLaMain = useRef(false);
   // The touched control is gone (the declaration, then the form once validated): the focus goes to what replaced it,
   // never to the body (WCAG 2.4.3).
   const validee = issue.type === 'validee';
@@ -187,6 +213,7 @@ export function PorteVideo({
         : ouverte
           ? 'ouverte'
           : 'declaration',
+    cleVideo,
   );
   const continuerPlein = useEstPlein('continuer:porte', true);
   const validerPlein = useEstPlein('valider', true);
@@ -201,7 +228,7 @@ export function PorteVideo({
   // The déroulé of the question on screen (deroule-mesure.ts): a new one for each question shown, from its display ;
   // a resend of the same question keeps it, its tries counted.
   const questionVue =
-    ouverte && !validee && questions.length > 0
+    ouverte && !validee && temps !== 'faux' && questions.length > 0
       ? `${rang}:${questions[rang % questions.length]!.id}`
       : null;
   const mesure = useRef<MesureChoix | null>(null);
@@ -238,6 +265,34 @@ export function PorteVideo({
     };
   }, [questionVue, itemVu]);
 
+  // The page stops serving the gate (its step done, « Continuer » pressed): the room gives the page back.
+  const rendreLaPage = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    rendreLaPage.current = () => salle?.aller(null, { depuis: 'porte' });
+  });
+  useEffect(() => () => rendreLaPage.current(), []);
+  const ratee = issue.type === 'a-revoir' ? issue.debutMs : null;
+  useMoment(
+    !ouverte || questions.length === 0
+      ? null
+      : issue.type === 'validee'
+        ? issue.etapeFaite
+          ? 'juste'
+          : 'partie'
+        : temps,
+    temps === 'faux' && ratee !== null && salle
+      ? { part: salle.partDe(cleVideo, ratee / 1000), minute: minutage(ratee) }
+      : {},
+  );
+  useLumiere(ouverte && temps === 'sure' && !validee, formulaire);
+  /** The screen of the moment: in the room while it shows the gate, in its page otherwise. */
+  const presenter = (cle: string, ecran: ReactNode, page: ReactNode = ecran) =>
+    salle?.vue !== 'porte'
+      ? page
+      : salle.corps
+        ? createPortal(<Mots cle={cle}>{ecran}</Mots>, salle.corps)
+        : null;
+
   if (issue.type === 'validee') {
     const etapeFaite = issue.etapeFaite;
     const continuer = (bouton: HTMLButtonElement) => {
@@ -252,19 +307,44 @@ export function PorteVideo({
       setIssue({ type: 'aucune' });
       setRang(0);
       setCoche(null);
-      setOuverte(false);
+      setOuverteIci(false);
+      salle?.aller('video', { depuis: 'porte' });
     };
-    return (
+    const message = COPY[etapeFaite ? 'visionnage.reussie' : 'visionnage.partie-validee'];
+    const suite = (
+      <LigneApresCorrection
+        reussie
+        certitude={issue.certitude}
+        compte={issue.compte}
+        revisionsActives={revisionsActives}
+      />
+    );
+    return presenter(
+      'validee',
+      <div className="fx-scene-dits">
+        <div className="fx-scene-tete">
+          <h2 className="fx-scene-titre" data-titre="" role="status">
+            {message}
+          </h2>
+        </div>
+        <div className="fx-scene-suite">
+          {suite}
+          <div className="fx-scene-actions">
+            <button
+              type="button"
+              className="fx-scene-principal"
+              onClick={(e) => continuer(e.currentTarget)}
+            >
+              {COPY['etape.continuer']}
+            </button>
+          </div>
+        </div>
+      </div>,
       <div className="fx-porte">
         <p ref={cible} tabIndex={-1} role="status" className="fx-porte-validee">
-          {COPY[etapeFaite ? 'visionnage.reussie' : 'visionnage.partie-validee']}
+          {message}
         </p>
-        <LigneApresCorrection
-          reussie
-          certitude={issue.certitude}
-          compte={issue.compte}
-          revisionsActives={revisionsActives}
-        />
+        {suite}
         <button
           type="button"
           className={continuerPlein ? 'fx-btn' : 'fx-btn fx-btn-calme'}
@@ -272,7 +352,7 @@ export function PorteVideo({
         >
           {COPY['etape.continuer']}
         </button>
-      </div>
+      </div>,
     );
   }
   if (questions.length === 0)
@@ -288,8 +368,8 @@ export function PorteVideo({
         type="button"
         className={declarationPleine ? 'fx-btn' : 'fx-btn fx-btn-calme'}
         onClick={() => {
-          setEssais(Object.fromEntries(questions.map((q) => [q.id, q.melange?.essai ?? 0])));
-          setOuverte(true);
+          if (salle) salle.aller('porte');
+          else setOuverteIci(true);
         }}
       >
         {COPY['visionnage.declarer']}
@@ -316,6 +396,8 @@ export function PorteVideo({
       return;
     }
     if (imageManque(e.currentTarget)) {
+      // In the room, back under his eyes with the button that asks for it again: hidden, nothing says what is missing.
+      setTemps('question');
       setIssue({ type: 'erreur', cle: 'seance.erreur' });
       return;
     }
@@ -335,6 +417,7 @@ export function PorteVideo({
     const deroule = mesure.current?.figer();
     // The token of the question on screen only: none back yet, or failed, the answer goes without it.
     const affichage = jeton.current ?? undefined;
+    let perte: unknown;
     const r = await ecrireRetenu(retenue, () =>
       declarerVisionnageAction({
         ...envoye,
@@ -344,13 +427,21 @@ export function PorteVideo({
           ...(affichage ? { affichage } : {}),
         },
       }),
-    ).catch(() => null);
+    ).catch((err: unknown) => {
+      perte = err;
+      return null;
+    });
     occupe.current = false;
     setEnvoi(false);
     if (!r?.ok || !r.porte) {
       // Refused or lost, nothing is held ; the boundary shows what the server sends.
       retenue?.relacher();
-      setIssue({ type: 'erreur', cle: erreurDe(r) });
+      setIssue({
+        type: 'erreur',
+        cle: erreurDe(r, perte),
+        perime: pagePerimee(perte),
+        envoi: envoye.question,
+      });
       return;
     }
     enCours.current = null;
@@ -372,12 +463,73 @@ export function PorteVideo({
       certitude: envoye.question.certitude,
     });
     setCoche(null);
+    if (salle) setTemps('faux');
     setEssais((x) => ({
       ...x,
       [question.id]: (x[question.id] ?? question.melange?.essai ?? 0) + 1,
     }));
     setRang((x) => x + 1);
   };
+
+  if (salle && temps === 'faux' && issue.type === 'a-revoir') {
+    const { debutMs, certitude } = issue;
+    const { titre, reste } = titreEtReste(COPY['visionnage.a-revoir']);
+    const apres = texteApresCorrection(false, certitude, revisionsActives, false);
+    const reprendre = () => {
+      setTemps('question');
+      setIssue({ type: 'aucune' });
+    };
+    return presenter(
+      `faux-${rang}`,
+      <div className="fx-scene-dits">
+        <div className="fx-scene-tete">
+          <h2 className="fx-scene-titre" data-titre="">
+            {titre}
+          </h2>
+          <p className="fx-scene-dit">{reste}</p>
+          {apres ? <p className="fx-scene-dit">{apres}</p> : null}
+        </div>
+        <div className="fx-scene-suite">
+          <div className="fx-scene-actions fx-av-pile">
+            {debutMs === null ? null : (
+              <button
+                type="button"
+                className="fx-scene-principal"
+                onClick={() => {
+                  reprendre();
+                  salle.revoir(cleVideo, Math.floor(debutMs / 1000));
+                }}
+              >
+                {/* A button, no more a sentence: its words, without their full stop. */}
+                {COPY['carte.test.revoir-a']
+                  .replace('{temps}', () => minutage(debutMs))
+                  .replace(/\.$/, '')}
+              </button>
+            )}
+            <button
+              type="button"
+              className={debutMs === null ? 'fx-scene-principal' : 'fx-av-second'}
+              onClick={reprendre}
+            >
+              {COPY['carte.question.reessayer']}
+            </button>
+          </div>
+        </div>
+      </div>,
+    );
+  }
+  const enSalle = salle !== null;
+  const sure = enSalle && temps === 'sure';
+  const { recit, demande } = recitEtDemande(question.enonce);
+  const avancer = () => {
+    if (choix !== null) setTemps('sure');
+  };
+  /** What was lost is the answer on screen: only then does « Réessayer » send, for it says nothing of how sure he is. */
+  const perdu =
+    issue.type === 'erreur' &&
+    !issue.perime &&
+    issue.envoi?.itemId === question.id &&
+    issue.envoi.choix === choix;
 
   const message =
     issue.type === 'choix-vide'
@@ -399,51 +551,143 @@ export function PorteVideo({
             ? COPY['carte.question.envoi']
             : '';
 
-  return (
-    <form className="fx-porte" onSubmit={valider} noValidate>
-      <fieldset className="fx-porte-question">
+  return presenter(
+    `${temps}-${rang}`,
+    <form ref={formulaire} className="fx-porte" onSubmit={valider} noValidate data-temps={temps}>
+      {/* Hidden while he says how sure he is, never taken away: his answer and its image stay in the form. */}
+      <fieldset className="fx-porte-question" hidden={sure} key={rang}>
         <legend className="fx-question-libelle">{COPY['visionnage.question.legende']}</legend>
-        <ImageDeLaQuestion image={question.image} requise={!question.imageFacultative} />
-        <p ref={cible} tabIndex={-1} className="fx-porte-enonce">
-          {question.enonce}
-        </p>
-        <div className="fx-porte-options">
-          {/* `i` is the rank in the bank, the one sent: only the drawing order changes. */}
-          {ordre.map((i) => (
-            <label key={`${question.id}-${i}`} className="fx-porte-option">
-              <input
-                type="radio"
-                name={`${base}-choix`}
-                value={i}
-                checked={choix === i}
-                onKeyDown={bloquerEntree}
-                onChange={() => {
-                  mesure.current?.choix(i);
-                  setCoche({ itemId: question.id, rang: i });
-                  if (issue.type === 'choix-vide') setIssue({ type: 'aucune' });
+        <div className="fx-scene-tete">
+          <ImageDeLaQuestion image={question.image} requise={!question.imageFacultative} />
+          <GraphiqueDeLaQuestion graphique={question.graphique} />
+          <p
+            ref={cible}
+            tabIndex={-1}
+            className="fx-porte-enonce"
+            data-titre={sure ? undefined : ''}
+          >
+            {enSalle ? (
+              <>
+                {recit ? <span className="fx-av-recit">{typographier(recit)}</span> : null}
+                <strong className="fx-av-demande">
+                  <Demande texte={demande} />
+                </strong>
+              </>
+            ) : (
+              question.enonce
+            )}
+          </p>
+        </div>
+        <div className="fx-scene-suite">
+          <div className="fx-porte-options" data-pris={choix === null ? undefined : ''}>
+            {/* `i` is the rank in the bank, the one sent: only the drawing order changes. */}
+            {ordre.map((i) => (
+              <label
+                key={`${question.id}-${i}`}
+                className="fx-porte-option"
+                onClick={(e) => {
+                  // His hand on an answer: it is taken, the next screen follows. The keyboard's own click has no count.
+                  if (!enSalle || e.detail === 0) return;
+                  parLaMain.current = true;
+                  setAuClavier(false);
+                  salle.apres(PRISE_MS, () => {
+                    parLaMain.current = false;
+                    setTemps('sure');
+                  });
                 }}
-              />
-              <span>{question.options[i]}</span>
-            </label>
-          ))}
+              >
+                <input
+                  type="radio"
+                  name={`${base}-choix`}
+                  value={i}
+                  checked={choix === i}
+                  onKeyDown={(e) => {
+                    bloquerEntree(e);
+                    if (enSalle && e.key === 'Enter') avancer();
+                  }}
+                  onChange={() => {
+                    if (!parLaMain.current) setAuClavier(true);
+                    mesure.current?.choix(i);
+                    setCoche({ itemId: question.id, rang: i });
+                    // What was said of another answer goes with it ; a page out of date stays one.
+                    if (issue.type === 'choix-vide' || (issue.type === 'erreur' && !issue.perime))
+                      setIssue({ type: 'aucune' });
+                  }}
+                />
+                <span>{enSalle ? typographier(question.options[i]!) : question.options[i]}</span>
+              </label>
+            ))}
+          </div>
+          {enSalle ? (
+            <div className="fx-scene-actions fx-av-seul">
+              {auClavier && choix !== null ? (
+                <button type="button" className="fx-scene-principal" onClick={avancer}>
+                  {COPY['etape.continuer']}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="fx-scene-plus"
+                onClick={() => salle.revoir(cleVideo)}
+              >
+                {COPY['lecteur.revoir']}
+              </button>
+            </div>
+          ) : null}
         </div>
       </fieldset>
-      <BoutonsCertitude
-        choisi={choix !== null}
-        envoi={envoi}
-        plein={validerPlein}
-        onTouche={(c) => {
-          touchee.current = c;
-        }}
-      />
+      {sure && choix !== null ? (
+        <div className="fx-av-rappel" data-entre="">
+          <button
+            type="button"
+            className="fx-scene-avant"
+            aria-label={COPY['scene.revenir'].replace('{titre}', () => demande)}
+            onClick={() => setTemps('question')}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M12.5 3.5L6 10l6.5 6.5" />
+            </svg>
+          </button>
+          <p>
+            <span>{typographier(demande)}</span>{' '}
+            <strong>{typographier(question.options[choix]!)}</strong>
+          </p>
+        </div>
+      ) : null}
+      {issue.type === 'erreur' && issue.perime ? (
+        <RechargerLaPage />
+      ) : enSalle && !sure ? null : (
+        <BoutonsCertitude
+          choisi={choix !== null}
+          envoi={envoi}
+          plein={validerPlein}
+          onTouche={(c) => {
+            touchee.current = c;
+          }}
+        />
+      )}
       <div className="fx-question-pied">
+        {sure && !envoi && !message ? (
+          <p className="fx-scene-dit">{COPY['avant.lumiere']}</p>
+        ) : null}
         <p className="fx-question-etat" role="status">
           {message}
         </p>
+        {/* The same answer: `valider` sends the lost keys again, the first certitude with them. */}
+        {sure && perdu ? (
+          <button type="submit" className="fx-scene-principal">
+            {COPY['carte.question.reessayer']}
+          </button>
+        ) : null}
       </div>
-    </form>
+    </form>,
   );
 }
+
+/** What the room shows of the gate, one at a time: the question, how sure he is, the minute of a missed answer. */
+type Temps = 'question' | 'sure' | 'faux';
+/** The answer he took stays under his eyes this long. */
+const PRISE_MS = 340;
 
 /** A new attempt: its own keys, the client clock (untrusted, never the server time). */
 function nouvelEnvoi(

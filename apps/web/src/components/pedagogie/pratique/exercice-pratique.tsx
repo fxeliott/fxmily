@@ -76,7 +76,7 @@ const PRES = 0.12;
 
 type Ecran = 'decisions' | 'note' | 'film' | 'suite';
 type Unite = BougiesExercice['film']['unite'];
-interface Reponse {
+export interface Reponse {
   readonly choix: number;
   readonly certitude: Certitude;
 }
@@ -362,9 +362,15 @@ function Cadran({ juste, sens }: { juste: boolean; sens: Exercice['issue']['sens
 export function ExercicePratique({
   exercice,
   bougies,
+  onDecisions,
+  fin,
 }: {
   exercice: Exercice;
   bougies: BougiesExercice;
+  /** Called once, when the last decision locks: what the page keeps of the play. */
+  onDecisions?: (decisions: readonly Reponse[]) => void;
+  /** The way out, shown at the very end (after the correction, and the same bet when there is one). */
+  fin?: React.ReactNode;
 }) {
   const permis = useMouvementPermis();
   const { etapes } = exercice;
@@ -447,7 +453,10 @@ export function ExercicePratique({
     const suivantes = [...reponses, { choix, certitude }];
     setReponses(suivantes);
     setChoix(null);
-    if (suivantes.length === etapes.length) setEcran('note');
+    if (suivantes.length === etapes.length) {
+      setEcran('note');
+      onDecisions?.(suivantes);
+    }
   };
 
   const naitre = (rang: number) => ({ '--k': rang, '--p': permis ? 0 : 1 }) as CSSProperties;
@@ -744,6 +753,15 @@ export function ExercicePratique({
             </button>
           ) : null}
         </section>
+      ) : null}
+
+      {fin &&
+      choixLecture &&
+      (filmVu || !permis) &&
+      (ecran === 'suite' || !exercice.suite_meme_pari) ? (
+        <div className="fx-pratique-pied" data-fin="">
+          {fin}
+        </div>
       ) : null}
 
       <ListeDecisions etapes={etapes} reponses={reponses} />

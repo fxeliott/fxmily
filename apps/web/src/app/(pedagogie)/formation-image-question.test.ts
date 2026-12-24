@@ -22,6 +22,28 @@ describe('l image d une question, sa feuille', () => {
     expect(regles[0]).not.toMatch(/min-width/);
   });
 
+  it('le graphique d une question tient sur la matiere de sa question, dans toute sa largeur', () => {
+    const regles = corpsDe(':is(.fx-porte-question, .fx-test-corrections li) .fx-graphique');
+    expect(regles).toHaveLength(1);
+    // Its own frame would take 40 px of a phone, and its words were placed for 240 px at least.
+    for (const r of [
+      /padding:\s*0;/,
+      /border:\s*0;/,
+      /background:\s*transparent;/,
+      /box-shadow:\s*none;/,
+    ])
+      expect(regles[0]).toMatch(r);
+    expect(corpsDe('.fx-porte-question:has(> :is(.fx-capture, .fx-graphique))')).toHaveLength(1);
+  });
+
+  it('il part du bord gauche de son enonce, et la page des revisions, sans jetons, garde un pas entre ses lignes', () => {
+    const [colonne] = corpsDe(':is(.fx-porte-question, .fx-test-corrections li) .fx-graphique > *');
+    expect(colonne).toMatch(/margin-left:\s*0;/);
+    expect(corpsDe('[data-formation] .fx-porte')[0]).toMatch(
+      /gap:\s*var\(--fx-surface-pas, 12px\)/,
+    );
+  });
+
   it('rien n empeche de la regarder de pres a deux doigts', () => {
     for (const m of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g))
       if (m[1]!.includes('.fx-capture')) expect(m[2]).not.toMatch(/touch-action/);

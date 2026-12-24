@@ -52,7 +52,7 @@ on:
       - '.github/workflows/**'
       - 'scripts/check-no-absolute-dates-in-tests.mjs'
       - 'scripts/check-e2e-copy-sync.mjs'
-      # The pedagogy loader and its bench (step below).
+      # The pedagogy loader and its library (their benches run in ci.yml).
       - 'scripts/pedagogie/**'
       - '.github/workflows/quality-checks.yml'
   pull_request:
@@ -76,7 +76,7 @@ on:
       - '.github/workflows/**'
       - 'scripts/check-no-absolute-dates-in-tests.mjs'
       - 'scripts/check-e2e-copy-sync.mjs'
-      # The pedagogy loader and its bench (step below).
+      # The pedagogy loader and its library (their benches run in ci.yml).
       - 'scripts/pedagogie/**'
       - '.github/workflows/quality-checks.yml'
   workflow_dispatch:
@@ -145,11 +145,6 @@ jobs:
       - name: Restore drill formation bench (tables, triggers, enum values)
         # Pure bash; simulated psql, fake docker and gpg first in PATH, temp dir only.
         run: bash ops/cron/fxmily-restore-drill.formation.test.sh
-
-      - name: Pedagogy loader bench (empty bank, test-bank bounds, served count)
-        # Same gap as the two benches above: written and green by hand, run by no gate. node: modules
-        # only, fixtures in a temp dir, no database, no network; exits non-zero on any failed case.
-        run: node scripts/pedagogie/test/chargeur-statut.test.mjs
 
       # ── B2 — the release chain benches (formation) ─────────────────────────
       # Same gap again: four benches written with the scripts they judge, run by

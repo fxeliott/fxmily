@@ -5,7 +5,7 @@ import { CadreRef } from './ref-cadre';
 import { PHOTOS } from './ref-photos';
 
 /**
- * Reference `ref-bns-2015` (module 1, question 9 of the grid and the card of the stop). The EUR/CHF held at 1.20 by a
+ * Reference `ref-bns-2015` (the card of the stop). The EUR/CHF held at 1.20 by a
  * floor, then the cliff of 15 January 2015 at the announcement of the Swiss National Bank. Three public levels only,
  * sourced in the report: 1.20 before, near 0.85 in the minutes after, near 1.04 later that day ; the path between
  * them is a schematic line, not a recorded tick chart. The floor, his blue, ends where the announcement is: the rule

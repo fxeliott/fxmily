@@ -656,8 +656,9 @@ describe('formation.css, une seule source de couleurs', () => {
 /** Commas at depth 0 only: `:is(h1, h2)` is one selector. */
 const selecteurs = auPremierNiveau;
 
-/** The view-transition rules formation.css may declare, by their exact text: the travelling plate, the reduced-motion trio, card to card. */
+/** The view-transition rules formation.css may declare, by their exact text: the travelling plate, the reduced-motion trio, card to card, the bar a page keeps while one plays. */
 const VUES_PERMISES: readonly string[] = [
+  'html:active-view-transition',
   '::view-transition',
   '::view-transition-group(plaque)',
   '::view-transition-group(*)',
@@ -1273,7 +1274,7 @@ describe('formation.css, les bougies du marche comme TradingView', () => {
       '[data-formation] .fx-test-bonne {\n  color: rgb(3% 60% 50%);\n}',
       '[data-formation] .fx-juger-issue {\n  color: Red;\n}',
       '[data-formation] .fx-juger-issue {\n  accent-color: LimeGreen;\n}',
-      '[data-formation] .fx-dix-reponse {\n  color: oklch(0.6 0.2 25);\n}',
+      '[data-formation] .fx-chaine-noeud {\n  color: oklch(0.6 0.2 25);\n}',
       '[data-formation] .fx-miroir-etat {\n  background: hsl(0 0% 50%);\n}',
       '[data-formation] {\n  --fx-juste: #089981;\n}',
       '[data-formation] .fx-test-bonne {\n  --fx-x: #089981;\n  color: var(--fx-x);\n}',
@@ -2346,8 +2347,14 @@ describe('formation.css, lisible pour tous', () => {
       (c) => !['radio', 'hidden', 'checkbox', 'range'].includes(c.type),
     );
     expect(champs.length).toBeGreaterThanOrEqual(5);
-    const connus = new Set(['fx-question-zone', 'fx-question-lien-champ', 'fx-sim-champ']);
+    const connus = new Set([
+      'fx-question-zone',
+      'fx-question-lien-champ',
+      'fx-sim-champ',
+      'fx-fin-phrase',
+    ]);
     const inconnus = champs.filter((c) => !(c.classe ? connus.has(c.classe) : c.esma));
+    // A scene has no field of its own: he writes in the field of the card.
     expect(inconnus.map((c) => c.ou)).toEqual([]);
     // Witness: a field inside the element of the class is dressed ; one laid just after it, outside, is not.
     const jsx =

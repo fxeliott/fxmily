@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { db } from '@/lib/db';
@@ -33,5 +34,8 @@ export async function donnerAccord(): Promise<void> {
     rapporterErreur('formation.accord', err);
     throw new Error('formation.accord');
   }
+  // The shell of the app was drawn for who had not entered: kept, its « + » would lie over the first screens of the formation, and
+  // no tab would say « you are here ».
+  revalidatePath('/', 'layout');
   redirect('/formation');
 }

@@ -37,18 +37,6 @@ const PORTRAIT = { format: 'portrait', largeurs: [480], largeur: 480, hauteur: 6
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
 
 export const PHOTOS = {
-  'ref-madoff-courbe': {
-    nom: 'madoff',
-    ...PORTRAIT,
-    alt: 'Bernard Madoff de face, cheveux blancs, chemise rayée, sur un fond uni.',
-    legende: "Bernard Madoff, photo d'identité judiciaire diffusée en mars 2009.",
-    credit: {
-      auteur: 'département de la Justice des États-Unis',
-      licence: 'domaine public',
-      source: `${COMMONS}BernardMadoff_(headshot).jpg`,
-      retouche: 'Recadrée et passée en noir et blanc.',
-    },
-  },
   'ref-bns-2015': {
     nom: 'bns-berne',
     ...PAYSAGE,

@@ -268,7 +268,7 @@
   outline-offset: 3px;
 }
 /* A heading focused by the page itself (WCAG 2.4.3, after « Commencer ») is not a control: no ring around it. */
-[data-formation] h1[tabindex='-1']:focus-visible {
+[data-formation] :is(h1, .fx-retour > h2)[tabindex='-1']:focus-visible {
   outline: none;
 }
 
@@ -837,16 +837,17 @@
    px of air fit between the end of the buttons without it and the bar, 57 px above the bottom of the screen (610 at
    667, 787 at 844, 583 at 640, 511 at 568). Those ends are MEASURED against the text of the tracking card, so a
    longer text moves them: one more line in that text pushed both buttons 5 px under the bar at 375 x 667, which the
-   real browser saw. The numbers are the larger of the two browsers, Chromium and WebKit: 433 at 390 x 844, 429 at
-   375 x 667 and 390 x 664, 471 at 360 x 640, 492 at 320 x 568. --fx-avant-reste is that end + 16 + 12 + 57, 4 px on
-   the safe side of the measures: 433 + 85 = 518 from 375 px ; 475 + 85 = 560 from 360 to 374 px ; 496 + 85 = 581
-   under 360 px. Under 90 px of height it is not drawn (607 px tall and less, 649 under 375 px wide, 670 under 360 px
-   wide): none at 360 x 640 nor at 320 x 568, where the buttons keep 112 and 19 px of air ; no plate travels then on
-   those phones, the page simply changes. Deduced from those measures: at 375 x 667 it is 149 px tall and 265 wide,
+   real browser saw. The numbers are the larger of the two browsers, Chromium and WebKit: 454 at 390 x 844, 450 at
+   375 x 667 and 390 x 664, 471 at 360 x 640, 494 at 320 x 568 (nine lines there: the gaps of the column are 10 px
+   under 360 px, or the buttons would end 1 px under the bar). --fx-avant-reste is that end + 16 + 12 + 57, 4 to 8 px
+   on the safe side of the measures: 454 + 85 = 539 from 375 px ; 475 + 85 = 560 from 360 to 374 px ; 502 + 79 = 581
+   under 360 px. Under 90 px of height it is not drawn (628 px tall and less, 649 under 375 px wide, 670 under 360 px
+   wide): none at 360 x 640 nor at 320 x 568, where the buttons keep 112 and 17 px of air ; no plate travels then on
+   those phones, the page simply changes. Deduced from those measures: at 375 x 667 it is 128 px tall and 228 wide,
    and the buttons end at 594, 16 px above the bar. Remeasure at the five sizes, Chrome and WebKit, whenever the text
    of the tracking card or a number of this comment changes. */
 [data-formation] .fx-avant > .fx-plaque {
-  --fx-avant-reste: 518px;
+  --fx-avant-reste: 539px;
   justify-self: center;
   /* A browser without svh (Safari before 15.4) drops the second line and keeps this one. */
   width: min(100%, (100vh - var(--fx-avant-reste)) * 16 / 9);
@@ -858,11 +859,14 @@
   }
 }
 @media (max-width: 359px) {
+  [data-formation] .fx-avant {
+    gap: 10px;
+  }
   [data-formation] .fx-avant > .fx-plaque {
     --fx-avant-reste: 581px;
   }
 }
-@media (max-height: 607px) {
+@media (max-height: 628px) {
   [data-formation] .fx-avant > .fx-plaque {
     display: none;
   }
@@ -1229,6 +1233,26 @@
   line-height: 18px;
   letter-spacing: 0;
   vertical-align: 1px;
+}
+/* The next video of a module, under its line: the same secondary text, on its own row. */
+[data-formation] .fx-station-a-venir {
+  color: var(--fx-texte-2, var(--fx-t2));
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+[data-formation] .fx-parcours[data-vivant] .fx-station[data-etat='a-venir'] .fx-station-a-venir {
+  grid-column: 2 / -1;
+}
+[data-formation]
+  .fx-parcours[data-vivant]
+  .fx-station[data-etat='a-venir']
+  .fx-station-corps:has(> .fx-station-a-venir) {
+  padding-block: 10px;
+}
+/* The way back after an absence: its button keeps its own width. */
+[data-formation] .fx-retour > .fx-btn {
+  justify-self: start;
 }
 /* The promise of a module, one line written from its objectives, in secondary text. */
 [data-formation] .fx-station-promesse {
@@ -2320,6 +2344,17 @@
 @view-transition {
   navigation: auto;
 }
+/* While a passage plays, the page keeps its scroll bar from the first frame. WebKit (seen on 26.5) dies when it has to
+   make that bar during the passage: the first part of a page is painted, fits the window, and the rest of it (a slow
+   network, a screen that comes alive) makes it scroll before the passage ends. 6 deaths in 6 on two bare pages, none with
+   the bar already there. The bar floats over the page on a phone: nothing moves. For the engine of Safari alone, the
+   only one that knows `hanging-punctuation`: elsewhere a short page would show an empty bar for the time of the fade.
+   A scene that takes the whole screen keeps its `overflow: hidden` (formation-scene.css, more specific). */
+@supports (hanging-punctuation: first) {
+  html:active-view-transition {
+    overflow-y: scroll;
+  }
+}
 [data-formation] article.fx-carte {
   view-transition-class: fx-carte;
 }
@@ -3263,6 +3298,7 @@
   font-size: 17px;
   line-height: 1.5;
   text-wrap: pretty;
+  overflow-wrap: anywhere; /* the address of a source breaks, it never widens a narrow page */
 }
 /* A long paragraph, cut for the eye into groups of sentences: closer to each other than two paragraphs. */
 [data-formation] .fx-carte-phrases {
@@ -3572,6 +3608,7 @@
   gap: 8px;
   margin: 0;
   padding-left: 22px;
+  list-style: decimal;
 }
 [data-formation] .fx-question-consigne li {
   color: var(--fx-t1);
@@ -3608,17 +3645,19 @@
   line-height: 1.4;
   letter-spacing: 0;
 }
+/* A question written on the page itself, out of a card, has no tokens of a surface: its button touched its field. */
 [data-formation] .fx-question-formulaire {
   display: grid;
-  gap: var(--fx-surface-pas);
+  gap: var(--fx-surface-pas, 12px);
 }
 /* The gate of the video step and the opening of the module, in the grammar of the card's question
    (its label, its field, its foot) ; every choice a 44 px target, the whole line clickable. */
 [data-formation] .fx-module-ouverture,
 [data-formation] .fx-ouverture-avant,
+/* The page of the reviews has no tokens of a surface: without its own step, the line above touched the question. */
 [data-formation] .fx-porte {
   display: grid;
-  gap: var(--fx-surface-pas);
+  gap: var(--fx-surface-pas, 12px);
   min-width: 0;
 }
 [data-formation] .fx-module-ouverture {
@@ -3816,6 +3855,14 @@
   border-radius: var(--fx-carte-rayon-plan);
   background: var(--fx-plan-fond);
   box-shadow: var(--fx-plan-ombre);
+}
+/* One help at a time: the one the tab kept leaves as soon as a screen shows its own, and the one of a stored sentence
+   as soon as the field under it shows its own. The help over the owner's answer (reponse-eliott.tsx) does not send the
+   kept one away: it is folded on the home, and at the end of a card. */
+[data-formation]:has(.fx-aide:not([data-rangee='gardee'], .fx-eliott .fx-aide))
+  .fx-aide[data-rangee='gardee'],
+[data-formation] .fx-seance:has(.fx-aide:not([data-rangee])) > .fx-aide[data-rangee] {
+  display: none;
 }
 [data-formation] .fx-aide-titre {
   margin: 0;
@@ -4536,6 +4583,9 @@
 }
 [data-formation] .fx-profil-nom {
   padding-right: 44px;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
   color: var(--fx-t1);
   font-size: var(--fx-sch-fort);
   font-weight: 600;
@@ -5545,275 +5595,6 @@
   }
   [data-formation] .fx-chaine-maillon[data-vu][data-dernier] .fx-chaine-accent {
     animation: fx-chaine-prend var(--fx-d-petit) var(--fx-reponse) 200ms both;
-  }
-}
-/* --- la-grille-des-dix-questions.css --- */
-/* Card 9, schema la-grille-des-dix-questions. Tokens only, under [data-formation], prefix fx-dix-. The surface is
-   the common one (SurfaceSchema: its title form, radius, light) ; « Tout ouvrir » is the one secondary button, held
-   at the right of the title (it overflowed its row by 6 px as a 32 px pill with a hidden touch zone) ; the
-   uncomfortable part is a plane of the surface (matter and shadow, never a very light grey on white). The closed
-   line and the first line of the answer share one font and one height (15 px on 24 px) and one indent, so that
-   opening reads as the line running on into the answer. Opening: 360 ms on the answer's response curve ; closing the
-   same way back ; the global reduced-motion rule leaves only an opacity fade of 150 ms. Never red nor green. */
-
-[data-formation] .fx-dix {
-  --fx-dix-retrait: 40px;
-}
-[data-formation] .fx-dix > .fx-carte-schema-tete {
-  align-content: center;
-  min-height: 44px;
-  margin-bottom: 8px;
-}
-/* The header of this schema kept 156 px on the right for a button that no component renders any more: « Les dix /
-   questions » on two lines, two thirds of the frame free. The room and its dead rule are gone. */
-[data-formation] .fx-dix-liste {
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--fx-filet);
-  list-style: none;
-}
-[data-formation] .fx-dix-ligne + .fx-dix-ligne {
-  border-top: 1px solid var(--fx-filet);
-}
-[data-formation] .fx-dix-h {
-  margin: 0;
-  font: inherit;
-}
-[data-formation] .fx-dix-bouton {
-  display: grid;
-  grid-template-columns: 1fr 20px;
-  column-gap: 8px;
-  row-gap: 4px;
-  width: 100%;
-  min-height: 56px;
-  padding: 14px 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--fx-t1);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-[data-formation] .fx-dix-bouton:focus-visible {
-  outline: 2px solid var(--fx-anneau);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-[data-formation] .fx-dix-questions {
-  display: grid;
-  gap: 8px;
-}
-[data-formation] .fx-dix-question {
-  display: grid;
-  grid-template-columns: var(--fx-dix-retrait) 1fr;
-  align-items: baseline;
-}
-[data-formation] .fx-dix-num {
-  color: var(--fx-t2);
-  font-size: var(--fx-sch-courant);
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
-}
-[data-formation] .fx-dix-texte {
-  font-size: var(--fx-sch-fort);
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: 0;
-  text-wrap: pretty;
-}
-[data-formation] .fx-dix-chevron {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: start;
-  justify-self: end;
-  margin-top: 6px;
-  fill: none;
-  stroke: var(--fx-t2);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform var(--fx-d-petit) var(--fx-reponse);
-}
-[data-formation] .fx-dix-ligne[data-ouvert] .fx-dix-chevron {
-  transform: rotate(180deg);
-}
-/* The closed line: the first words of the answer, where the answer will start. Hidden as soon as the line opens ;
-   back only once the answer has closed (its display waits for the closing). */
-[data-formation] .fx-dix-tete,
-[data-formation] .fx-dix-texte-reponse {
-  margin: 0;
-  padding-left: var(--fx-dix-retrait);
-  color: var(--fx-t2);
-  font-size: var(--fx-sch-courant);
-  line-height: 24px;
-  letter-spacing: 0;
-  text-wrap: pretty;
-}
-[data-formation] .fx-dix-tete {
-  grid-column: 1 / -1;
-  display: block;
-}
-[data-formation] .fx-dix-ligne:is([data-ouvert], [data-ferme]) .fx-dix-tete {
-  display: none;
-}
-[data-formation] :is(.fx-dix-tete, .fx-dix-texte-reponse) strong {
-  color: var(--fx-t1);
-  font-weight: 600;
-}
-[data-formation] .fx-dix-qui {
-  color: var(--fx-t2);
-}
-[data-formation] .fx-dix-texte-reponse {
-  color: var(--fx-t1);
-}
-[data-formation] .fx-dix-reponse {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition: grid-template-rows var(--fx-d-petit) var(--fx-reponse);
-}
-[data-formation] .fx-dix-reponse[hidden] {
-  display: none;
-}
-/* Closing: the answer shrinks back to its first line (kept drawn by the component for 360 ms), then the closed line,
-   the same words at the same place, takes over. */
-[data-formation] .fx-dix-reponse[data-ferme] {
-  grid-template-rows: 0fr;
-}
-@starting-style {
-  [data-formation] .fx-dix-reponse:not([hidden]) {
-    grid-template-rows: 0fr;
-  }
-}
-[data-formation] .fx-dix-interieur {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-  min-height: 24px;
-  margin-top: -8px;
-  padding-bottom: 16px;
-  overflow: clip;
-  overflow-clip-margin: 6px;
-}
-/* « Inconfortable »: a plane of the surface, one step under the answer. */
-[data-formation] .fx-dix-gene {
-  margin: 0 0 0 var(--fx-dix-retrait);
-  padding: 12px 14px;
-  border: 1px solid var(--fx-plan-bord);
-  border-radius: var(--fx-carte-rayon-plan);
-  background: var(--fx-plan-fond);
-  box-shadow: var(--fx-plan-ombre);
-  color: var(--fx-t1);
-  font-size: var(--fx-sch-courant);
-  line-height: 1.47;
-  letter-spacing: 0;
-  text-wrap: pretty;
-}
-[data-formation] .fx-dix-gene-mot {
-  color: var(--fx-t2);
-  font-weight: 600;
-}
-[data-formation] .fx-dix .fx-a-completer {
-  font-size: var(--fx-sch-petit);
-  line-height: 20px;
-}
-/* A view at a glance of where it bothers (the ten questions as plates, his blue where Fxmily writes
-   « Inconfortable », the switched-off plate of the language where it does not), and questions 3 to 5 read as one
-   group under their one answer (a bracket in the numbers' column, more air). */
-[data-formation] .fx-dix-vue {
-  display: grid;
-  gap: 12px;
-  margin: 4px 0 28px;
-}
-[data-formation] .fx-dix-vue-rangee {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* Plain plates of matter (never the switched-off grey: 8 and 9 read as disabled), his blue as a filled tint where
-   Fxmily writes « Inconfortable », and the key, first, the same filled tint (a ring read as a box to tick). */
-[data-formation] .fx-dix-vue-plaque {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--fx-matiere-2);
-  color: var(--fx-t1);
-  font-size: var(--fx-sch-courant);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
-}
-.light [data-formation] .fx-dix-vue-plaque {
-  background: var(--fx-plan-fond);
-}
-[data-formation] .fx-dix-vue-plaque > span {
-  position: relative;
-}
-[data-formation] :is(.fx-dix-vue-plaque[data-gene], .fx-dix-vue-marque) {
-  background: color-mix(in srgb, var(--fx-bleu) 30%, var(--fx-carte-fond));
-  color: var(--fx-bleu);
-  font-weight: 700;
-}
-/* At 16 % the light tint read as an empty pale box next to the grey plates ; 24 % holds. */
-.light [data-formation] :is(.fx-dix-vue-plaque[data-gene], .fx-dix-vue-marque) {
-  background: color-mix(in srgb, var(--fx-bleu) 24%, var(--fx-carte-fond));
-}
-[data-formation] .fx-dix-vue-legende {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: var(--fx-t1);
-  font-size: var(--fx-sch-courant);
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: 0;
-}
-[data-formation] .fx-dix-vue-marque {
-  position: relative;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-}
-/* The same blue on the numbers of the lines where Fxmily writes « Inconfortable »: the row's key, read in the list. */
-[data-formation] .fx-dix-ligne[data-gene] .fx-dix-num {
-  color: var(--fx-bleu);
-  font-weight: 700;
-}
-[data-formation] .fx-dix-questions[data-groupe] {
-  position: relative;
-  gap: 12px;
-}
-[data-formation] .fx-dix-questions[data-groupe]::before {
-  content: '';
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: calc(var(--fx-dix-retrait) - 17px);
-  width: 7px;
-  border: 2px solid var(--fx-trace);
-  border-right: 0;
-  border-radius: 6px 0 0 6px;
-}
-@media (hover: hover) {
-  [data-formation] .fx-dix-bouton:hover .fx-dix-chevron {
-    stroke: var(--fx-t1);
-  }
-}
-@media (max-width: 359px) {
-  [data-formation] .fx-dix {
-    --fx-dix-retrait: 32px;
   }
 }
 /* --- placement-ou-trading.css --- */
@@ -7101,6 +6882,15 @@
   color: var(--fx-t1);
   font-weight: 500;
 }
+/* What the question told before it asked: read once his return is open, quieter than the answer. */
+[data-formation] .fx-test-recit {
+  max-width: 36em;
+  margin: 0 0 12px;
+  color: var(--fx-t2);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
 [data-formation] .fx-test-explication {
   max-width: 44em;
   color: var(--fx-t1);
@@ -7263,6 +7053,23 @@
   background: var(--fx-plan-fond);
   box-shadow: var(--fx-plan-ombre);
 }
+/* The test of card 8 come back: the date of a side, or the question it answers, calm above his words. */
+[data-formation] .fx-miroir-cote .fx-question-libelle {
+  font-weight: 400;
+  line-height: 21px;
+}
+/* The link of his chart: a box of 44 px, whole on its line. */
+[data-formation] .fx-miroir-lien {
+  box-sizing: border-box;
+  justify-self: start;
+  min-height: 44px;
+  padding-block: 11px;
+  color: var(--fx-t2);
+  font-size: 15px;
+  line-height: 22px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* « Maintenant » carries his blue: the side he reached. */
 [data-formation] .fx-miroir-cote[data-cote='apres'] {
   box-shadow:
@@ -7302,6 +7109,11 @@
   color: var(--fx-t2);
   font-size: 15px;
   line-height: 21px;
+}
+/* Never the invitation to trade alone while a crisis help is on the page, whoever drew it: the server, a field, or the
+   tab after a reload, which the state of the mirror (`alerte`) does not know. */
+[data-formation]:has(.fx-aide) .fx-miroir-seul {
+  display: none;
 }
 /* « La suite », the only paragraph of the plate's order: third, or fourth after his letter. */
 [data-formation] .fx-miroir > p[data-ordre] {
@@ -12579,10 +12391,10 @@
 /* VIVANT fin */
 
 /* IMAGE-QUESTION debut */
-/* The image of a question. A computer shows the test in two columns, each under 640 px: the chart would scroll
+/* The image or the chart of a question. A computer shows the test in two columns, each under 640 px: an image would scroll
    sideways there. Its question takes both, so the last candles are seen without a gesture, as in a card. */
 @media (min-width: 1024px) {
-  [data-formation] .fx-fin .fx-test > .fx-porte-question:has(> .fx-capture) {
+  [data-formation] .fx-fin .fx-test > .fx-porte-question:has(> :is(.fx-capture, .fx-graphique)) {
     grid-column: 1 / -1;
   }
 }
@@ -12602,6 +12414,19 @@
 /* The image failed: the button that asks for it again stands in its place, apart from its legend. */
 [data-formation] .fx-capture > .fx-btn + figcaption {
   margin-top: 16px;
+}
+/* The chart stands on the matter of its question, without a frame of its own: on a phone a frame in a frame would take the
+   width its words were placed for (CADRES_GRAPHIQUE), and the page of the reviews has no tokens to paint one. */
+[data-formation] :is(.fx-porte-question, .fx-test-corrections li) .fx-graphique {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+/* It starts on the left edge of its statement: the column of a card is not here. */
+[data-formation] :is(.fx-porte-question, .fx-test-corrections li) .fx-graphique > * {
+  margin-left: 0;
 }
 /* IMAGE-QUESTION fin */
 
@@ -12747,6 +12572,7 @@
     :is(
       .fx-souffle,
       .fx-escalier,
+      .fx-a-coups,
       .fx-ecart,
       .fx-mesurer,
       .fx-camps,
@@ -13710,7 +13536,9 @@
   text-align: center;
   white-space: normal;
 }
+/* « heure de remise à zéro » holds on two lines: on three, it touched the sentence under the drawing. */
 [data-formation] .fx-pf-mot[data-mot='heure'] {
+  min-width: 116px;
   transform: translateX(-50%);
 }
 [data-formation] .fx-pf-mot[data-mot='quand'] {
@@ -13871,11 +13699,6 @@
   --fx-pf-compte: clamp(0, calc((var(--fx-pf-haut) - var(--fx-pf-r)) * 8 + 0.5), 1);
 }
 [data-formation] .fx-pf-jour::after {
-  --fx-pf-teinte: color-mix(
-    in srgb,
-    var(--fx-bleu) calc(var(--fx-pf-pale) + (100% - var(--fx-pf-pale)) * var(--fx-pf-compte)),
-    var(--fx-sol)
-  );
   content: '';
   position: absolute;
   top: 50%;
@@ -13884,11 +13707,25 @@
   height: var(--fx-pf-point);
   margin: calc(var(--fx-pf-point) / -2) 0 0 calc(var(--fx-pf-point) / -2);
   border-radius: 50%;
-  background: color-mix(
-    in srgb,
-    var(--fx-pf-teinte) calc(var(--fx-pf-part) * 100%),
-    color-mix(in srgb, var(--fx-t1) 46%, var(--fx-sol))
-  );
+  /* Two layers, each mixed once: a computed mix inside another mix kills WebKit at the passage to this card. */
+  background:
+    linear-gradient(
+      color-mix(
+          in srgb,
+          var(--fx-bleu)
+            calc(
+              var(--fx-pf-part) *
+                (var(--fx-pf-pale) + (100% - var(--fx-pf-pale)) * var(--fx-pf-compte))
+            ),
+          transparent
+        )
+        0 0
+    ),
+    color-mix(
+      in srgb,
+      var(--fx-sol) calc(var(--fx-pf-part) * 100%),
+      color-mix(in srgb, var(--fx-t1) 46%, var(--fx-sol))
+    );
   transform: scale(calc(0.46 + var(--fx-pf-part) * (0.34 + 0.2 * var(--fx-pf-compte))));
 }
 /* The hand is on the thread ; its light goes out with the account. */
@@ -14776,11 +14613,8 @@
    the hand does. Every step of it is soft: no line of it can be taken for a price. */
 [data-formation] .fx-reporte-zone {
   --fx-reporte-fond: calc(66% + 22% * var(--fx-reporte-loin, 1));
-  --fx-reporte-fort: color-mix(
-    in srgb,
-    var(--fx-bleu) calc(19% * var(--fx-reporte-force)),
-    transparent
-  );
+  /* The strongest share of the mist, a number: each step below mixes once. A computed mix inside another kills WebKit. */
+  --fx-reporte-fort: calc(19% * var(--fx-reporte-force));
   position: absolute;
   top: calc(var(--fx-reporte-zone-haut) - 6%);
   right: -5%;
@@ -14789,15 +14623,15 @@
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--fx-reporte-fort) 9%, transparent) 6%,
-    color-mix(in srgb, var(--fx-reporte-fort) 34%, transparent) 14%,
-    color-mix(in srgb, var(--fx-reporte-fort) 72%, transparent) 25%,
-    color-mix(in srgb, var(--fx-reporte-fort) 94%, transparent) 37%,
-    var(--fx-reporte-fort) 50%,
-    color-mix(in srgb, var(--fx-reporte-fort) 94%, transparent) 63%,
-    color-mix(in srgb, var(--fx-reporte-fort) 72%, transparent) 75%,
-    color-mix(in srgb, var(--fx-reporte-fort) 34%, transparent) 86%,
-    color-mix(in srgb, var(--fx-reporte-fort) 9%, transparent) 94%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.09), transparent) 6%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.34), transparent) 14%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.72), transparent) 25%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.94), transparent) 37%,
+    color-mix(in srgb, var(--fx-bleu) var(--fx-reporte-fort), transparent) 50%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.94), transparent) 63%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.72), transparent) 75%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.34), transparent) 86%,
+    color-mix(in srgb, var(--fx-bleu) calc(var(--fx-reporte-fort) * 0.09), transparent) 94%,
     transparent
   );
   -webkit-mask-image: linear-gradient(
@@ -15468,6 +15302,105 @@
     display: none;
   }
 }
+/* Module 4, a push and its correction, read still: one straight stroke up, then steps that come down less than it went
+   up, each small rebound in his blue and lit at its foot, where the buyers brake. Each line of the block over its phase. */
+[data-formation] .fx-a-coups-mots {
+  display: grid;
+  gap: 8px;
+  margin: 0 2.5% 18px;
+  padding: 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-courant);
+  line-height: 1.35;
+  list-style: none;
+}
+/* Narrow: one line under the other, in the order of the phases. Kept like any word of the course. */
+[data-formation] .fx-a-coups-mots > li {
+  text-wrap: balance;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* Wide: one column a phase, as wide as its phase. */
+@container fx-surface (min-width: 560px) {
+  [data-formation] .fx-a-coups-mots {
+    grid-template-columns: var(--fx-a-coups-de) minmax(0, 1fr) calc(100% - var(--fx-a-coups-a));
+    gap: 0;
+    align-items: end;
+  }
+  [data-formation] .fx-a-coups-mots > li[data-phase] {
+    max-width: none;
+    justify-self: center;
+    padding: 0 10px;
+    text-align: center;
+  }
+}
+[data-formation] .fx-a-coups-ligne {
+  margin: 18px 2.5% 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-courant);
+  line-height: 1.4;
+}
+[data-formation] .fx-a-coups-champ {
+  position: relative;
+  height: 200px;
+  margin: 0 2.5%;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@container fx-surface (min-width: 560px) {
+  [data-formation] .fx-a-coups-champ {
+    height: 300px;
+  }
+}
+[data-formation] .fx-a-coups-champ > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  overflow: visible;
+}
+[data-formation] .fx-a-coups-champ [data-trait] {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-formation] .fx-a-coups-champ [data-trait='prix'] {
+  stroke: var(--fx-t1);
+  stroke-width: 3;
+}
+[data-formation] .fx-a-coups-champ [data-trait='rebond'] {
+  stroke: var(--fx-bleu);
+  stroke-width: 4.5;
+}
+[data-formation] .fx-a-coups-champ > .fx-main-halo {
+  --fx-main-rayon: 22px;
+  transform: none;
+}
+@container fx-surface (min-width: 560px) {
+  [data-formation] .fx-a-coups-champ > .fx-main-halo {
+    --fx-main-rayon: 34px;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-a-coups-champ [data-trait='prix'] {
+    stroke: CanvasText;
+  }
+  [data-formation] .fx-a-coups-champ [data-trait='rebond'] {
+    stroke: Highlight;
+  }
+}
+/* Wide, the field keeps the shape it has on a phone: a push stays a stroke up, never a slope. Its words keep its columns. */
+@container fx-surface (min-width: 560px) {
+  [data-formation] :is(.fx-a-coups-mots, .fx-a-coups-champ, .fx-a-coups-ligne) {
+    width: min(95%, 520px);
+    margin-right: auto;
+    margin-left: auto;
+  }
+}
 /* Module 4, the road becomes the price: one line, two zones, each with two names. */
 [data-formation] .fx-pommes-dessin {
   height: max(340px, 47cqw);
@@ -16043,7 +15976,7 @@
 @container fx-surface (max-width: 325px) {
   [data-formation] .fx-large-noms > [data-nom='meches'] {
     width: min-content;
-    min-width: 8.2em;
+    min-width: 9.4em;
     line-height: 17px;
     text-align: right;
     white-space: normal;
@@ -16189,6 +16122,1185 @@
     opacity: 1 !important;
   }
 }
+/* TON RISQUE debut: his number after losses in a row (module 5). Plain shapes and plain colours only: no mask, no colour
+   mixed from nested calc (a neighbour of module 3 makes WebKit die, and its piece is not yet known). The pearls behind the
+   hand are faint, the one under it is ringed ; a pearl on the line of the day or under it is hollow, never an alarm. */
+[data-formation] .fx-risque-champs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-bottom: 16px;
+}
+[data-formation] .fx-risque-dessin {
+  position: relative;
+  height: 208px;
+  margin-top: 16px;
+}
+/* The start, over its pearl ; the line of the day, named where no pearl goes. */
+[data-formation] :is(.fx-risque-depart, .fx-risque-nom) {
+  position: absolute;
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+}
+[data-formation] .fx-risque-depart {
+  margin-top: -8px;
+  transform: translate(-50%, -100%);
+}
+[data-formation] .fx-risque-nom[data-ligne='dessus'] {
+  right: 0;
+  margin-top: -4px;
+  transform: translateY(-100%);
+}
+[data-formation] .fx-risque-nom[data-ligne='dessous'] {
+  left: 0;
+  margin-top: 4px;
+}
+[data-formation] .fx-risque-fil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-formation] .fx-risque-fil path {
+  fill: none;
+  stroke: var(--fx-t3);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-formation] .fx-risque-ligne {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  margin-top: -1px;
+  border-top: 2px solid var(--fx-t2);
+}
+[data-formation] .fx-risque-perle {
+  position: absolute;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--fx-bleu);
+  border-radius: 50%;
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-risque-perle[data-nommee] {
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+}
+[data-formation] .fx-risque-perle[data-dessous] {
+  background: transparent;
+}
+[data-formation] .fx-risque-perle[data-avant] {
+  opacity: 0.3;
+}
+[data-formation] .fx-risque-perle[data-doigt] {
+  outline: 2px solid var(--fx-t1);
+  outline-offset: 3px;
+}
+[data-formation] .fx-risque-nombre {
+  position: absolute;
+  margin-top: 14px;
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+[data-formation] .fx-risque-nombre[data-nombre='10'] {
+  margin-left: 8px;
+  transform: translateX(-100%);
+}
+[data-formation] .fx-risque-phrases {
+  margin-top: 16px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-courant, 15px);
+  line-height: 1.5;
+}
+[data-formation] .fx-risque-phrases ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation] .fx-risque-phrases p {
+  margin: 8px 0 0;
+}
+[data-formation] .fx-risque-touche {
+  margin-top: 16px;
+  padding: 4px 0 4px 16px;
+  border-left: 2px solid var(--fx-t2);
+}
+[data-formation] .fx-risque-touche p {
+  margin: 0;
+}
+[data-formation] .fx-risque-gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+[data-formation] .fx-risque-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  list-style: none;
+}
+[data-formation] .fx-risque-legende li::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid var(--fx-bleu);
+  border-radius: 50%;
+  background: var(--fx-bleu);
+  vertical-align: -1px;
+}
+[data-formation] .fx-risque-legende [data-forme='creuse']::before {
+  background: transparent;
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-risque-perle,
+  [data-formation] .fx-risque-legende li::before {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+  [data-formation] .fx-risque-perle[data-dessous],
+  [data-formation] .fx-risque-legende [data-forme='creuse']::before {
+    background: Canvas;
+  }
+  [data-formation] .fx-risque-perle[data-doigt] {
+    outline-color: Highlight;
+  }
+  [data-formation] .fx-risque-ligne {
+    border-top-color: CanvasText;
+  }
+  [data-formation] .fx-risque-fil path {
+    stroke: CanvasText;
+  }
+}
+/* TON RISQUE fin */
+/* COUP D OEIL debut: three examples, then markets made on the spot, to name (module 4). What answers is drawn on the chart
+   in the one blue of the hand: a line, rings, two bounds ; never a colour alone, the word is under it. */
+[data-formation] .fx-oeil-exemples {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation] .fx-oeil-exemples > li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+[data-formation] .fx-oeil-exemples p {
+  margin: 0;
+}
+[data-formation] .fx-bougies.fx-oeil-champ {
+  position: relative;
+  height: 232px;
+}
+[data-formation] .fx-oeil-exemples .fx-oeil-champ {
+  height: 84px;
+}
+[data-formation] .fx-oeil-trait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-formation] .fx-bougies .fx-oeil-trait line {
+  stroke: var(--fx-bleu);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  shape-rendering: auto;
+}
+[data-formation] .fx-oeil-borne {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  margin-top: -1px;
+  border-top: 2px dashed var(--fx-bleu);
+}
+[data-formation] .fx-oeil-recul {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2.5px solid var(--fx-bleu);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+[data-formation] .fx-oeil-exemples :is(.fx-oeil-recul, .fx-oeil-borne) {
+  border-width: 1.5px;
+}
+[data-formation] .fx-oeil-jeu {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--fx-carte-bord);
+}
+[data-formation] .fx-oeil-question,
+[data-formation] .fx-oeil-verdict {
+  margin: 0 0 14px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort, 17px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+[data-formation] .fx-oeil-choix {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+[data-formation] .fx-oeil-choix .fx-btn {
+  min-height: 52px;
+  padding: 10px 4px;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: center;
+}
+[data-formation] .fx-oeil-choix .fx-btn[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px currentColor;
+}
+[data-formation] .fx-oeil-choix .fx-btn[data-bonne] {
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+}
+[data-formation] .fx-oeil-choix .fx-btn[aria-disabled='true'] {
+  cursor: default;
+}
+[data-formation] .fx-oeil-reponse {
+  min-height: 176px;
+  margin-top: 20px;
+}
+[data-formation] .fx-oeil-verdict {
+  margin-bottom: 6px;
+  color: var(--fx-bleu-texte);
+}
+[data-formation] .fx-oeil-pourquoi {
+  margin: 0 0 18px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort, 17px);
+  line-height: 1.47;
+}
+/* The chart, its three names and the answer in one view of a phone. */
+@container fx-surface (min-width: 300px) {
+  [data-formation] .fx-oeil-choix {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  [data-formation] .fx-oeil-choix .fx-btn {
+    padding-inline: 2px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+@container fx-surface (min-width: 640px) {
+  [data-formation] .fx-oeil-choix .fx-btn {
+    font-size: 16px;
+  }
+  [data-formation] .fx-oeil-exemples {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+  [data-formation] .fx-oeil-exemples > li {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  [data-formation] .fx-bougies.fx-oeil-champ {
+    height: 300px;
+  }
+  [data-formation] .fx-oeil-exemples .fx-oeil-champ {
+    height: 132px;
+  }
+  [data-formation] .fx-oeil-reponse {
+    min-height: 148px;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-oeil-recul,
+  [data-formation] .fx-oeil-borne {
+    border-color: Highlight;
+  }
+  [data-formation] .fx-oeil-champ .fx-oeil-trait line {
+    stroke: Highlight;
+  }
+  [data-formation] .fx-oeil-choix .fx-btn[data-bonne] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+/* On paper, the three examples alone. */
+@media print {
+  [data-formation] .fx-oeil-jeu {
+    display: none;
+  }
+}
+/* COUP D OEIL fin */
+/* UNE BOUGIE debut: one hour of price on the left, the candle it leaves on the right (module 2, first card). The two halves
+   have one height, so a price of the walk and its place on the candle are on the same thread. */
+[data-formation] .fx-une-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 152px;
+  align-items: start;
+}
+[data-formation] .fx-une-marche,
+[data-formation] .fx-bougies.fx-une-bougie {
+  position: relative;
+  height: 224px;
+}
+/* The empty share on each side is the ruler's: the mark stays under the finger. */
+[data-formation] .fx-une-marche {
+  margin-inline: 4%;
+}
+[data-formation] .fx-une-marche > svg {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-formation] .fx-une-marche path {
+  fill: none;
+  stroke: var(--fx-t1);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-formation] .fx-une-fil {
+  position: absolute;
+  height: 0;
+  margin-top: -0.75px;
+  border-top: 1.5px dashed var(--fx-t3);
+}
+/* From the point where it is met, across the empty share, to the edge of the candle's half. */
+[data-formation] .fx-une-marche .fx-une-fil {
+  right: -4.35%;
+}
+[data-formation] .fx-une-mot {
+  position: absolute;
+  left: calc(37% + 10px);
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+/* A price not met yet, while the hour goes on. */
+[data-formation] .fx-une [data-prix][data-a-venir] {
+  opacity: 0.28;
+}
+@container fx-surface (min-width: 640px) {
+  [data-formation] .fx-une-scene {
+    grid-template-columns: minmax(0, 1fr) 216px;
+  }
+  [data-formation] .fx-une-marche,
+  [data-formation] .fx-bougies.fx-une-bougie {
+    height: 280px;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-une-marche path {
+    stroke: CanvasText;
+  }
+  [data-formation] .fx-une-fil {
+    border-top-color: GrayText;
+  }
+}
+/* UNE BOUGIE fin */
+/* MARGE debut: the margin of a challenge, light between the account and the level it must not reach (module 3, « la perte
+   du jour »). Plain shapes and plain colours only: no mask, no colour mixed, no calc. The balance is a thin line in steps,
+   the equity the blue line, the level a line of ink ; the hollow bar is what the balance alone would make him believe, the
+   full one what is left. Every word of the drawing is set at 14 px or more. */
+[data-formation] .fx-marge-dessin {
+  position: relative;
+  height: 232px;
+  margin-top: 8px;
+}
+[data-formation] .fx-marge-dessin svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-formation] .fx-marge-dessin path {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-formation] .fx-marge-dessin [data-trait='bande'] {
+  fill: var(--fx-bleu);
+  fill-opacity: 0.2;
+  stroke: none;
+}
+[data-formation] .fx-marge-dessin [data-trait='equite'] {
+  stroke: var(--fx-bleu);
+  stroke-width: 2.5px;
+}
+[data-formation] .fx-marge-dessin [data-trait='solde'] {
+  stroke: var(--fx-t2);
+  stroke-width: 1.5px;
+}
+[data-formation] .fx-marge-dessin [data-trait='niveau'] {
+  stroke: var(--fx-t1);
+  stroke-width: 2px;
+}
+[data-formation] .fx-marge-remise,
+[data-formation] .fx-marge-doigt {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid var(--fx-t3);
+}
+[data-formation] .fx-marge-doigt {
+  border-left-color: var(--fx-t2);
+}
+[data-formation] .fx-marge-mot {
+  position: absolute;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+[data-formation] .fx-marge-remise .fx-marge-mot {
+  top: 0;
+  left: 0;
+}
+[data-formation] .fx-marge-mot[data-cote='debut'] {
+  transform: none;
+}
+[data-formation] .fx-marge-mot[data-cote='fin'] {
+  transform: translateX(-100%);
+}
+[data-formation] .fx-marge-mot[data-place='dessus'] {
+  margin-top: -22px;
+}
+[data-formation] .fx-marge-mot[data-place='dessous'] {
+  margin-top: 4px;
+}
+[data-formation] .fx-marge-mot[data-place='milieu'] {
+  margin-top: -9px;
+}
+/* A word set before a line that crosses the whole drawing (the reset): it ends 6 px before it, never under it. */
+[data-formation] .fx-marge-mot[data-cote='avant'] {
+  margin-left: -6px;
+  transform: translateX(-100%);
+}
+[data-formation] .fx-marge-mot[data-cote='apres'] {
+  margin-left: 6px;
+  transform: none;
+}
+[data-formation] .fx-marge-creux,
+[data-formation] .fx-marge-plein {
+  position: absolute;
+  box-sizing: border-box;
+  width: 14px;
+  margin-left: -7px;
+  border: 2px solid var(--fx-t1);
+}
+[data-formation] .fx-marge-plein {
+  width: 8px;
+  margin-left: -4px;
+  border-color: var(--fx-bleu);
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-marge-nombre {
+  position: absolute;
+  margin-top: -10px;
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* The 3 sits where the equity climbs back: its own ground hides the line under it. */
+[data-formation] .fx-marge-nombre[data-nombre='solde'] {
+  margin-left: 10px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--fx-carte-fond);
+}
+[data-formation] .fx-marge-nombre[data-nombre='marge'] {
+  margin-left: -12px;
+  transform: translateX(-100%);
+}
+[data-formation] .fx-marge-lu {
+  position: absolute;
+  margin-top: -12px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--fx-carte-fond);
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+[data-formation] .fx-marge-lu[data-cote='debut'] {
+  transform: none;
+}
+[data-formation] .fx-marge-lu[data-cote='fin'] {
+  transform: translateX(-100%);
+}
+/* « La perte du jour »: the number under the hand rides in its own lane, at the foot of the drawing, below the lowest level
+   and its name: wherever the hand is, it covers no bar, no number, no name. */
+[data-formation] [data-dessin='jour'] .fx-marge-lu {
+  bottom: 0;
+  margin-top: 0;
+}
+[data-formation] .fx-marge-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  list-style: none;
+}
+[data-formation] .fx-marge-legende li::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 14px;
+  margin-right: 8px;
+  border: 2px solid var(--fx-bleu);
+  background: var(--fx-bleu);
+  vertical-align: -2px;
+}
+[data-formation] .fx-marge-legende [data-forme='creuse']::before {
+  width: 14px;
+  border-color: var(--fx-t1);
+  background: transparent;
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-marge-dessin path,
+  [data-formation] .fx-marge-creux,
+  [data-formation] .fx-marge-plein,
+  [data-formation] .fx-marge-lu,
+  [data-formation] .fx-marge-legende li::before {
+    forced-color-adjust: none;
+  }
+  [data-formation] .fx-marge-dessin [data-trait='equite'] {
+    stroke: Highlight;
+  }
+  [data-formation] .fx-marge-dessin [data-trait='bande'] {
+    fill: Highlight;
+  }
+  [data-formation] .fx-marge-dessin [data-trait='solde'],
+  [data-formation] .fx-marge-dessin [data-trait='niveau'] {
+    stroke: CanvasText;
+  }
+  [data-formation] .fx-marge-creux,
+  [data-formation] .fx-marge-legende [data-forme='creuse']::before {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+  [data-formation] .fx-marge-plein,
+  [data-formation] .fx-marge-legende [data-forme='pleine']::before {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  [data-formation] .fx-marge-remise,
+  [data-formation] .fx-marge-doigt {
+    border-left-color: CanvasText;
+  }
+  [data-formation] .fx-marge-lu {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+/* « Le plancher qui suit »: one floor per view, a line of ink ; the evenings behind the hand are faint, never hidden. The
+   buttons of the views (.fx-vues, drawn once in the RSI block) stand here on two clean rows, never one alone: « Fixe » on the left, the two floors that follow one under the other, each name on one line,
+   at 320 px as at 1280. Without a script the three views stand one under the
+   other, each named. The margin of the evening is a short upright stroke from the account down to the floor. */
+[data-formation] .fx-marge .fx-vues {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+[data-formation] .fx-marge .fx-vues .fx-carte-bouton {
+  justify-content: flex-start;
+}
+[data-formation] .fx-marge .fx-vues .fx-carte-bouton:first-child {
+  grid-row: span 2;
+}
+/* On a desk the three fit on one line: two rows beside « Fixe » looked like a row that had broken. */
+@container fx-surface (min-width: 640px) {
+  [data-formation] .fx-marge .fx-vues {
+    display: flex;
+  }
+}
+[data-formation] .fx-marge-vue + .fx-marge-vue {
+  margin-top: 24px;
+}
+[data-formation] .fx-marge-nom {
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+[data-formation] [data-dessin='plancher'] .fx-marge-doigt {
+  margin-left: -1px;
+  border-left: 2px solid var(--fx-t1);
+}
+[data-formation] .fx-marge-mot[data-mot='compte'] {
+  width: min-content;
+  margin-top: -40px;
+  white-space: normal;
+}
+[data-formation] .fx-marge-dessin [data-trait='compte'] {
+  stroke: var(--fx-bleu);
+  stroke-width: 2.5px;
+}
+[data-formation] .fx-marge-dessin [data-trait='plancher'] {
+  stroke: var(--fx-t1);
+  stroke-width: 2.5px;
+}
+[data-formation] .fx-marge-colonne {
+  position: absolute;
+  top: 20px;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid var(--fx-t3);
+}
+[data-formation] .fx-marge-colonne .fx-marge-mot {
+  top: -20px;
+  left: 0;
+}
+[data-formation] .fx-marge-perle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-marge-mot[data-plancher] {
+  margin-left: 6px;
+  color: var(--fx-t1);
+  transform: none;
+}
+[data-formation] .fx-marge-dessin [data-avant] {
+  opacity: 0.3;
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-marge-perle,
+  [data-formation] .fx-marge-colonne {
+    forced-color-adjust: none;
+  }
+  [data-formation] .fx-marge-dessin [data-trait='compte'] {
+    stroke: Highlight;
+  }
+  [data-formation] .fx-marge-dessin [data-trait='plancher'] {
+    stroke: CanvasText;
+  }
+  [data-formation] .fx-marge-perle {
+    background: Highlight;
+  }
+  [data-formation] .fx-marge-colonne {
+    border-left-color: CanvasText;
+  }
+}
+@media print {
+  [data-formation] .fx-marge .fx-vues {
+    display: none;
+  }
+}
+/* MARGE fin */
+/* TRIER debut: the sorting game of five cards (prop firms, TradingView), trier.tsx. One element at a time, large, its
+   cases as buttons ; the answer under them at once ; at the end each element in ITS case, a hollow ring on the ones he
+   filed elsewhere (a filled one on the others), never a colour alone. Plain shapes and plain colours only: no mask, no
+   colour mixed. Without script and on paper: the list, the cases and the folded answers (data-mode='papier'). */
+[data-formation] .fx-trier-regle {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-courant, 15px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+[data-formation] .fx-trier[data-mode='jeu'] .fx-trier-papier {
+  display: none;
+}
+[data-formation] .fx-trier-cases-papier {
+  margin: 0 0 10px;
+  color: var(--fx-t2);
+  font-size: var(--fx-sch-courant, 15px);
+  font-weight: 600;
+  line-height: 1.4;
+}
+[data-formation] .fx-trier-liste,
+[data-formation] .fx-trier-reponses {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 24px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort, 17px);
+  line-height: 1.47;
+}
+[data-formation] .fx-trier-reponses {
+  gap: 14px;
+  font-size: var(--fx-sch-courant, 15px);
+}
+[data-formation] .fx-trier-reponses p {
+  margin: 0;
+}
+[data-formation] .fx-trier-papier .fx-carte-repli {
+  margin-top: 16px;
+}
+
+[data-formation] .fx-trier-pile {
+  display: grid;
+}
+[data-formation] .fx-trier-pile > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+[data-formation] .fx-trier-pile > div:not([data-vue]) {
+  visibility: hidden;
+}
+[data-formation] .fx-trier-pile p {
+  margin: 0;
+}
+[data-formation] .fx-trier-jeu :focus:not(:focus-visible) {
+  outline: none;
+}
+[data-formation] .fx-trier-rang {
+  color: var(--fx-t2);
+  font-size: var(--fx-sch-petit, 15px);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+[data-formation] .fx-trier-pile .fx-trier-element {
+  margin-top: 6px;
+  padding: 18px 20px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-grand, 21px);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+[data-formation] .fx-trier-cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+[data-formation] .fx-trier-cases .fx-btn {
+  min-height: 52px;
+  padding: 10px 16px;
+  line-height: 1.25;
+  text-align: center;
+}
+[data-formation] .fx-trier-cases .fx-btn[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px currentColor;
+}
+[data-formation] .fx-trier-cases .fx-btn[data-bonne] {
+  background: var(--fx-remplir);
+  color: var(--fx-sur-remplir);
+}
+[data-formation] .fx-trier-cases .fx-btn[aria-disabled='true'] {
+  cursor: default;
+}
+[data-formation] .fx-trier-pile .fx-trier-verdict {
+  margin-top: 20px;
+  color: var(--fx-bleu-texte);
+  font-size: var(--fx-sch-fort, 17px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+[data-formation] .fx-trier-pile .fx-trier-pourquoi {
+  margin-top: 6px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort, 17px);
+  line-height: 1.47;
+  text-wrap: pretty;
+}
+[data-formation] .fx-trier-gestes {
+  display: flex;
+  min-height: 52px;
+  margin-top: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-formation] .fx-trier-reponse > [data-vue] {
+    animation: fx-trier-paraitre var(--fx-d-contenu) var(--fx-reponse) backwards;
+  }
+}
+@keyframes fx-trier-paraitre {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-formation] .fx-trier-bilan-titre {
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-fort, 17px);
+  font-weight: 600;
+  line-height: 1.4;
+}
+[data-formation] .fx-trier-rangement {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+[data-formation] .fx-trier-casier {
+  padding: 14px 16px;
+}
+[data-formation] .fx-trier-casier-nom {
+  margin: 0 0 8px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-courant, 15px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+[data-formation] .fx-trier-casier ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-formation] .fx-trier-casier li {
+  position: relative;
+  padding-left: 22px;
+  color: var(--fx-t1);
+  font-size: var(--fx-sch-courant, 15px);
+  line-height: 1.45;
+}
+[data-formation] .fx-trier-casier li::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--fx-bleu);
+  border-radius: 50%;
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-trier-casier li[data-revoir]::before {
+  background: transparent;
+}
+[data-formation] .fx-trier-choix {
+  display: block;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+[data-formation] .fx-trier-vide {
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+@container fx-surface (min-width: 640px) {
+  [data-formation] .fx-trier-rangement {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media print {
+  [data-formation] .fx-trier-jeu {
+    display: none;
+  }
+  [data-formation] .fx-trier[data-mode='jeu'] .fx-trier-papier {
+    display: block;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-trier-casier li::before {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+  [data-formation] .fx-trier-casier li[data-revoir]::before {
+    background: Canvas;
+  }
+  [data-formation] .fx-trier-cases .fx-btn[data-bonne] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+/* TRIER fin */
+/* RSI DIVERGENCE debut: the price and its RSI on the same time (module 2). Plain shapes and plain colours only: no
+   mask, no colour mixed. The buttons of the views (.fx-vues, vues.tsx) are shared with the ray of the same module: the
+   chosen one says it by its filled round and its edge, never by the colour alone. No dashed line: here it would say
+   « switched off ». */
+[data-formation] .fx-vues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+[data-formation] .fx-vues .fx-carte-bouton::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--fx-t3);
+  border-radius: 50%;
+}
+[data-formation] .fx-vues .fx-carte-bouton[aria-pressed='true'] {
+  border-color: var(--fx-bleu);
+}
+[data-formation] .fx-vues .fx-carte-bouton[aria-pressed='true']::before {
+  border-color: var(--fx-bleu);
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-rsi-vue + .fx-rsi-vue {
+  margin-top: 24px;
+}
+[data-formation] .fx-rsi-nom {
+  margin: 0 0 8px;
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-formation] .fx-rsi-dessin {
+  position: relative;
+  height: 320px;
+}
+[data-formation] .fx-rsi-fils {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-formation] .fx-rsi-fils path {
+  fill: none;
+  stroke: var(--fx-t1);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-formation] .fx-rsi-fils [data-fil='prix'] {
+  stroke: var(--fx-t2);
+}
+[data-formation] .fx-rsi-fils [data-fil='rsi'] {
+  stroke: var(--fx-bleu);
+  stroke-width: 2px;
+}
+[data-formation] .fx-rsi-suite {
+  position: absolute;
+  top: 10%;
+  bottom: 4%;
+  border-radius: 4px;
+  background: var(--fx-filet);
+}
+[data-formation] .fx-rsi-niveau {
+  position: absolute;
+  right: 12%;
+  left: 2%;
+  height: 0;
+  border-top: 1px solid var(--fx-t3);
+}
+[data-formation] .fx-rsi-echelle {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  margin-left: 8px;
+  color: var(--fx-t2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: 20px;
+  transform: translateY(-50%);
+}
+[data-formation] .fx-rsi-creux {
+  position: absolute;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--fx-t1);
+  border-radius: 50%;
+}
+[data-formation] .fx-rsi-mot {
+  position: absolute;
+  top: 0;
+  left: 2%;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 20px;
+  white-space: nowrap;
+}
+[data-formation] .fx-rsi-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  list-style: none;
+}
+[data-formation] .fx-rsi-legende li::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 0;
+  margin-right: 8px;
+  border-top: 2px solid var(--fx-t1);
+  vertical-align: middle;
+}
+[data-formation] .fx-rsi-legende [data-forme='bande']::before {
+  height: 12px;
+  border: 1px solid var(--fx-t3);
+  border-radius: 2px;
+  background: var(--fx-filet);
+}
+[data-formation] .fx-rsi-legende [data-forme='descend']::before {
+  transform: rotate(20deg);
+}
+[data-formation] .fx-rsi-legende [data-forme='monte']::before {
+  transform: rotate(-20deg);
+}
+@media print {
+  [data-formation] .fx-vues {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-rsi-fils path {
+    stroke: CanvasText;
+  }
+  [data-formation] .fx-rsi-fils [data-fil='rsi'] {
+    stroke: Highlight;
+  }
+  [data-formation] .fx-rsi-niveau {
+    border-top-color: GrayText;
+  }
+  [data-formation] .fx-rsi-suite,
+  [data-formation] .fx-rsi-legende [data-forme='bande']::before {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  [data-formation] .fx-rsi-creux,
+  [data-formation] .fx-rsi-legende li::before {
+    border-color: CanvasText;
+  }
+  [data-formation] .fx-vues .fx-carte-bouton[aria-pressed='true']::before {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+  }
+}
+/* RSI DIVERGENCE fin */
+/* RAYON OU LIGNE debut: the same level, by the line or by the ray (module 2). The candles are the market's
+   (.fx-bougies) ; the level is drawn in two pieces, the left one empties toward its point when the ray is chosen (a slide
+   of its scale, none under reduced motion). Plain shapes and plain colours only. The buttons are .fx-vues (RSI block). */
+[data-formation] .fx-rayon-vue + .fx-rayon-vue {
+  margin-top: 24px;
+}
+[data-formation] .fx-rayon-nom {
+  margin: 0 0 8px;
+  color: var(--fx-t1);
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-formation] .fx-rayon-dessin {
+  position: relative;
+  max-width: 560px;
+  margin-inline: auto;
+}
+[data-formation] .fx-rayon-trait {
+  position: absolute;
+  height: 0;
+  margin-top: -1px;
+  border-top: 2px solid var(--fx-bleu);
+  transform-origin: right center;
+}
+[data-formation] .fx-rayon-trait[data-vide] {
+  transform: scaleX(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-formation] .fx-rayon-trait {
+    transition: transform var(--fx-d-contenu) ease-out;
+  }
+}
+[data-formation] .fx-rayon-point {
+  position: absolute;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--fx-bleu);
+  border-radius: 50%;
+  background: var(--fx-matiere);
+}
+[data-formation] .fx-rayon-legende {
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--fx-t2);
+  font-size: 14px;
+  letter-spacing: 0;
+  list-style: none;
+}
+[data-formation] .fx-rayon-legende li::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid var(--fx-bleu);
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-rayon-trait {
+    border-top-color: Highlight;
+  }
+  [data-formation] .fx-rayon-point,
+  [data-formation] .fx-rayon-legende li::before {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Canvas;
+  }
+}
+/* RAYON OU LIGNE fin */
 /* MODULES 2 A 5 fin */
 
 /* APPRENDRE debut */
@@ -16244,9 +17356,9 @@
   }
 }
 /* APPRENDRE fin */
-/* REFERENCES-LUMIERE, LOT-M1 : four references everybody knows, drawn in the language of the formation (no photo, no
+/* REFERENCES-LUMIERE, LOT-M1 : three references everybody knows, drawn in the language of the formation (no photo, no
    image fetched ; a logo only where it helps the eye, redrawn by hand in one ink, never a broker's: here the mark of
-   Super Bowl XLIX): Robinhood's confetti, the floor of the Swiss National Bank in 2015, Madoff's curve, the pass
+   Super Bowl XLIX): Robinhood's confetti, the floor of the Swiss National Bank in 2015, the pass
    of Super Bowl XLIX. Each sits in its frame (ref-cadre.tsx). At rest, on the server and under reduced motion, every
    drawing is final ; its motion plays once at its entry from below (`data-joue`), `backwards` only, so nothing is kept
    after its end. No red, no green: they stay on the candles of the market ; one light, no shadow, no halo. */
@@ -16254,19 +17366,13 @@
   :is(
     .fx-ref-robinhood-confettis-scene,
     .fx-ref-bns-2015-scene,
-    .fx-ref-madoff-courbe-scene,
     .fx-ref-resulting-super-bowl-scene
   ) {
   display: block;
   width: 100%;
 }
 [data-formation]
-  :is(
-    .fx-ref-robinhood-confettis-jeu,
-    .fx-ref-bns-2015-jeu,
-    .fx-ref-madoff-courbe-jeu,
-    .fx-ref-resulting-super-bowl-jeu
-  ) {
+  :is(.fx-ref-robinhood-confettis-jeu, .fx-ref-bns-2015-jeu, .fx-ref-resulting-super-bowl-jeu) {
   display: grid;
   justify-items: center;
   gap: 16px;
@@ -16276,7 +17382,6 @@
   :is(
     .fx-ref-robinhood-confettis-dessin,
     .fx-ref-bns-2015-dessin,
-    .fx-ref-madoff-courbe-dessin,
     .fx-ref-resulting-super-bowl-dessin
   ) {
   display: block;
@@ -16289,7 +17394,6 @@
   :is(
     .fx-ref-robinhood-confettis-dessin,
     .fx-ref-bns-2015-dessin,
-    .fx-ref-madoff-courbe-dessin,
     .fx-ref-resulting-super-bowl-dessin
   )
   text {
@@ -16302,7 +17406,6 @@
   :is(
     .fx-ref-robinhood-confettis-dessin,
     .fx-ref-bns-2015-dessin,
-    .fx-ref-madoff-courbe-dessin,
     .fx-ref-resulting-super-bowl-dessin
   )
   :is(line, polyline, path) {
@@ -16316,7 +17419,6 @@
   :is(
     .fx-ref-robinhood-confettis-legende,
     .fx-ref-bns-2015-legende,
-    .fx-ref-madoff-courbe-legende,
     .fx-ref-resulting-super-bowl-legende
   ) {
   max-width: 560px;
@@ -16386,45 +17488,6 @@
 }
 [data-formation] .fx-ref-bns-2015-dessin .fx-ref-bns-2015-fort {
   fill: var(--fx-t1);
-}
-
-/* The regular curve in the first text, the market in the trace: the eye goes to the one that is too clean. */
-[data-formation] .fx-ref-madoff-courbe-axe {
-  stroke: var(--fx-filet);
-}
-[data-formation] .fx-ref-madoff-courbe-marche {
-  stroke: var(--fx-t3);
-}
-[data-formation] .fx-ref-madoff-courbe-reguliere {
-  stroke: var(--fx-t1);
-}
-[data-formation] .fx-ref-madoff-courbe-cles {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 20px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--fx-t2);
-  font-size: 15px;
-  line-height: 1.3;
-  letter-spacing: 0;
-}
-[data-formation] .fx-ref-madoff-courbe-cles li {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-[data-formation] .fx-ref-madoff-courbe-trait {
-  width: 20px;
-  border-top: 1.5px solid var(--fx-t3);
-}
-[data-formation] .fx-ref-madoff-courbe-cles [data-serie='reguliere'] {
-  color: var(--fx-t1);
-}
-[data-formation] .fx-ref-madoff-courbe-cles [data-serie='reguliere'] .fx-ref-madoff-courbe-trait {
-  border-top-color: var(--fx-t1);
 }
 
 /* The mark of the game above the field, one ink like a logo printed in one colour: the trophy filled, its laces cut in
@@ -16558,19 +17621,6 @@
   }
   [data-formation] .fx-ref-bns-2015-jeu[data-joue] .fx-ref-bns-2015-fin {
     animation: fx-ref-parait var(--fx-d-petit) var(--fx-reponse) 1600ms backwards;
-  }
-
-  [data-formation] .fx-ref-madoff-courbe-jeu[data-joue] .fx-ref-madoff-courbe-marche {
-    animation: fx-ref-trace var(--fx-d-contenu) linear 100ms backwards;
-  }
-  [data-formation] .fx-ref-madoff-courbe-jeu[data-joue] [data-serie='marche'] {
-    animation: fx-ref-parait var(--fx-d-petit) var(--fx-reponse) 300ms backwards;
-  }
-  [data-formation] .fx-ref-madoff-courbe-jeu[data-joue] .fx-ref-madoff-courbe-reguliere {
-    animation: fx-ref-trace var(--fx-d-contenu) linear 800ms backwards;
-  }
-  [data-formation] .fx-ref-madoff-courbe-jeu[data-joue] [data-serie='reguliere'] {
-    animation: fx-ref-parait var(--fx-d-petit) var(--fx-reponse) 1000ms backwards;
   }
 
   [data-formation] .fx-ref-resulting-super-bowl-jeu[data-joue] .fx-ref-resulting-super-bowl-passe {
@@ -16822,34 +17872,40 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* The cover is matter lit on its top and right edges ; the tape is matter, its quotes in the second text, the reversal
-   that comes back in his blue. */
-[data-formation] .fx-ref-reminiscences-couverture {
-  fill: var(--fx-matiere-2);
-  stroke: var(--fx-filet);
-  stroke-width: 1.5px;
-  vector-effect: non-scaling-stroke;
-}
-[data-formation] .fx-ref-reminiscences-arete {
-  stroke: var(--fx-arete);
-}
+/* The title stands open in the light under one short stroke of his blue ; the tape is a line of quotes with its crowd
+   under it, gone at both ends, and the reversal that comes back is the only thing lit. No surface, no frame. */
 [data-formation] .fx-ref-reminiscences-dessin .fx-ref-reminiscences-titre {
   fill: var(--fx-t1);
+  font-size: 25px;
+  font-weight: 700;
 }
 [data-formation] .fx-ref-reminiscences-dessin .fx-ref-reminiscences-auteur {
   font-weight: 400;
 }
-[data-formation] .fx-ref-reminiscences-filet {
-  stroke: var(--fx-t3);
+[data-formation] .fx-ref-reminiscences-dessin .fx-ref-reminiscences-filet {
+  stroke: var(--fx-bleu);
+  stroke-width: 3px;
 }
-[data-formation] .fx-ref-reminiscences-ruban {
-  fill: var(--fx-matiere-2);
+/* The tape goes out at both ends: its mask reads how opaque the edge is, never a colour. */
+[data-formation] .fx-ref-reminiscences-bords {
+  mask-type: alpha;
 }
 [data-formation] .fx-ref-reminiscences-cours {
   stroke: var(--fx-t2);
 }
-[data-formation] .fx-ref-reminiscences-motif {
+[data-formation] .fx-ref-reminiscences-foule {
+  stroke: var(--fx-t3);
+}
+[data-formation] .fx-ref-reminiscences-dessin .fx-ref-reminiscences-motif polyline {
   stroke: var(--fx-bleu);
+  stroke-width: 2.5px;
+}
+[data-formation]
+  .fx-ref-reminiscences-dessin
+  .fx-ref-reminiscences-motif
+  .fx-ref-reminiscences-lueur {
+  stroke-width: 10px;
+  opacity: 0.22;
 }
 /* One car in the first text, its lines cut in the matter ; tyres in the second text with their sidewall and rim ; a
    plain helmet in his blue ; the rain, the lifted water and the track in the trace ; the sun top right, hollow. */
@@ -18425,7 +19481,7 @@
   }
 }
 
-/* Lot avant-test (B2): a minimal style for the before-test and its end block, made of the module's own tokens only.
+/* A minimal style for the before-test and its end block, made of the module's own tokens only.
    No new direction: the direction A (the light) will be carried over the whole module later. */
 [data-formation] .fx-avant-test-question {
   display: grid;
@@ -18578,3 +19634,599 @@
     color: var(--fx-t1);
   }
 }
+/* GRAPHIQUE: the real chart of a card (`::: graphique`, bloc-graphique.tsx). Two heights, those of CADRES_GRAPHIQUE
+   (graphique.ts), which finds each word a free place: a height changed here is changed there. The candles are those of the
+   other drawings, sharp and thinner when the market is long ; every mark keeps its size at every width. */
+[data-formation] .fx-graphique-tete {
+  margin: 0 0 8px;
+  color: var(--fx-t2);
+  font-size: 14px;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+[data-formation] .fx-graphique-tete b {
+  margin-right: 4px;
+  color: var(--fx-t1);
+  font-weight: 600;
+}
+[data-formation] .fx-graphique-champ {
+  position: relative;
+  height: 240px;
+}
+[data-formation] .fx-graphique-champ > * {
+  position: absolute;
+  inset: 0;
+}
+[data-formation] .fx-graphique-bougies {
+  --fx-bougie-r: 1.5px;
+}
+/* Sharp: no glow around them, by day either (the rule of the other drawings names .light). */
+[data-formation] .fx-graphique .fx-graphique-bougies > .fx-bougies-sens[data-bougie] {
+  filter: none;
+}
+[data-formation] .fx-graphique .fx-bougies-sens line {
+  stroke-width: 1.5px;
+}
+[data-formation] .fx-graphique[data-dense] .fx-graphique-bougies {
+  --fx-bougie-r: 0.5px;
+}
+[data-formation] .fx-graphique[data-dense] .fx-bougies-sens line {
+  stroke-width: 1px;
+}
+[data-formation] .fx-graphique [data-marque] {
+  position: absolute;
+  box-sizing: border-box;
+}
+[data-formation] .fx-graphique :is([data-marque='zone'], [data-marque='poussee']) {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fx-bleu) 38%, transparent);
+}
+.light [data-formation] .fx-graphique :is([data-marque='zone'], [data-marque='poussee']) {
+  background: color-mix(in srgb, var(--fx-bleu) 20%, transparent);
+}
+[data-formation] .fx-graphique [data-marque='poussee'] {
+  border: 1px solid color-mix(in srgb, var(--fx-bleu) 60%, transparent);
+}
+[data-formation] .fx-graphique [data-marque='position'] {
+  background: color-mix(in srgb, var(--fx-bleu) 22%, transparent);
+}
+[data-formation] .fx-graphique [data-marque='position'][data-part='perte'] {
+  background: color-mix(in srgb, var(--fx-t2) 22%, transparent);
+}
+[data-formation] .fx-graphique [data-marque='trait'] {
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-graphique [data-marque='accolade'] {
+  height: 6px;
+  margin-top: 3px;
+  border: 1.5px solid var(--fx-t2);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+}
+[data-formation] .fx-graphique [data-marque='accolade'][data-cote='dessus'] {
+  margin-top: -9px;
+  border-top: 1.5px solid var(--fx-t2);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
+[data-formation] .fx-graphique [data-marque='origine'] {
+  margin: -21px 0 0 -7px;
+  fill: var(--fx-bleu);
+}
+[data-formation] .fx-graphique [data-marque='origine'][data-sens='achat'] {
+  margin-top: 5px;
+}
+[data-formation] .fx-graphique [data-marque='chemin'] {
+  inset: 0;
+  overflow: visible;
+  fill: var(--fx-bleu);
+  stroke: var(--fx-bleu);
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+}
+[data-formation] .fx-graphique [data-marque='chemin'] circle {
+  stroke: none;
+}
+[data-formation] .fx-graphique [data-mot] {
+  position: absolute;
+  color: var(--fx-t1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+/* The key: the words that found no free place on the market, each beside the sample of its mark. */
+[data-formation] .fx-graphique-cle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fx-t1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+[data-formation] .fx-graphique-cle li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-formation] .fx-graphique .fx-graphique-cle [data-marque] {
+  position: static;
+  flex: none;
+  width: 24px;
+  height: 12px;
+  margin: 0;
+  border-radius: 4px;
+}
+[data-formation]
+  .fx-graphique
+  .fx-graphique-cle
+  :is([data-marque='trait'], [data-marque='chemin']) {
+  height: 2.5px;
+  background: var(--fx-bleu);
+}
+[data-formation] .fx-graphique-legende {
+  margin: 16px 0 0;
+  text-wrap: pretty;
+}
+@container fx-surface (min-width: 560px) {
+  [data-formation] .fx-graphique-champ {
+    height: 340px;
+  }
+}
+/* The candles settle once, from left to right ; the marks come when the market is there. Then nothing moves. */
+/* SEQUENCES debut */
+@media (prefers-reduced-motion: no-preference) {
+  [data-formation] .fx-graphique-champ[data-joue] .fx-bougie {
+    animation: fx-graphique-pose var(--fx-d-contenu) var(--fx-reponse)
+      min(calc(var(--part) * 800ms), 800ms) backwards;
+  }
+  [data-formation] .fx-graphique-champ[data-joue] > :is(.fx-graphique-fond, .fx-graphique-reperes) {
+    animation: fx-graphique-vient var(--fx-d-contenu) var(--fx-reponse) var(--fx-d-scene) backwards;
+  }
+}
+/* SEQUENCES fin */
+@keyframes fx-graphique-pose {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes fx-graphique-vient {
+  from {
+    opacity: 0;
+  }
+}
+@media screen {
+  [data-formation] .fx-graphique[data-attente] {
+    display: none;
+  }
+}
+@media (scripting: none) {
+  [data-formation] .fx-graphique[data-attente] {
+    display: block;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation]
+    .fx-graphique
+    :is([data-marque='zone'], [data-marque='poussee'], [data-marque='position']) {
+    border: 1px solid CanvasText;
+  }
+  [data-formation] .fx-graphique [data-marque='trait'] {
+    background: CanvasText;
+  }
+  [data-formation] .fx-graphique :is([data-marque='origine'], [data-marque='chemin']) {
+    fill: CanvasText;
+    stroke: CanvasText;
+  }
+}
+/* GRAPHIQUE fin */
+/* TRACES: two shapes drawn by hand (deux-traces.tsx), at one scale: one under the other on a phone, side by side when wide.
+   The line keeps its width at every size, in the blue of a path on a chart. */
+[data-formation] .fx-traces-champ {
+  display: grid;
+  gap: 24px;
+}
+[data-formation] .fx-traces-nom {
+  margin: 0 0 8px;
+  color: var(--fx-t1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+[data-formation] .fx-traces svg {
+  display: block;
+  width: calc(var(--part) * 100%);
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: var(--fx-bleu);
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-formation] .fx-traces svg path {
+  stroke-width: 8px;
+}
+[data-formation] .fx-traces-legende {
+  margin: 16px 0 0;
+  text-wrap: pretty;
+}
+@container fx-surface (min-width: 560px) {
+  [data-formation] .fx-traces-champ {
+    grid-template-columns: var(--colonnes);
+    gap: 40px;
+  }
+  [data-formation] .fx-traces svg {
+    width: 100%;
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-traces svg {
+    stroke: CanvasText;
+  }
+}
+/* TRACES fin */
+
+/* ECRANS debut */
+/* The first look: the poster that plays, the options he touches, the instruction he can read, one left
+   edge on a wide screen. */
+/* The play button is the whole image, its round is what shows: the floor's own black (or white) under a ring of the
+   text's colour, so it is read on the light behind it in both themes. Never blue: one filled button per screen. */
+[data-formation] .fx-affiche-lecture {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fx-t1);
+  cursor: pointer;
+}
+/* On the living light, the round hangs right under its line: the line and its bead stay whole. */
+[data-formation] .fx-plaque-lumiere + .fx-affiche-lecture {
+  padding-top: 13.5%;
+}
+[data-formation] .fx-affiche-rond {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 72px;
+  height: 72px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fx-sol) 88%, transparent);
+}
+[data-formation] .fx-affiche-rond > svg {
+  width: 28px;
+  height: 28px;
+  margin-left: 4px; /* the weight of a triangle is on its left: set on its centre, it reads off it */
+  fill: currentColor;
+}
+/* The plate clips what passes its box: the ring is the plate's own outline, drawn outside it, as for the player. */
+[data-formation] .fx-affiche:has(> .fx-affiche-lecture:focus-visible) {
+  outline: 2px solid var(--fx-anneau);
+  outline-offset: 3px;
+}
+[data-formation] .fx-affiche-lecture:focus-visible {
+  outline: none;
+}
+@media (hover: hover) {
+  [data-formation] .fx-affiche-lecture:hover > .fx-affiche-rond {
+    background: var(--fx-sol);
+  }
+}
+
+/* The options of the question a card opens on, once the page is alive: the rows of the list they replace, a native round
+   in place of its dot. The choice is said twice, by the round and by the blue. */
+[data-formation] .fx-bloc-choix {
+  margin: var(--fx-bloc-pas) 0 0;
+}
+[data-formation] .fx-bloc-choix > label {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: var(--fx-bloc-option) 0;
+  border-bottom: 1px solid var(--fx-bloc-trait);
+  color: var(--fx-t1);
+  font-size: var(--fx-bloc-texte-taille);
+  line-height: 1.5;
+  cursor: pointer;
+}
+[data-formation] .fx-bloc-choix > label:first-child {
+  border-top: 1px solid var(--fx-bloc-trait);
+}
+[data-formation] .fx-bloc-choix input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+  accent-color: var(--fx-bleu);
+  color-scheme: dark; /* a white disc on black reads as already chosen */
+}
+.light [data-formation] .fx-bloc-choix input {
+  color-scheme: light;
+}
+[data-formation] .fx-bloc-choix > label:has(input:checked),
+[data-formation] .fx-carte-texte > .fx-carte-ton-choix {
+  color: var(--fx-bleu-texte);
+}
+
+/* The instruction of the production: its first sentence, then air, then the rest ; the way without the tool, folded right
+   under the question it belongs to. */
+[data-formation] .fx-question-consigne {
+  gap: 14px;
+}
+[data-formation] .fx-carte-corps > .fx-question-et-cas {
+  display: grid;
+  gap: 12px;
+  margin-top: var(--fx-rythme-section);
+}
+/* Its title may be a whole sentence of the card: two lines on a phone, never cut. */
+[data-formation] .fx-question-cas > .fx-carte-bouton {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-block: 10px;
+  border-radius: var(--fx-carte-rayon);
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+}
+[data-formation] .fx-carte-corps > .fx-question-et-cas + * {
+  margin-top: var(--fx-rythme-section);
+}
+
+/* His words, quoted: lighter and smaller than the title of the card, which they fought (59 of them, one rule). */
+[data-formation] .fx-citation-texte {
+  font-size: clamp(20px, 5.4vw, 24px);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* A wide screen: a drawing, a photo or a table may be wider than the text ; its title, its legend and its buttons start
+   on the left edge of the text, never on its own (two left edges on one page). A tool made of words and fields, with
+   nothing to widen, takes the column whole. `width` holds where the plate is a grid: a margin alone would shrink them. */
+@media (min-width: 1024px) {
+  [data-formation]
+    .fx-carte-schema
+    > :is(
+      .fx-carte-schema-tete,
+      .fx-carte-schema-pied,
+      .fx-carte-repli,
+      .fx-vues,
+      .fx-pf-phrases,
+      .fx-pf-modele,
+      .fx-m25b-phrases,
+      .fx-marge-legende,
+      .fx-traces-champ,
+      .fx-traces-legende,
+      .fx-large-meme,
+      .fx-mesurer-mots,
+      .fx-ecart-lignes,
+      .fx-non-marche,
+      .fx-non-zone,
+      .fx-cases-ensuite,
+      .fx-vingt-credit,
+      .fx-vingt-etape
+    ),
+  [data-formation] .fx-analogie > :is(.fx-analogie-libelle, .fx-carte-texte),
+  [data-formation] .fx-reunions > .fx-reunions-consigne,
+  [data-formation] .fx-capture[data-large] > figcaption {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--fx-carte-colonne);
+    margin-inline: auto;
+  }
+  [data-formation]
+    .fx-carte-corps
+    > .fx-carte-schema:is(
+      .fx-sim,
+      [data-schema='ton-risque'],
+      [data-schema='trier'],
+      [data-schema='cinq-profils'],
+      [data-schema='fait-carte-6'],
+      [data-schema='pose-ta-zone'],
+      [data-schema='compare-les-poussees'],
+      [data-schema='coup-d-oeil']
+    ) {
+    max-width: var(--fx-carte-colonne);
+    margin-inline: auto;
+  }
+  [data-formation] .fx-carte-schema > :is(.fx-ref-photo, [class$='-legende'][class*='fx-ref-']) {
+    margin-inline: max(0px, (100% - var(--fx-carte-colonne)) / 2) auto;
+  }
+  /* The real chart: its field starts on that edge too, and goes wider on the right alone. */
+  [data-formation] .fx-graphique > * {
+    margin-left: max(0px, (100% - var(--fx-carte-colonne)) / 2);
+  }
+  [data-formation] .fx-graphique > :not(.fx-graphique-champ) {
+    max-width: var(--fx-carte-colonne);
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-bloc-choix > label {
+    border-color: CanvasText;
+  }
+}
+/* ECRANS fin */
+
+/* SOUS-TITRES debut */
+/* The words of the video, under its image and never over it. The two take the place of the poster in the grid. */
+[data-formation] .fx-affiche-et-paroles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+[data-formation] .fx-module > .fx-affiche-et-paroles {
+  grid-area: affiche;
+}
+[data-formation] .fx-st {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+/* Every text lies in the same cell: the longest ones, unseen, hold the height, so a line that comes or goes moves
+   nothing, at any width and any letter size. */
+[data-formation] .fx-st-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--fx-plan-fond);
+  box-shadow: var(--fx-plan-ombre);
+}
+[data-formation] .fx-st-ligne > p {
+  grid-area: 1 / 1;
+  align-self: center;
+  margin: 0;
+  color: var(--fx-t1);
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+[data-formation] .fx-st-ligne > .fx-st-cale {
+  visibility: hidden;
+}
+/* Wide enough for 42 signs: the two lines are cut where his sentence breathes ; narrower, they flow. */
+@container (min-width: 30rem) {
+  [data-formation] .fx-st-ligne > p {
+    font-size: 1.25rem;
+    white-space: pre-line;
+  }
+}
+[data-formation] .fx-st-gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-formation] .fx-st-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--fx-t3);
+  border-radius: 22px;
+  background: none;
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.375;
+  text-align: left;
+  cursor: pointer;
+}
+[data-formation] .fx-st-bouton > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+[data-formation] .fx-st-bouton:is([aria-pressed='true'], [aria-expanded='true']) {
+  border-color: var(--fx-t1);
+  background: var(--fx-plan-fond);
+  box-shadow: inset 0 0 0 1px var(--fx-t1);
+}
+[data-formation] .fx-st-panne,
+[data-formation] .fx-st-aide {
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+[data-formation] .fx-st-panne:empty {
+  display: none;
+}
+[data-formation] .fx-st-paroles {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+/* The whole text in a box of its own: the image stays near the sentence he touches. */
+[data-formation] .fx-st-paroles > ol {
+  max-height: min(60vh, 34rem);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  background: var(--fx-plan-fond);
+  box-shadow: var(--fx-plan-ombre);
+  list-style: none;
+}
+[data-formation] .fx-st-paroles button {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+[data-formation] .fx-st-minute {
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.7;
+}
+/* The sentence of the moment: a bar and a weight, never a colour alone. */
+[data-formation] .fx-st-paroles button[aria-current] {
+  padding-left: 5px;
+  border-left: 3px solid var(--fx-bleu);
+  font-weight: 600;
+}
+[data-formation] .fx-st :is(.fx-st-bouton, .fx-st-paroles button):focus-visible {
+  outline: 2px solid var(--fx-anneau);
+  outline-offset: -2px;
+}
+[data-formation] .fx-st-retire {
+  padding: 10px 8px;
+  color: var(--fx-t2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+@media (hover: hover) {
+  [data-formation] .fx-st-bouton:hover,
+  [data-formation] .fx-st-paroles button:hover {
+    background: var(--fx-plan-fond);
+    text-decoration-line: underline;
+    text-underline-offset: 3px;
+  }
+}
+/* Forced colours remove the fills and the shadows: the boxes and the touch that is on keep an edge. */
+@media (forced-colors: active) {
+  [data-formation] .fx-st-ligne,
+  [data-formation] .fx-st-paroles > ol {
+    border: 1px solid CanvasText;
+  }
+  [data-formation] .fx-st-bouton:is([aria-pressed='true'], [aria-expanded='true']) {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+}
+/* SOUS-TITRES fin */

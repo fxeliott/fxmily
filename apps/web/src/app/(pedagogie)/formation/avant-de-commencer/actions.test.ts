@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CLE_ENTREE, EvenementSchema } from '@/lib/pedagogie/evenements';
+import { versionDesMots } from '@/lib/pedagogie/mots-du-suivi';
 
 /**
  * Article 82: the two buttons of « Avant de commencer ». His choice by the one path of every
@@ -29,7 +30,17 @@ const { choisirSuiviAction } = await import('./actions');
 const USER = 'usr_fictif_avant';
 const CLE_CHOIX = '00000000-0000-4000-8000-00000000000a';
 const CLE_ENTREE_FICTIVE = '00000000-0000-4000-8000-00000000000b';
-const liaison = (choix: string) => ({ choix, cleChoix: CLE_CHOIX, cleEntree: CLE_ENTREE_FICTIVE });
+const sansMots = (choix: string) => ({
+  choix,
+  cleChoix: CLE_CHOIX,
+  cleEntree: CLE_ENTREE_FICTIVE,
+});
+const liaison = (choix: string) => ({ ...sansMots(choix), mots: versionDesMots(true) });
+/** A screen rendered before the words changed: with their older version, or before the screen sent any. */
+const ecransDAvant = (choix: string) => [
+  sansMots(choix),
+  { ...sansMots(choix), mots: 'avant-de-commencer.1' },
+];
 
 beforeEach(() => {
   for (const m of [h.acces, h.choix, h.entree]) m.mockReset();
@@ -99,6 +110,26 @@ describe('choisirSuiviAction', () => {
     });
     expect(h.entree).not.toHaveBeenCalled();
     expect(h.redirect).toHaveBeenCalledWith('/formation');
+  });
+
+  it('accepter sur un ecran ouvert avant les mots neufs : rien d ecrit, il relit l ecran et choisit', async () => {
+    for (const ancienne of ecransDAvant('accepter')) {
+      h.redirect.mockClear();
+      await expect(choisirSuiviAction(ancienne)).rejects.toThrow('NEXT_REDIRECT');
+      expect(h.redirect.mock.calls).toEqual([['/formation/avant-de-commencer']]);
+    }
+    expect(h.choix).not.toHaveBeenCalled();
+    expect(h.entree).not.toHaveBeenCalled();
+  });
+
+  it('refuser sur ce meme ecran : le refus passe et il entre, un refus ne se redemande jamais', async () => {
+    for (const ancienne of ecransDAvant('refuser')) {
+      h.redirect.mockClear();
+      await expect(choisirSuiviAction(ancienne)).rejects.toThrow('NEXT_REDIRECT');
+      expect(h.redirect.mock.calls).toEqual([['/formation']]);
+    }
+    expect(h.choix).toHaveBeenCalledTimes(2);
+    expect(h.entree).toHaveBeenCalledTimes(2);
   });
 
   it('sans compte : la garde arrete tout, rien n est lu ni ecrit', async () => {

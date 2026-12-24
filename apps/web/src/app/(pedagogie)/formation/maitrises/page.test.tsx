@@ -112,11 +112,11 @@ describe('Tes maitrises, donnees fictives', () => {
     expect(html).toMatch(/<li data-etat="actuel"[^>]*>.*?Ton niveau, atteint le 12 janv\./);
   });
 
-  it('Lecteur de marche et deux badges : chaque badge gagne dit sa date et sa preuve, le troisieme en creux, aucun compteur', async () => {
+  it('Lecteur de marche et deux badges : chaque badge gagne dit sa date et sa preuve, les deux autres en creux, aucun compteur', async () => {
     const { html, vu } = await rendre(LECTEUR);
     expect(html).toMatch(/<p class="fx-mt-nom" data-atteint="oui">Lecteur de marché<\/p>/);
     expect(compter(html, 'data-gagne="oui"')).toBe(2);
-    expect(compter(html, 'data-gagne="non"')).toBe(1);
+    expect(compter(html, 'data-gagne="non"')).toBe(2);
     expect(vu).toContain('Gagné le 20 janv., par : quand tu as dit « Certain »');
     expect(vu).toContain('Gagné le 1 févr., par : sur trois notions');
     expect(vu).toContain(`Pas encore. ${COPY['maitrises.badge.regard-neuf.demande']}`);

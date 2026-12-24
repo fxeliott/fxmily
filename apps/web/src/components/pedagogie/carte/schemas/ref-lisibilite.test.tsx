@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Schema as Bns2015 } from './ref-bns-2015';
 import { Schema as Boeing299 } from './ref-boeing-299';
 import { Schema as Krach1987 } from './ref-krach-1987';
-import { Schema as MadoffCourbe } from './ref-madoff-courbe';
 import { Schema as PluieCircuit } from './ref-pluie-circuit';
 import { Schema as Reminiscences } from './ref-reminiscences';
 import { Schema as ResultingSuperBowl } from './ref-resulting-super-bowl';
@@ -29,7 +28,6 @@ const DESSINS = {
   'ref-bns-2015': Bns2015,
   'ref-boeing-299': Boeing299,
   'ref-krach-1987': Krach1987,
-  'ref-madoff-courbe': MadoffCourbe,
   'ref-pluie-circuit': PluieCircuit,
   'ref-reminiscences': Reminiscences,
   'ref-resulting-super-bowl': ResultingSuperBowl,
@@ -148,11 +146,11 @@ describe('references dessinees : aucun mot sous 14 px sur un telephone de 320 px
     expect(minimum(300)).toBe(17);
   });
 
-  it('les huit dessins et la feuille : chaque mot au minimum de son dessin, aucun retreci par son fichier', () => {
+  it('les sept dessins et la feuille : chaque mot au minimum de son dessin, aucun retreci par son fichier', () => {
     const dessins = lireDessins();
     expect(dessins.map((d) => d.id)).toEqual(Object.keys(DESSINS));
     for (const d of dessins) expect(d.largeur).toBeGreaterThan(0);
-    // Six drawings carry words (Boeing and Madoff keep theirs in HTML lists, sized by the second clause).
+    // Six drawings carry words (Boeing keeps its own in an HTML list, sized by the second clause).
     expect(dessins.filter((d) => d.textes.length > 0)).toHaveLength(6);
     expect(dessins.flatMap((d) => d.fautes)).toEqual([]);
     expect(fautesDeLaFeuille(FEUILLE, dessins)).toEqual([]);
@@ -166,12 +164,9 @@ describe('references dessinees : aucun mot sous 14 px sur un telephone de 320 px
     );
     expect(a15).not.toBe(FEUILLE);
     expect(fautesDeLaFeuille(a15, dessins)).toEqual(
-      [
-        'ref-robinhood-confettis',
-        'ref-bns-2015',
-        'ref-madoff-courbe',
-        'ref-resulting-super-bowl',
-      ].map((id) => `${id} : 600 15px/1 var(--fx-police), sous 17 unites`),
+      ['ref-robinhood-confettis', 'ref-bns-2015', 'ref-resulting-super-bowl'].map(
+        (id) => `${id} : 600 15px/1 var(--fx-police), sous 17 unites`,
+      ),
     );
     expect(
       fautesDeLaFeuille(

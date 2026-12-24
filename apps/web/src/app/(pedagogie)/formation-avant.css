@@ -1,0 +1,791 @@
+/*
+ * The room before the written course (components/pedagogie/salle-avant.tsx): his first answers, the video, its question. It
+ * stands on the stage of the cards (formation-scene.css): its four families of place, its letters, its thread, its buttons.
+ * This sheet only adds what the room has and a card has not. The places of what moves are written by the image
+ * (scene/salle-avant.ts), never here.
+ */
+[data-formation] .fx-av-toile {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+[data-formation] .fx-av[data-carte='sans'] .fx-av-toile,
+[data-formation] .fx-av:not([data-carte='sans']) .fx-av-secours {
+  display: none;
+}
+[data-formation] .fx-av-corps {
+  display: contents;
+}
+/* A player that waits for him, its room open on something else or closed: there, paused, out of sight and of reach. */
+[data-formation] :is(.fx-av, .fx-av-cinema)[hidden] {
+  display: none;
+}
+/* Nothing between the words and the image but the ground itself. */
+[data-formation] .fx-av-voile {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---- The help stays first ---- */
+/* A distress said in the page behind: its numbers stay over the room, which takes the rest of the screen. */
+html:has([data-formation] .fx-av[data-prise]) [data-formation] .fx-aide {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  height: 38vh;
+  margin: 0;
+  overflow-y: auto;
+  border-radius: 0 0 24px 24px;
+  visibility: visible;
+}
+html:has([data-formation] .fx-aide) [data-formation] .fx-av[data-prise] {
+  inset: 38vh 0 0;
+}
+
+/* ---- The words ---- */
+[data-formation] .fx-av-mots {
+  --k: 1;
+  box-sizing: border-box;
+  background: linear-gradient(
+    rgba(var(--fx-scene-voile), 0),
+    rgb(var(--fx-scene-voile)) var(--fx-scene-lisiere)
+  );
+}
+[data-formation] .fx-av-mots[data-lettres='moyen'] {
+  --k: 0.92;
+}
+[data-formation] .fx-av-mots[data-lettres='fin'] {
+  --k: 0.84;
+}
+[data-formation] .fx-av[data-prise] .fx-av-mots {
+  --fx-scene-part: 68cqh;
+  max-height: var(--fx-scene-part);
+}
+/* The floor ends under a veil of its own: no word is read on it. */
+[data-formation] .fx-av-mots .fx-scene-moment {
+  padding-top: calc(var(--fx-scene-lisiere) + 6 * var(--fx-scene-e));
+}
+/* What comes in: its words first, then what he touches. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fx-av-entre {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+  [data-formation]
+    .fx-av-mots
+    :is(
+      .fx-scene-tete > *,
+      .fx-scene-suite > *,
+      .fx-question-libelle,
+      .fx-certitude-ligne,
+      .fx-av-rappel,
+      .fx-question-pied > *
+    ) {
+    animation: fx-av-entre 620ms 60ms var(--fx-reponse) backwards;
+  }
+  [data-formation] .fx-av-mots :is(.fx-scene-suite > *, .fx-question-pied > *) {
+    animation-delay: 180ms;
+  }
+}
+
+/* A statement: what is told steps back, what is asked is its title. */
+[data-formation] .fx-av-mots :is(.fx-av-enonce, .fx-porte-enonce) {
+  margin: 0;
+  color: var(--fx-t1);
+  outline: none;
+}
+[data-formation] .fx-av-recit {
+  display: block;
+  max-width: 34em;
+  font-size: max(14px, calc(17 * var(--k) * var(--fx-scene-l)));
+  font-weight: 430;
+  letter-spacing: -0.01em;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+[data-formation] .fx-av-demande {
+  display: block;
+  font-size: calc(27 * var(--k) * var(--fx-scene-t));
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+[data-formation] .fx-av-recit + .fx-av-demande {
+  margin-top: calc(12 * var(--k) * var(--fx-scene-e));
+}
+
+/* The one word of the trade a question leans on before anything was taught. */
+[data-formation] .fx-av-mots .fx-av-mot {
+  margin: calc(8 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t2);
+  font-size: var(--fx-scene-petit);
+  line-height: 1.4;
+}
+
+/* The question of the video, in the form it always had: its two halves follow the columns of the stage. */
+[data-formation] .fx-av-mots .fx-porte {
+  display: block;
+}
+[data-formation] .fx-av-mots .fx-porte-question {
+  display: block;
+}
+[data-formation] .fx-av-mots .fx-porte-question[hidden] {
+  display: none;
+}
+[data-formation] .fx-av-mots .fx-question-libelle {
+  padding: 0 0 calc(8 * var(--fx-scene-e));
+  color: var(--fx-bleu-texte);
+  font-size: var(--fx-scene-petit);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* An answer: a whole line. */
+[data-formation] .fx-av-mots :is(.fx-av-choix, .fx-porte-options) {
+  display: grid;
+  gap: calc(8 * var(--k) * var(--fx-scene-e));
+  margin-top: calc(18 * var(--k) * var(--fx-scene-e));
+}
+[data-formation] .fx-av-mots :is(.fx-av-choix button, .fx-porte-option) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: max(44px, calc(56 * var(--k) * var(--fx-scene-e)));
+  padding: calc(11 * var(--k) * var(--fx-scene-e)) calc(18 * var(--fx-scene-e));
+  border: 1.5px solid transparent;
+  border-radius: calc(18 * var(--fx-scene-e));
+  background: var(--fx-scene-champ);
+  box-shadow: none;
+  color: var(--fx-t1);
+  font-size: max(14px, calc(16 * var(--k) * var(--fx-scene-l)));
+  font-weight: 520;
+  line-height: 1.32;
+  text-align: left;
+  text-wrap: pretty;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--fx-reponse),
+    border-color 200ms var(--fx-reponse),
+    opacity 320ms var(--fx-reponse);
+}
+.light [data-formation] .fx-av-mots :is(.fx-av-choix button, .fx-porte-option) {
+  box-shadow: 0 1px 3px rgba(20, 30, 60, 0.08);
+}
+[data-formation]
+  .fx-av-mots
+  :is(.fx-av-choix button[aria-pressed='true'], .fx-porte-option:has(input:checked)) {
+  border-color: var(--fx-bleu);
+  background: var(--fx-scene-choisi);
+}
+/* His answer has left: the others step back. */
+[data-formation] .fx-av-mots .fx-av-choix[data-pris] button[aria-pressed='false'] {
+  opacity: 0.34;
+}
+/* The radio stays what is pressed and what is heard ; the line is what is seen. */
+[data-formation] .fx-av-mots .fx-porte-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+[data-formation] .fx-av-mots .fx-porte-option:has(input:focus-visible) {
+  outline: 2px solid var(--fx-anneau);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  [data-formation]
+    .fx-av-mots
+    :is(
+      .fx-av-choix button[aria-pressed='false'],
+      .fx-porte-option:not(:has(input:checked))
+    ):hover {
+    background: var(--fx-scene-champ-fort);
+  }
+}
+
+/* The roads of a screen. */
+[data-formation] .fx-av-pile {
+  flex-direction: column;
+  align-items: stretch;
+}
+[data-formation] .fx-av-pile .fx-scene-principal {
+  flex: none;
+}
+[data-formation] .fx-av-seul {
+  justify-content: center;
+  margin-top: calc(8 * var(--k) * var(--fx-scene-e));
+}
+[data-formation] .fx-av-second {
+  min-height: max(44px, calc(56 * var(--fx-scene-e)));
+  padding: calc(4 * var(--fx-scene-e)) calc(24 * var(--fx-scene-e));
+  border: 0;
+  border-radius: calc(28 * var(--fx-scene-e));
+  background: var(--fx-scene-champ-fort);
+  box-shadow: inset 0 0 0 1px var(--fx-filet);
+  color: var(--fx-t1);
+  font: inherit;
+  font-size: calc(17 * var(--fx-scene-l));
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+}
+[data-formation] .fx-av-mots :is(.fx-scene-dit, .fx-certitude-apres) {
+  margin: calc(10 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t2);
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: 1.44;
+  text-wrap: pretty;
+}
+
+/* ---- How sure he is: the three buttons that send are the screen of light, a third of it each ---- */
+[data-formation] .fx-av-mots .fx-av-rappel {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--fx-scene-e));
+}
+[data-formation] .fx-av-rappel p {
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: var(--fx-scene-petit);
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+[data-formation] .fx-av-rappel strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--fx-t1);
+  font-size: calc(18 * var(--fx-scene-l));
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  line-height: 1.28;
+}
+[data-formation] .fx-av-mots .fx-certitude {
+  display: block;
+}
+[data-formation] .fx-av-mots .fx-certitude-ligne {
+  margin: calc(20 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t1);
+  font-size: calc(31 * var(--fx-scene-t));
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  outline: none;
+  text-wrap: balance;
+}
+[data-formation] .fx-av-mots .fx-certitude-envoi {
+  position: fixed;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 7%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-formation] .fx-av-mots .fx-certitude-envoi:active {
+  cursor: grabbing;
+}
+[data-formation] .fx-av-mots .fx-certitude-envoi > button {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0 7%;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  box-shadow: none;
+  /* The screen is dark in both themes: so are its words. */
+  color: rgba(245, 245, 247, 0.78);
+  font-size: max(14px, calc(15 * var(--fx-scene-l)));
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  cursor: inherit;
+}
+[data-formation] .fx-av-mots .fx-certitude-envoi > button:active {
+  background: none;
+  transform: none;
+}
+[data-formation] .fx-av-mots .fx-certitude-envoi > button[data-vif] {
+  color: #ffffff;
+  font-weight: 680;
+}
+[data-formation] .fx-av-mots .fx-question-pied {
+  min-height: calc(54 * var(--fx-scene-l));
+}
+[data-formation] .fx-av-mots .fx-question-etat {
+  margin: calc(10 * var(--fx-scene-e)) 0 0;
+  color: var(--fx-t1);
+  font-size: calc(17 * var(--fx-scene-l));
+  line-height: 1.44;
+}
+[data-formation] .fx-av-mots .fx-question-etat:empty {
+  display: none;
+}
+[data-formation] .fx-av-mots .fx-question-pied > .fx-scene-principal {
+  width: 100%;
+  margin-top: calc(18 * var(--fx-scene-e));
+}
+
+/* The page is out of date: its one gesture stands apart from what he had said. */
+[data-formation] .fx-av-mots .fx-porte > .fx-btn {
+  width: 100%;
+  margin-top: calc(18 * var(--fx-scene-e));
+}
+
+/* ---- What stands on the screen of light ---- */
+[data-formation] .fx-av-face {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+[data-formation] .fx-av-lecture {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  pointer-events: auto;
+}
+[data-formation] .fx-av-rond {
+  display: grid;
+  place-items: center;
+  width: max(54px, calc(68 * var(--fx-scene-e)));
+  height: max(54px, calc(68 * var(--fx-scene-e)));
+  border-radius: 50%;
+  background: rgba(18, 30, 62, 0.56);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 12px 40px rgba(0, 0, 0, 0.4);
+  color: #ffffff;
+  transition: background-color 200ms var(--fx-reponse);
+}
+[data-formation] .fx-av-rond > svg {
+  width: 38%;
+  height: 38%;
+  margin-left: 6%;
+  fill: currentColor;
+}
+@media (hover: hover) {
+  [data-formation] .fx-av-lecture:hover > .fx-av-rond {
+    background: rgba(37, 99, 235, 0.78);
+  }
+}
+[data-formation] .fx-av-puce {
+  position: absolute;
+  top: 8%;
+  left: 4.5%;
+  max-width: 91%;
+  padding: 4px 11px;
+  border-radius: 14px;
+  background: rgba(10, 20, 46, 0.66);
+  color: #f5f5f7;
+  font-size: var(--fx-scene-petit);
+  font-weight: 600;
+  line-height: 1.35;
+}
+[data-formation] .fx-av-minute {
+  position: absolute;
+  top: 46%;
+  color: #ffffff;
+  font-size: calc(18 * var(--fx-scene-l));
+  font-variant-numeric: tabular-nums;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+/* Where the door leads, written over it. */
+[data-formation] .fx-av-seuil {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  margin: 0;
+  color: var(--fx-t2);
+  font-size: var(--fx-scene-petit);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+[data-formation] .fx-av-seuil[data-ouvert] {
+  color: var(--fx-t1);
+}
+/* His answer leaves his finger. */
+[data-formation] .fx-av-graine {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 14px 4px rgba(138, 184, 255, 0.9),
+    0 0 60px 18px rgba(59, 130, 246, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+.light [data-formation] .fx-av-graine {
+  background: #2563eb;
+  box-shadow:
+    0 0 14px 3px rgba(37, 99, 235, 0.5),
+    0 0 50px 14px rgba(37, 99, 235, 0.28);
+}
+
+/* ---- It plays: the room is dark, in both themes ---- */
+[data-formation] .fx-av[data-vue='lecture'] {
+  --fx-t1: #f5f5f7;
+  --fx-t2: #b4b4b9;
+  --fx-t3: #75757a;
+  --fx-filet: rgba(255, 255, 255, 0.14);
+  --fx-plan-fond: rgba(255, 255, 255, 0.09);
+  --fx-plan-ombre: none;
+  --fx-scene-champ-fort: rgba(255, 255, 255, 0.125);
+  color: var(--fx-t1);
+}
+[data-formation] .fx-av::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 700ms var(--fx-reponse);
+}
+[data-formation] .fx-av[data-vue='lecture']::before {
+  opacity: 1;
+  transition-delay: 260ms;
+}
+[data-formation] .fx-av[data-vue='lecture'] .fx-scene-fil {
+  background: none;
+}
+[data-formation] .fx-av-cinema {
+  /* Under the image, always in sight: the two buttons of its words, then the way to say it is seen. */
+  --fx-av-dessous: calc(140px + 74 * var(--fx-scene-e));
+  --fx-av-large: min(100cqw, calc((100cqh - var(--fx-av-dessous)) * 16 / 9));
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: calc(18 * var(--fx-scene-e));
+  box-sizing: border-box;
+  padding: calc(64px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-formation] .fx-av-cinema .fx-affiche-et-paroles {
+  width: var(--fx-av-large);
+}
+[data-formation] .fx-av-cinema .fx-affiche-lecteur {
+  border-radius: 0;
+  background: #000000;
+}
+[data-formation] .fx-av-cinema .fx-st {
+  box-sizing: border-box;
+  padding-inline: calc(16px + env(safe-area-inset-left));
+}
+[data-formation] .fx-av-cinema .fx-st-gestes {
+  justify-content: center;
+}
+[data-formation] .fx-av-cinema .fx-st-paroles > ol {
+  max-height: 34cqh;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The screen he walked to arrives first, then the player on it. */
+  @keyframes fx-av-parait {
+    from {
+      opacity: 0;
+    }
+  }
+  [data-formation] .fx-av-cinema {
+    animation: fx-av-parait 520ms 480ms ease-out backwards;
+  }
+}
+
+/* ---- Without a graphics card: the same places, in plain boxes ---- */
+[data-formation] .fx-av-secours {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  opacity: var(--nuit, 1);
+  pointer-events: none;
+}
+[data-formation] .fx-av-secours > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+/* The screen of light in plain boxes: in the room without its card, and on the page of a video. */
+[data-formation] :is(.fx-av-secours > [data-ecran], .fx-av-affiche) {
+  background:
+    radial-gradient(
+      circle at calc(7% + 86% * var(--p, 0)) 70%,
+      #ffffff 0 0.7%,
+      rgba(127, 176, 255, 0.7) 1.4%,
+      rgba(59, 130, 246, 0.32) 9%,
+      transparent 26%
+    ),
+    linear-gradient(90deg, #dfeaff calc(7% + 86% * var(--p, 0)), rgba(143, 180, 255, 0.34) 0) 50%
+      calc(70% + 1px) / 90% 2px no-repeat,
+    linear-gradient(#071230, #10307e);
+}
+[data-formation] .fx-av-affiche {
+  position: absolute;
+  inset: 0;
+}
+[data-formation] .fx-av-affiche > .fx-av-minute {
+  top: 50%;
+  left: clamp(9%, calc(7% + 86% * var(--p, 0)), 91%);
+  font-size: 18px;
+  opacity: 1;
+}
+/* The whole of it, and the one gesture under it, without a scroll on a desk. */
+[data-formation] .fx-av-page > .fx-affiche {
+  width: min(100%, max(300px, calc((100svh - 390px) * 16 / 9)));
+}
+[data-formation] .fx-av-secours > [data-ecran] {
+  width: var(--aw, 0);
+  height: calc(var(--aw, 0px) * 9 / 16);
+  border-radius: 12px;
+  box-shadow: 0 0 calc(90px * var(--ecran, 0)) 6px rgba(59, 130, 246, 0.34);
+  filter: brightness(calc(0.5 + 0.5 * var(--ecran, 0)));
+  transform: translate(var(--ax, 0), var(--ay, 0));
+}
+[data-formation] .fx-av-secours > [data-reflet] {
+  width: var(--aw, 0);
+  height: calc(var(--aw, 0px) * 0.42);
+  background: linear-gradient(rgba(37, 99, 235, 0.42), transparent);
+  opacity: var(--ecran, 0);
+  transform: translate(var(--ax, 0), calc(var(--ay, 0px) + var(--aw, 0px) * 9 / 16 + 2px));
+}
+[data-formation] .fx-av-secours > [data-porte] {
+  width: calc(var(--aw, 0px) * 0.17);
+  height: var(--bh, 0);
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(
+    rgba(143, 184, 255, calc(0.06 + var(--feu, 0))),
+    rgba(239, 246, 255, calc(0.04 + var(--feu, 0)))
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--fx-filet),
+    0 0 calc(60px * var(--feu, 0)) rgba(127, 176, 255, 0.6);
+  transform: translate(
+    var(--bx, 0),
+    calc(var(--ay, 0px) + var(--aw, 0px) * 9 / 16 - var(--bh, 0px))
+  );
+}
+[data-formation] .fx-av-secours > [data-repere] {
+  width: 100px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ffffff 0 26%, transparent 30%);
+  box-shadow: inset 0 0 0 3px #dfeaff;
+  opacity: 0;
+}
+.light [data-formation] .fx-av-secours > [data-repere] {
+  background: radial-gradient(closest-side, #1d4ed8 0 26%, transparent 30%);
+  box-shadow: inset 0 0 0 3px #1d4ed8;
+}
+
+/* ---- The four families of place ---- */
+/* A short phone: what the question is for goes up beside the cross, where nothing stands ; the words take a little more. */
+@container fx-scene (max-height: 700px) and (max-aspect-ratio: 4 / 5) {
+  [data-formation] .fx-av[data-prise] .fx-av-mots {
+    --fx-scene-part: 75cqh;
+    z-index: 7;
+  }
+  [data-formation] .fx-av-mots .fx-scene-moment {
+    padding-top: calc(14 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-av-mots .fx-question-libelle {
+    position: fixed;
+    z-index: 7;
+    top: calc(6px + env(safe-area-inset-top));
+    right: 14px;
+    left: 58px;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    line-height: 1.24;
+  }
+  [data-formation] .fx-av-mots .fx-av-seul {
+    margin-top: 0;
+  }
+}
+/* The cards' own scene keeps its air at its foot ; here the last road is a word, its target is its air. */
+@container fx-scene (max-height: 700px) and (max-aspect-ratio: 4 / 5) {
+  [data-formation] .fx-av[data-prise] .fx-av-mots:has(.fx-av-seul) {
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+}
+@container fx-scene (min-width: 600px) and (min-height: 560px) {
+  /* A word is its own button: its letters start on the edge of the answers above it. */
+  [data-formation] .fx-av-mots .fx-av-seul {
+    justify-content: flex-start;
+  }
+  [data-formation] .fx-av-mots .fx-av-seul > .fx-scene-plus:first-child {
+    margin-left: calc(-10 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-av-pile {
+    max-width: calc(420 * var(--fx-scene-e));
+  }
+  [data-formation] .fx-av-mots .fx-question-pied > .fx-scene-principal {
+    width: auto;
+  }
+  [data-formation] .fx-av-cinema .fx-affiche-lecteur {
+    border-radius: 16px;
+  }
+  [data-formation] .fx-av-cinema {
+    --fx-av-large: min(calc(100cqw - 48px), calc((100cqh - var(--fx-av-dessous)) * 16 / 9));
+  }
+}
+@container fx-scene (max-height: 559.98px) and (min-aspect-ratio: 4 / 3) {
+  [data-formation] .fx-av[data-prise] .fx-av-mots {
+    --fx-scene-part: 100cqh;
+    background: rgb(var(--fx-scene-voile));
+  }
+  [data-formation] .fx-av-mots .fx-scene-moment {
+    padding-top: 0;
+  }
+  [data-formation] .fx-av-mots .fx-av-demande {
+    font-size: calc(23 * var(--k) * var(--fx-scene-t));
+  }
+  [data-formation] .fx-av-mots .fx-certitude-ligne {
+    font-size: calc(25 * var(--fx-scene-t));
+  }
+  [data-formation] .fx-av-mots :is(.fx-av-choix button, .fx-porte-option) {
+    min-height: 44px;
+  }
+  [data-formation] .fx-av-second {
+    min-height: max(44px, calc(48 * var(--fx-scene-e)));
+  }
+  [data-formation] .fx-av[data-vue='lecture'][data-prise] .fx-scene-fil {
+    right: auto;
+    width: auto;
+  }
+  [data-formation] .fx-av-cinema {
+    --fx-av-large: min(calc(100cqw - 120px), calc((100cqh - 72px) * 16 / 9));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    gap: 8px 12px;
+    padding-block: 8px;
+  }
+  /* One line under the image holds them all: nothing waits under the edge. */
+  [data-formation] .fx-av-cinema .fx-affiche-et-paroles {
+    display: contents;
+  }
+  [data-formation] .fx-av-cinema .fx-affiche-lecteur {
+    flex: none;
+    width: var(--fx-av-large);
+    /* A row of its own, whatever the width. */
+    margin-inline: calc((100% - var(--fx-av-large)) / 2);
+  }
+  [data-formation] .fx-av-cinema .fx-st {
+    flex: none;
+    width: min(100%, 20rem);
+    padding-inline: 0;
+  }
+  [data-formation] .fx-av-cinema .fx-st:has(.fx-st-ligne, .fx-st-paroles) {
+    width: var(--fx-av-large);
+  }
+  [data-formation] .fx-av-cinema .fx-av-second {
+    align-self: start;
+    min-height: 44px;
+  }
+  [data-formation] .fx-av-mots .fx-av-seul {
+    margin-top: 0;
+  }
+  [data-formation] .fx-av[data-prise] .fx-av-mots:has(.fx-av-seul) {
+    padding-block: calc(8px + env(safe-area-inset-top)) calc(4px + env(safe-area-inset-bottom));
+  }
+}
+/* A desk: the room over the whole width, the words under it in two columns. */
+@container fx-scene (min-width: 900px) and (min-height: 560px) and (orientation: landscape) {
+  [data-formation] .fx-av[data-prise] .fx-av-mots {
+    --fx-scene-part: 52cqh;
+  }
+  [data-formation] .fx-av-mots .fx-porte-question:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--fx-scene-gouttiere);
+  }
+  [data-formation] .fx-av-mots :is(.fx-av-choix, .fx-porte-options, .fx-av-pile) {
+    margin-top: 0;
+  }
+  [data-formation] .fx-av-choix:has(> :nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-formation] .fx-av-demande {
+    font-size: calc(38 * var(--k) * var(--fx-scene-t));
+    line-height: 1.08;
+  }
+  [data-formation] .fx-av-recit {
+    font-size: max(14px, calc(18 * var(--k) * var(--fx-scene-l)));
+  }
+  [data-formation] .fx-av-mots .fx-porte[data-temps='sure'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--fx-scene-gouttiere);
+  }
+  [data-formation] .fx-av-mots .fx-porte[data-temps='sure'] .fx-question-pied {
+    grid-column: 2;
+  }
+  [data-formation] .fx-av-mots .fx-certitude-ligne {
+    margin-top: 0;
+    font-size: calc(46 * var(--fx-scene-t));
+  }
+  [data-formation] .fx-av-rappel strong {
+    font-size: calc(22 * var(--fx-scene-l));
+  }
+  [data-formation] .fx-av-mots .fx-certitude-envoi > button {
+    font-size: calc(18 * var(--fx-scene-l));
+  }
+}
+@media (forced-colors: active) {
+  [data-formation] .fx-av-mots .fx-porte-option {
+    border: 1px solid ButtonBorder;
+  }
+  [data-formation] .fx-av-mots .fx-porte-option:has(input:checked) {
+    border: 3px solid Highlight;
+  }
+  [data-formation] .fx-av-mots .fx-certitude-envoi {
+    background: Canvas;
+  }
+}

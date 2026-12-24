@@ -19,7 +19,6 @@ const IDS = [...INDEX.matchAll(/^\s+'([a-z0-9-]+)': \w+,$/gm)].map((m) => m[1] ?
 const REFERENCES = [
   'ref-robinhood-confettis',
   'ref-bns-2015',
-  'ref-madoff-courbe',
   'ref-resulting-super-bowl',
   'ref-krach-1987',
   'ref-boeing-299',

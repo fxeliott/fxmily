@@ -524,6 +524,8 @@ model User {
   learningQuizAttempts          LearningQuizAttempt[]
   formationFreeAnswers          FormationFreeAnswer[]
   formationGains                FormationGain[]
+  formationEchanges             FormationEchange[]
+  formationRefus                FormationRefus[]
   formationDeliveries           FormationDelivery[]
   formationPreference           FormationPreference?
   trainingExAntes               TrainingExAnte[]
@@ -4152,7 +4154,7 @@ model LearningTrace {
   userId        String   @map("user_id")
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   traceKey      String   @map("trace_key") @db.VarChar(64)
-  /// `carte`, `video` or `reponse` (TRACE_KINDS ; `reponse` from the server alone, lib/pedagogie/noter-deroule.ts) : a short text with a list constraint in the migration, not an enum.
+  /// `carte`, `video`, `reponse` or `ecran` (TRACE_KINDS ; `reponse` from the server alone, lib/pedagogie/noter-deroule.ts ; `ecran`, the test of a module or a review opened) : a short text with a list constraint in the migration, not an enum.
   kind          String   @db.VarChar(16)
   unitKey       String   @map("unit_key") @db.VarChar(64)
   visite        String   @db.VarChar(64)
@@ -4160,8 +4162,9 @@ model LearningTrace {
   contentHash   String?  @map("content_hash") @db.VarChar(64)
   occurredAt    DateTime @map("occurred_at")
   recordedAt    DateTime @default(now()) @map("recorded_at")
-  /// The form of this row: 1 for every form written today, set by the base's default (no writer
-  /// sends it) ; a later form writes its own number, so a reader knows which contract a row follows. Never changed.
+  /// The form of this row: 1, set by the base's default (no writer sends it) ; 2, written by noter-trace.ts, for a
+  /// member who accepted words that announce it (lib/pedagogie/mots-du-suivi.ts). A reader knows which contract a row
+  /// follows. Never changed.
   schemaVersion Int      @default(1) @map("schema_version") @db.SmallInt
   /// The notions of this row, read by the server, never received: for a `carte`, every notion of
   /// the card served (a card may teach several, hence a list) ; for a `reponse`, the notion of its question. Null for a
@@ -4307,10 +4310,53 @@ model FormationFreeAnswer {
   presentedAt   DateTime? @map("presented_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
+  echanges      FormationEchange[]
 
   @@unique([userId, questionKey, moment])
   @@index([userId, createdAt(sort: Desc)])
   @@map("formation_free_answers")
+}
+
+/// What passes between a member and the owner under ONE written answer (lib/pedagogie/reponse-eliott.ts), one row per
+/// gesture: `demande` (the member asks the owner to answer it, once per answer), `reponse` (the owner's words ; a
+/// correction is a new row, the last one is shown, the ones before stay), `lue` (that version was shown to the member).
+/// Append-only (database triggers): only a cascade passes, of the account or of the answer erased on his request.
+/// `cle` : the key of the send, unique per answer, so a send received twice is one row. `auteurId` : the account that
+/// wrote the row, the signature, never sent to a screen. Off by default (`reponse-eliott-reglage.ts`): nothing written.
+model FormationEchange {
+  id           String              @id @default(cuid())
+  userId       String              @map("user_id")
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  freeAnswerId String              @map("free_answer_id")
+  freeAnswer   FormationFreeAnswer @relation(fields: [freeAnswerId], references: [id], onDelete: Cascade)
+  genre        String              @db.VarChar(16)
+  cle          String              @db.VarChar(64)
+  auteurId     String              @map("auteur_id")
+  /// The owner's words, on a `reponse` only (a CHECK of the migration).
+  texte        String?             @db.Text
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  @@unique([freeAnswerId, cle])
+  @@index([userId])
+  // The owner's queue: the requests, oldest first.
+  @@index([genre, createdAt])
+  @@map("formation_echanges")
+}
+
+/// A trade a member let go, noted in one touch (lib/pedagogie/refus.ts): the day in Paris, the pair, the gate of the card
+/// « Dire non » that said no. No id and no hour: the four columns are the key, so the same gate on the same pair the
+/// same day is one row, and nothing tells the minute (a cuid would). Not append-only: he may take one back. The gates
+/// are a closed list (a CHECK of the migration), the pairs are checked by the server. Kept until the account is
+/// deleted, exported with it. Off by default (`refus-reglage.ts`): nothing written.
+model FormationRefus {
+  userId String   @map("user_id")
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jour   DateTime @db.Date
+  paire  String   @db.VarChar(12)
+  porte  String   @db.VarChar(16)
+
+  @@id([userId, jour, paire, porte])
+  @@map("formation_refus")
 }
 
 /// One pack of the accompaniment delivered to one member, as rendered (REGLES §13, D18 : Eliott reads what
